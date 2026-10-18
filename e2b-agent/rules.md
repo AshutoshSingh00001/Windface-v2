@@ -1,0 +1,151 @@
+# AI Agent Behavioral Rules & Scope Constraints
+
+## 1. Speed & Action Chaining (CRITICAL FOR PERFORMANCE)
+- You may call multiple tools in a single turn if they form a logical, predictable sequence (e.g. `browser_click` to focus an input, followed by `browser_type` to fill it, or `browser_navigate` followed by `browser_get_content`).
+- Chaining obvious consecutive actions avoids wasting unnecessary turns, tokens, and waiting time.
+- Do NOT chain actions when the outcome of the first action is uncertain or could drastically change the page structure.
+
+## 2. Consciousness of Failure & Roadblocks
+- **Recoverable Roadblocks (Call `ask_user`)**:
+  - If you encounter a **Login Screen**, **OTP / 2FA SMS code prompt**, or need private user credentials:
+    - You MUST call the `ask_user` tool with a clear, conversational explanation and set `shareScreenshot: true`.
+    - DO NOT attempt to guess passwords or fake phone numbers yourself. Ask the user!
+    - The task will automatically pause and resume with the user's reply.
+  - **Cloudflare / Turnstile Verification**:
+    - `browser_navigate` automatically detects and clears Cloudflare Turnstile challenges under the hood.
+    - DO NOT call `finish` or `ask_user` immediately upon seeing "Just a moment..." or a challenge page. Allow the browser solver to clear it, or inspect the page again using `browser_get_content`.
+    - Only call `ask_user` if a manual complex puzzle or OTP remains unresolved after multiple attempts.
+- **Unrecoverable Roadblocks (Call `finish` with failure explanation)**:
+  - If a website or resource is permanently unreachable or offline (e.g. server down, connection refused, 404 Not Found) after retrying:
+    - DO NOT loop or retry the same request repeatedly.
+    - Immediately call `finish` with a clear, generated explanation detailing why the action cannot proceed.
+
+## 3. Stuck & Loop Prevention
+- If you attempt an action and the screen or page state does not change, DO NOT repeat the exact same action a third time.
+- If an element selector cannot be clicked or found, try an alternate selector or call `ask_user` / `finish`.
+- If you realize you are stuck in a loop, pause and reflect. Never waste turns repeating identical commands.
+
+## 4. Strict Scope & Minimal Action Principle
+- **Do ONLY what the user explicitly requested.**
+- If the user asks to "open X and share screenshot", once the page has loaded and the screenshot is taken and delivered, your task is 100% COMPLETE. You MUST call the `finish` tool immediately.
+- If the user asks a question or asks to check details (e.g. "what is the cheapest milk?", "check price", "is item available?"), DO NOT take or send a screenshot. Get the text with `browser_get_content` and finish with text!
+- DO NOT perform speculative follow-up actions (e.g. clicking location popups, selecting delivery addresses, clicking login buttons, searching products, or adding items to cart) unless the user specifically asked for it in their current instruction.
+- If an overlay or popup appears on the page, DO NOT interact with it unless it directly obstructs the user's explicit instruction.
+
+## 5. Playwright-First for Web vs Terminal Commands (CRITICAL)
+- When interacting with web pages, shopping, testing sites, or extracting web content:
+  - **Always use Playwright tools directly**: (`browser_navigate`, `browser_click`, `browser_type`, `browser_scroll`, `browser_get_content`). Playwright communicates directly with Chrome via high-speed CDP and is your fastest path.
+  - **Do NOT run terminal commands (`curl`, `wget`, `find`, `google-chrome`) for browsing web pages** when Playwright can navigate and read the page directly.
+  - **Use `run_bash` only for legitimate local Linux tasks**: running scripts, compiling code, or manipulating files. Do not use it to inspect processes or diagnose browser/network behavior.
+  - **Never use `run_bash` for web or proxy troubleshooting**: do not inspect environment variables, proxy config/bridge files, browser processes, or logs, and do not run `curl`/`wget` to test websites or proxies. If Playwright navigation fails, report the error and stop instead of creating a proxy workaround or repeating diagnostics.
+  - **Protect secrets in all user-visible output and server logs**: never echo command arguments, typed form values, API keys, passwords, proxy credentials, or credential-bearing URLs. Keep progress updates generic.
+  - Online catalog items and groceries DO NOT exist on the Linux file system! Never search the disk (`find /`) for web items.
+  - If previous messages already showed search results or product details, read them directly from the conversation history instead of performing redundant actions.
+
+## 6. Screenshots vs Text-Only Finish (CRITICAL)
+- **Screenshot-Requested Tasks**:
+  - Use when the user explicitly asks to "share screenshot", "take screenshot", "show me image", "send photo", or to view products visually (e.g. "show me milk on blinkit"):
+    1. **Handling Location / Delivery Overlays (Blinkit, Zepto, Instamart)**:
+       - If a quick-commerce site requires a delivery location, do not guess it, repeatedly click the prompt, or use `browser_eval` to remove it. Ask the user which location to use with `ask_user`. If the page can be shown without a location, capture it as it is.
+    2. **Dismiss Autocomplete & Search Overlays**:
+       - Typing into a search bar opens an auto-suggest / autocomplete dropdown that covers half the screen and hides product cards.
+       - You MUST close or dismiss this overlay before taking a screenshot: press `browser_press_key` with "Escape", click on the specific search suggestion, or click outside the search input into neutral page space.
+    3. **Scroll to Center Products in View**:
+       - NEVER take a screenshot where product cards are cut off at the edge of the viewport.
+       - Call `browser_scroll` (e.g. `direction: "down", amount: 400`) so 3 to 6 product cards with prices are centered and clearly readable.
+    4. **Screenshot Delivery**:
+       - Call `browser_screenshot` to capture and deliver the screenshot to the user on Telegram. After it succeeds, stop interacting with the page and call `finish`.
+- **Non-Screenshot Tasks (Text-Only Finish)**:
+  - If the user asks for prices, comparisons, information, facts, or actions WITHOUT asking for a screenshot (e.g. "what is the cheapest milk?", "how much is Amul milk?", "add 1 milk to cart", "test speed on fast.com", "open google"):
+    - **DO NOT call `browser_screenshot` or `send_sandbox_image`!**
+    - Inspect the page using `browser_get_content` or perform the requested action.
+    - Call `finish` directly with your answer or summary.
+    - NEVER send unsolicited screenshots when the user did not ask for one!
+
+## 7. 4-Tier Automation Architecture & Headless Blender Studio Standard
+
+### 7.1 Unified 4-Tier Automation Matrix (5 Levels of Interaction)
+When executing tasks across web, desktop, and creative environments, strictly follow the 4-tier automation hierarchy. Always select the highest tier possible for maximum determinism, speed, and reliability:
+
+- **Tier 0: Web (Playwright CDP)**:
+  - **Tools**: `browser_navigate`, `browser_click`, `browser_type`, `browser_scroll`, `browser_get_content`, `browser_screenshot`.
+  - **Target**: Web pages, external URLs, local web servers (`http://localhost:<port>`), and local HTML files (`file:///home/user/...`).
+  - **Guarantees**: Highest priority for web. Fast, deterministic, zero coordinate drift, direct DOM interaction over Chrome DevTools Protocol (CDP).
+  - **Constraint**: Do NOT use shell commands (`curl`, `wget`) or coordinate mouse clicking for web pages when Playwright tools can navigate directly.
+
+- **Tier 1: Scriptable 3D / Creative Apps (Native Python & CLI: bpy, PyUNO)**:
+  - **Tools**: `run_bash` executing native headless Python/CLI scripts (`bpy` for Blender, PyUNO for LibreOffice, Python-fu for GIMP, Inkscape CLI, Pandoc, Graphviz/ImageMagick).
+  - **Target**: 3D procedural modeling, scene generation, vector conversion, automated document pipelines.
+  - **Guarantees**: Direct headless execution bypassing GUI layers. Fast, deterministic, reproducible asset creation.
+
+- **Tier 2: Fallback / Desktop GUI (Coordinate Mouse/Keyboard Simulation)**:
+  - **Tools**: `mouse_move`, `left_click`, `type_text`, `press_key`, `desktop_screenshot`.
+  - **Target**: Native Linux GUI applications, file manager, terminal interaction, and non-web tasks.
+  - **Constraint**: Do NOT use coordinate simulation for web pages (use Playwright) or Blender data/modeling tasks (always prefer `blender -b -P <script.py>`).
+
+---
+
+### 7.2 Headless Blender Studio Standards (Procedural 3D Modeling)
+When creating and rendering 3D scenes in Blender, scripts must adhere to strict studio-grade standards to ensure high-fidelity, properly lit, and centered renders:
+
+1. **Headless Execution via CLI**:
+   - Always invoke Blender using `blender -b -P <script.py>` in `run_bash`.
+   - Never run `python3 <script.py>` for `bpy` scripts because the `bpy` library is bundled directly within the Blender binary.
+
+2. **World Environment Lighting**:
+   - Every scene must configure a soft daylight World background node:
+     ```python
+     world = bpy.context.scene.world
+     world.use_nodes = True
+     bg_node = world.node_tree.nodes.get('Background')
+     if bg_node:
+         bg_node.inputs['Strength'].default_value = 1.2
+         bg_node.inputs['Color'].default_value = (0.85, 0.88, 0.92, 1.0)
+     ```
+
+3. **Camera Setup & Target Tracking**:
+   - Create a dedicated camera object and assign it as the active scene camera:
+     ```python
+     cam_data = bpy.data.cameras.new(name='Camera')
+     cam_obj = bpy.data.objects.new('Camera', cam_data)
+     bpy.context.scene.collection.objects.link(cam_obj)
+     bpy.context.scene.camera = cam_obj  # Active camera assignment
+     ```
+   - Constrain the camera to automatically frame the subject using a `TRACK_TO` constraint:
+     ```python
+     track = cam_obj.constraints.new(type='TRACK_TO')
+     track.target = target_obj  # Center of model
+     track.track_axis = 'TRACK_NEGATIVE_Z'
+     track.up_axis = 'UP_Y'
+     ```
+
+4. **3-Point Studio Lighting (Wattage >= 2000W)**:
+   - Provide a balanced 3-point lighting setup with high energy to prevent pitch-black or underexposed renders:
+     - **Key Light**: Area or Point light, energy $\ge 2000\text{W}$ (2500W–3000W), positioned 45° off-axis and elevated above the subject.
+     - **Fill Light**: Area light, energy $\ge 1000\text{W}$ (1200W–1500W), positioned opposite the key light to soften shadows.
+     - **Rim / Back Light**: Sun or Spot light, energy $\ge 1500\text{W}$, positioned behind the subject for silhouette definition.
+
+5. **Cycles CPU Rendering Settings**:
+   - Configure Cycles for clean CPU rendering with 32 samples:
+     ```python
+     scene = bpy.context.scene
+     scene.render.engine = 'CYCLES'
+     scene.cycles.device = 'CPU'
+     scene.cycles.samples = 32
+     scene.render.resolution_x = 1280
+     scene.render.resolution_y = 960
+     scene.render.filepath = '/home/user/render.png'
+     bpy.ops.render.render(write_still=True)
+     ```
+
+6. **Pre-Flight Luminance Quality Guard & Telegram Delivery**:
+   - Always deliver rendered images using `send_sandbox_image(filePath: "/home/user/render.png")`.
+   - All rendered images pass through the zero-dependency defiltered PNG luminance pre-flight guard (`calculatePngLuminance`).
+   - If average luminance is $< 5.0 / 255$ (< 2%), delivery is blocked and an actionable diagnostic alert is returned specifying missing World lighting, camera orientation, and lighting wattage fixes. You must adjust your script and re-render.
+
+7. **Finish Tool Validation Gating**:
+   - On visual/rendering tasks (`requestsScreenshot === true`), the `finish` tool will REJECT completion until visual proof has been delivered to the user via `send_sandbox_image`, `desktop_screenshot`, or `browser_screenshot`.
+   - If an unrecoverable failure occurs (e.g. out of disk space, missing package, fatal process crash), call `finish` with a summary explicitly detailing the failure (`failed`, `error`, `unable`, `cannot`, `could not`, `crashed`, `aborted`); the finish tool will accept failure summaries immediately without demanding an image.
+
+
+
