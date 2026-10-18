@@ -152,7 +152,7 @@ if (!isTest) {
   console.log('Telegram Bot is running...');
 }
 
-export const IDLE_CUTOFF_MS = 5 * 60 * 1000; // 5 minutes idle cutoff
+export const IDLE_CUTOFF_MS = 10 * 60 * 1000; // 10 minutes idle cutoff
 export const HEARTBEAT_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes heartbeat lease renewal
 
 export const activeUsers = new Set<number>();
@@ -197,8 +197,29 @@ export function stopHeartbeat(chatId: number): void {
 
 
 export function startIdleTimeout(chatId: number): void {
-  // 5-minute idle limit removed: pausing only occurs when task completes, fails, or user sends /stop.
   clearIdleTimeout(chatId);
+  if (!activeDesktops.has(chatId) && !activeBrowsers.has(chatId)) {
+    return;
+  }
+  const tid = setTimeout(async () => {
+    console.log(`[Idle] 10 minutes reached without activity for chatId ${chatId}. Pausing sandbox.`);
+    const d = activeDesktops.get(chatId);
+    if (d) {
+      await safeSendMessage(bot, chatId, 'Session paused due to 10 minutes of inactivity to save compute costs. Send a message anytime to resume.');
+      try { await d.pause(); } catch (e) {}
+      activeDesktops.delete(chatId);
+    }
+    const b = activeBrowsers.get(chatId);
+    if (b) {
+      try { await b.disconnect(); } catch (e) {}
+      activeBrowsers.delete(chatId);
+    }
+    stopHeartbeat(chatId);
+    idleTimeouts.delete(chatId);
+  }, IDLE_CUTOFF_MS);
+
+  if (tid.unref) tid.unref();
+  idleTimeouts.set(chatId, tid);
 }
 
 export function clearIdleTimeout(chatId: number): void {
@@ -601,18 +622,25 @@ Respond in strict JSON format:
     activeUsers.delete(chatId);
     stopFlags.delete(chatId);
 
-    // Task concluded (completed, failed, or stopped by user) -> pause session immediately to save compute
-    const d = activeDesktops.get(chatId);
-    if (d) {
-      try { await d.pause(); } catch (e) {}
-      activeDesktops.delete(chatId);
+    if (context.stop) {
+      // User sent /stop -> pause immediately
+      const d = activeDesktops.get(chatId);
+      if (d) {
+        try { await d.pause(); } catch (e) {}
+        activeDesktops.delete(chatId);
+      }
+      const b = activeBrowsers.get(chatId);
+      if (b) {
+        try { await b.disconnect(); } catch (e) {}
+        activeBrowsers.delete(chatId);
+      }
+      stopHeartbeat(chatId);
+      clearIdleTimeout(chatId);
+    } else {
+      // Normal completion or failure -> start 10-minute post-task idle timer
+      if (activeDesktops.has(chatId) || activeBrowsers.has(chatId)) {
+        startIdleTimeout(chatId);
+      }
     }
-    const b = activeBrowsers.get(chatId);
-    if (b) {
-      try { await b.disconnect(); } catch (e) {}
-      activeBrowsers.delete(chatId);
-    }
-    stopHeartbeat(chatId);
-    clearIdleTimeout(chatId);
   }
 });

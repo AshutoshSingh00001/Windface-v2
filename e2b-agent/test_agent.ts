@@ -3,7 +3,7 @@ import { generateText, tool, type ModelMessage } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { normalizeModelMessages, compactHistoryForAgent } from './src/messages';
 import { getComputerTools } from './src/tools/computer_use';
-import { safeSendMessage, safeSendPhoto, startHeartbeat, stopHeartbeat, activeDesktops } from './src/telegram_bot';
+import { safeSendMessage, safeSendPhoto, startHeartbeat, stopHeartbeat, activeDesktops, startIdleTimeout, clearIdleTimeout, IDLE_CUTOFF_MS, idleTimeouts } from './src/telegram_bot';
 import { isScreenshotRequested, runAgentStep } from './src/agent';
 import { z } from 'zod';
 import { runPngLuminanceTests } from './test_png_luminance';
@@ -936,6 +936,20 @@ async function runTestSuite() {
   activeDesktops.delete(99999);
   stopHeartbeat(99999);
   assert(!activeDesktops.has(99999), 'Heartbeat desktop removed cleanly from activeDesktops');
+
+  // Test 7.17: IDLE_CUTOFF_MS is configured to 10 minutes (600,000 ms)
+  assert(IDLE_CUTOFF_MS === 10 * 60 * 1000, 'IDLE_CUTOFF_MS is exactly 10 minutes');
+
+  // Test 7.18: startIdleTimeout registers a pending timer when active desktop exists
+  const mockIdleDesktop: any = { pause: async () => {} };
+  activeDesktops.set(88888, mockIdleDesktop);
+  startIdleTimeout(88888);
+  assert(idleTimeouts.has(88888), 'startIdleTimeout registered active timer in idleTimeouts');
+
+  // Test 7.19: clearIdleTimeout cancels and deletes the pending timer
+  clearIdleTimeout(88888);
+  assert(!idleTimeouts.has(88888), 'clearIdleTimeout removed timer from idleTimeouts');
+  activeDesktops.delete(88888);
 
   await runPngLuminanceTests(assert);
   await runDesktopScreenshotTests(assert);
