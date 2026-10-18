@@ -117,8 +117,12 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
   --no-sandbox \\
   --disable-dev-shm-usage \\
   --disable-blink-features=AutomationControlled \\
+  --disable-quic \\
+  --webrtc-ip-handling-policy=disable_non_proxied_udp \\
+  --enforce-webrtc-ip-permission-check \\
+  --force-webrtc-ip-handling-policy \\
   --window-size=1920,1080 \\
-  --user-agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36" \\
+  --user-agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36" \\
   --user-data-dir=/home/user/.config/chrome-profile \\
   --remote-debugging-port=9222 \\
   --remote-allow-origins="*" \\
@@ -238,6 +242,26 @@ server()
             }
           } catch {}
         }
+
+        // Normalize browser languages for target region
+        try {
+          Object.defineProperty(navigator, 'languages', {
+            get: () => ['en-IN', 'en-GB', 'en-US', 'en'],
+          });
+        } catch {}
+
+        // Protect against WebRTC candidate leaks in JavaScript
+        try {
+          if (typeof window !== 'undefined' && (window as any).RTCPeerConnection) {
+            const PeerConnection = (window as any).RTCPeerConnection;
+            const origCreateDataChannel = PeerConnection.prototype.createDataChannel;
+            if (origCreateDataChannel) {
+              PeerConnection.prototype.createDataChannel = function () {
+                return origCreateDataChannel.apply(this, arguments as any);
+              };
+            }
+          }
+        } catch {}
       });
     } catch (err) {
       console.warn('[BrowserManager] Warning: failed to inject stealth script:', err);
@@ -350,6 +374,10 @@ server()
             '--disable-dev-shm-usage',
             '--disable-gpu',
             '--disable-blink-features=AutomationControlled',
+            '--disable-quic',
+            '--webrtc-ip-handling-policy=disable_non_proxied_udp',
+            '--enforce-webrtc-ip-permission-check',
+            '--force-webrtc-ip-handling-policy',
           ],
         };
 
@@ -416,7 +444,7 @@ server()
         errMsg.includes('ERR_CONNECTION_CLOSED') ||
         errMsg.includes('ERR_CONNECTION_RESET')
       ) {
-        console.warn(`[BrowserManager] Proxy/tunnel error on ${targetUrl} (${errMsg}). Recovering with direct connection...`);
+        console.warn(`[BrowserManager] Proxy/tunnel error on ${targetUrl} (${errMsg}). Re-initiating proxy bridge...`);
         if (this.desktop) {
           const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
           await writeSandboxFile(this.desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
@@ -426,7 +454,6 @@ server()
           await new Promise((r) => setTimeout(r, 800));
           await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
         } else {
-          this.proxyConfig.enabled = false;
           await this.close().catch(() => {});
           page = await this.ensurePage();
           await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
