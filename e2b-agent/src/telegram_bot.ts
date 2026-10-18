@@ -197,29 +197,8 @@ export function stopHeartbeat(chatId: number): void {
 
 
 export function startIdleTimeout(chatId: number): void {
+  // 5-minute idle limit removed: pausing only occurs when task completes, fails, or user sends /stop.
   clearIdleTimeout(chatId);
-  if (!activeDesktops.has(chatId) && !activeBrowsers.has(chatId)) {
-    return;
-  }
-  const tid = setTimeout(async () => {
-    console.log(`[Idle] 5 minutes reached without activity for chatId ${chatId}. Pausing sandbox.`);
-    const d = activeDesktops.get(chatId);
-    if (d) {
-      await safeSendMessage(bot, chatId, 'Session paused due to 5 minutes of inactivity to save compute costs. Send a message anytime to resume.');
-      try { await d.pause(); } catch (e) {}
-      activeDesktops.delete(chatId);
-    }
-    const b = activeBrowsers.get(chatId);
-    if (b) {
-      try { await b.disconnect(); } catch (e) {}
-      activeBrowsers.delete(chatId);
-    }
-    stopHeartbeat(chatId);
-    idleTimeouts.delete(chatId);
-  }, IDLE_CUTOFF_MS);
-
-  if (tid.unref) tid.unref();
-  idleTimeouts.set(chatId, tid);
 }
 
 export function clearIdleTimeout(chatId: number): void {
@@ -622,26 +601,18 @@ Respond in strict JSON format:
     activeUsers.delete(chatId);
     stopFlags.delete(chatId);
 
-    if (context.stop) {
-      // Ensure any lingering desktop or browser is paused/closed immediately
-      const d = activeDesktops.get(chatId);
-      if (d) {
-        try { await d.pause(); } catch (e) {}
-        activeDesktops.delete(chatId);
-      }
-      const b = activeBrowsers.get(chatId);
-      if (b) {
-        try { await b.disconnect(); } catch (e) {}
-        activeBrowsers.delete(chatId);
-      }
-      stopHeartbeat(chatId);
-      clearIdleTimeout(chatId);
-    } else {
-      // Sandbox runs continuously! Background heartbeat keeps renewing lease every 10 min.
-      // Establish 2-hour idle safety cutoff to avoid forgotten sessions running indefinitely.
-      if (activeDesktops.has(chatId) || activeBrowsers.has(chatId)) {
-        startIdleTimeout(chatId);
-      }
+    // Task concluded (completed, failed, or stopped by user) -> pause session immediately to save compute
+    const d = activeDesktops.get(chatId);
+    if (d) {
+      try { await d.pause(); } catch (e) {}
+      activeDesktops.delete(chatId);
     }
+    const b = activeBrowsers.get(chatId);
+    if (b) {
+      try { await b.disconnect(); } catch (e) {}
+      activeBrowsers.delete(chatId);
+    }
+    stopHeartbeat(chatId);
+    clearIdleTimeout(chatId);
   }
 });
