@@ -1,0 +1,10 @@
+{
+  "name": "windface-v2",
+  "version": "1.0.0",
+  "description": "Windface - E2B Desktop Agent",
+  "scripts": {
+    "start": "npm --prefix e2b-agent run start",
+    "start:bot": "npm --prefix e2b-agent run start:bot",
+    "test": "npm --prefix e2b-agent test"
+  }
+}

@@ -20,6 +20,17 @@ export interface ScrollOptions {
   selector?: string;
 }
 
+export async function writeSandboxFile(desktop: Sandbox, filePath: string, content: string): Promise<void> {
+  try {
+    await desktop.commands.run(`rm -f ${filePath} 2>/dev/null || true`);
+    await desktop.files.write(filePath, content);
+  } catch (err: any) {
+    console.warn(`[BrowserManager] files.write failed for ${filePath} (${err?.message || err}), using base64 write fallback...`);
+    const b64 = Buffer.from(content).toString('base64');
+    await desktop.commands.run(`echo "${b64}" | base64 -d > ${filePath}`);
+  }
+}
+
 export class BrowserManager {
   private browser: Browser | null = null;
   private context: BrowserContext | null = null;
@@ -62,7 +73,7 @@ export class BrowserManager {
 
     // Check which ports are actively listening in the sandbox and whether proxy bridge is V2
     const netCheck = await desktop.commands.run(
-      'ss -tlpn || true; grep -q "DIRECT_FALLBACK_V2" /tmp/e2b_proxy_bridge.py 2>/dev/null && echo "PROXY_V2_OK" || true'
+      'ss -tlpn || true; (grep -q "DIRECT_FALLBACK_V2" /home/user/e2b_proxy_bridge.py 2>/dev/null || grep -q "DIRECT_FALLBACK_V2" /tmp/e2b_proxy_bridge.py 2>/dev/null) && echo "PROXY_V2_OK" || true'
     );
     const hasChrome = netCheck.stdout.includes('9222');
     const hasProxy = !this.proxyConfig.enabled || (netCheck.stdout.includes('8888') && netCheck.stdout.includes('PROXY_V2_OK'));
@@ -74,9 +85,9 @@ export class BrowserManager {
         `[BrowserManager] Launching Oxylabs Residential Proxy bridge on port 8888 (${this.proxyConfig.host})...`
       );
       const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
-      await desktop.files.write('/tmp/e2b_proxy_bridge.py', proxyBridgeScript);
+      await writeSandboxFile(desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
       await desktop.commands.run(
-        'pkill -f e2b_proxy_bridge.py >/dev/null 2>&1 || true; nohup python3 /tmp/e2b_proxy_bridge.py </dev/null >/tmp/proxy.log 2>&1 &'
+        'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &'
       );
       for (let i = 0; i < 15; i++) {
         const pCheck = await desktop.commands.run('ss -tlpn | grep 8888 || true');
@@ -96,7 +107,7 @@ export class BrowserManager {
       }
 
       const launchChromeCmd = `
-rm -f /home/user/.config/google-chrome/Singleton* 2>/dev/null || true
+rm -f /home/user/.config/chrome-profile/Singleton* 2>/dev/null || true
 DISPLAY_TO_USE=\${DISPLAY:-:99}
 if [ ! -e "/tmp/.X11-unix/X\${DISPLAY_TO_USE#:}" ]; then
   DETECTED_X=\$(ls /tmp/.X11-unix/ 2>/dev/null | sed 's/^X/:/' | head -n 1)
@@ -108,7 +119,7 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
   --disable-blink-features=AutomationControlled \\
   --window-size=1920,1080 \\
   --user-agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36" \\
-  --user-data-dir=/home/user/.config/google-chrome \\
+  --user-data-dir=/home/user/.config/chrome-profile \\
   --remote-debugging-port=9222 \\
   --remote-allow-origins="*" \\
   ${proxyFlags} \\
@@ -142,7 +153,10 @@ def forward_client(src, dst):
                 data = re.sub(rb'(?i)host:\\s*[^\\r\\n]+', b'Host: 127.0.0.1:9222', data)
             dst.sendall(data)
         except: break
-    src.close(); dst.close()
+    try: src.close()
+    except: pass
+    try: dst.close()
+    except: pass
 
 def forward_target(src, dst):
     while True:
@@ -151,7 +165,10 @@ def forward_target(src, dst):
             if not data: break
             dst.sendall(data)
         except: break
-    src.close(); dst.close()
+    try: src.close()
+    except: pass
+    try: dst.close()
+    except: pass
 
 def server():
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -159,16 +176,19 @@ def server():
     s.bind(('0.0.0.0', 9223))
     s.listen(20)
     while True:
-        client, _ = s.accept()
-        target = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        target.connect(('127.0.0.1', 9222))
-        threading.Thread(target=forward_client, args=(client, target), daemon=True).start()
-        threading.Thread(target=forward_target, args=(target, client), daemon=True).start()
+        try:
+            client, _ = s.accept()
+            target = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            target.connect(('127.0.0.1', 9222))
+            threading.Thread(target=forward_client, args=(client, target), daemon=True).start()
+            threading.Thread(target=forward_target, args=(target, client), daemon=True).start()
+        except:
+            pass
 
 server()
 `;
-      await desktop.files.write('/tmp/e2b_cdp_bridge.py', cdpForwarderScript);
-      await desktop.commands.run('nohup python3 /tmp/e2b_cdp_bridge.py </dev/null >/tmp/forwarder.log 2>&1 &');
+      await writeSandboxFile(desktop, '/home/user/e2b_cdp_bridge.py', cdpForwarderScript);
+      await desktop.commands.run('fuser -k 9223/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_cdp_bridge.py </dev/null >/home/user/forwarder.log 2>&1 &');
 
       for (let i = 0; i < 30; i++) {
         const bCheck = await desktop.commands.run('ss -tlpn | grep 9223 || true');
@@ -399,9 +419,9 @@ server()
         console.warn(`[BrowserManager] Proxy/tunnel error on ${targetUrl} (${errMsg}). Recovering with direct connection...`);
         if (this.desktop) {
           const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
-          await this.desktop.files.write('/tmp/e2b_proxy_bridge.py', proxyBridgeScript);
+          await writeSandboxFile(this.desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
           await this.desktop.commands.run(
-            'pkill -f e2b_proxy_bridge.py >/dev/null 2>&1 || true; nohup python3 /tmp/e2b_proxy_bridge.py </dev/null >/tmp/proxy.log 2>&1 &'
+            'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &'
           );
           await new Promise((r) => setTimeout(r, 800));
           await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
