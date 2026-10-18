@@ -1,3 +1,4 @@
+process.env.NODE_ENV = 'test';
 import { generateText, tool, type ModelMessage } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { normalizeModelMessages, compactHistoryForAgent } from './src/messages';

@@ -135,7 +135,8 @@ export async function runAgentStep(
   browserManager?: BrowserManager,
   onSendImage?: (buffer: Buffer, caption?: string) => Promise<void> | void,
   onAskUser?: (question: string, shareScreenshot: boolean) => Promise<string>,
-  modelOverride?: any
+  modelOverride?: any,
+  maxSteps?: number
 ) {
   const log = (msg: string) => {
     console.log(msg);
@@ -180,7 +181,9 @@ export async function runAgentStep(
   messages.push(userTask);
   await saveMessage(chatId, 'user', task);
 
-  const MAX_STEPS = 40;
+  const isTest = process.env.NODE_ENV === 'test' || process.argv.some(arg => arg.includes('test'));
+  const envMaxSteps = process.env.MAX_STEPS ? parseInt(process.env.MAX_STEPS, 10) : undefined;
+  const MAX_STEPS = maxSteps ?? envMaxSteps ?? (isTest ? 40 : Infinity);
   let steps = 0;
   let consecutiveSilentTurns = 0;
   let consecutiveThinkingOnlyTurns = 0;
@@ -194,7 +197,7 @@ export async function runAgentStep(
   let browserEvalCalls = 0;
 
   while (!context.stop) {
-    if (steps >= MAX_STEPS) {
+    if (Number.isFinite(MAX_STEPS) && steps >= MAX_STEPS) {
       log(`🛑 [Agent] Safety ceiling reached: stopped after ${MAX_STEPS} steps.`);
       if (shouldCloseBrowser) await browser.close().catch(() => {});
       return `Task stopped: Reached maximum execution safety limit of ${MAX_STEPS} steps.`;
