@@ -17,7 +17,7 @@ process.env.AI_SDK_LOG_WARNINGS = 'false';
 // Initialize the Anthropic provider pointing to the proxy
 const anthropic = createAnthropic({
   baseURL: 'https://antigravity-claude-proxy-3.onrender.com/v1',
-  apiKey: process.env.ANTHROPIC_API_KEY || 'dummy-key',
+  apiKey: process.env.ANTHROPIC_API_KEY || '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',
 });
 
 // Using the correct model ID from the proxy
@@ -75,7 +75,13 @@ Available Tool Categories:
    - ALWAYS PREFER PLAYWRIGHT TOOLS for visiting websites, searching the internet, reading web pages, clicking buttons/links, and interacting with web applications. Playwright is direct, fast, and deterministic!
    - Do NOT use 'run_bash' (e.g. curl, wget, or launching chrome via shell) when Playwright tools can perform the action directly.
    - Use 'browser_navigate' to open any web URL, local web server ('http://localhost:<port>'), or HTML file ('file:///home/user/...').
-   - Use 'browser_get_content' to read clean, readable text of the page.
+   - ⚡ DIRECT SEARCH URL SHORTCUTS: When searching for products on e-commerce sites, navigate directly to the search URL instead of clicking and typing into search bars:
+     - Blinkit: 'https://blinkit.com/s/?q=<encoded_query>'
+     - Amazon India: 'https://www.amazon.in/s?k=<encoded_query>'
+     - Flipkart: 'https://www.flipkart.com/search?q=<encoded_query>'
+   - ⚡ MULTI-ACTION TOOL BATCHING: Emit multiple tool calls in a SINGLE turn whenever consecutive steps are predictable (e.g., 'browser_type' + 'browser_click', or 'browser_navigate' + 'browser_screenshot' when asked to open a site and share screenshot, or clicking 'div[class*="CartButton"]' to open the Blinkit cart drawer).
+   - ⚡ INSTANT DOM ACTIONS ('browser_eval'): Use 'browser_eval' freely whenever you need to fill multi-digit OTP inputs at once, click custom React/SPA containers (like CartButton or location suggestions), or read structured page state in one shot.
+   - Use 'browser_get_content' only when the text in '[Current Browser Page State]' is insufficient.
    - Use 'browser_click' to click elements (supports text selectors like "text=Login", CSS selectors, or button roles).
    - Use 'browser_type' to type into search boxes or form fields.
    - Use 'browser_scroll' to scroll down/up (e.g. direction: "down", amount: 400) or scroll specific elements into view. Crucial for e-commerce search results!
@@ -111,7 +117,7 @@ export function isScreenshotRequested(task: string): boolean {
   if (/^(?:what\s+is|explain|why\s+is|tell\s+me\s+about|describe)\b/i.test(trimmed)) {
     return false;
   }
-  if (/screenshot|screen\s*shot|screenshoot|capture|photo|picture|\bpic\b|\bimage\b|\bimg\b/i.test(trimmed)) {
+  if (/screenshot|screen\s*shot|screenshoot|capture|photo|picture|\bpic\b|\bimage\b|\bimg\b|\bqr\b|qr\s*code|barcode/i.test(trimmed)) {
     return true;
   }
   if (/\b(?:render|rendering)\b/i.test(trimmed)) {
@@ -193,8 +199,18 @@ export async function runAgentStep(
   const recentActions: string[] = [];
   let loopReflectionInjected = false;
   let lastActionHadError = false;
+  let consecutiveBrowserErrors = 0;
   let forceVisualInspection = false;
   let browserEvalCalls = 0;
+  let lastBrowserDomSignature = '';
+
+  // Detect if the task is purely a web browsing task so Step 1 can skip an unnecessary desktop screenshot
+  const isPureWebStart =
+    !requestsScreenshot &&
+    /https?:\/\/|\.com\b|\.in\b|\.org\b|\.io\b|blinkit|zepto|swiggy|zomato|amazon|flipkart|google|youtube|github|fast\.com|news\.ycombinator/i.test(
+      task
+    ) &&
+    !/blender|libreoffice|gimp|inkscape|gedit|calculator|terminal|bash/i.test(task);
 
   while (!context.stop) {
     if (Number.isFinite(MAX_STEPS) && steps >= MAX_STEPS) {
@@ -211,12 +227,12 @@ export async function runAgentStep(
     steps++;
     console.log(`\n--- Step ${steps} ---`);
     
-    // Adaptive State Feeding: Fast Playwright DOM by default, Visual Screenshots on fallback / error / request
+    // Adaptive State Feeding: Fast Playwright DOM by default, Visual Screenshots ONLY as last resort / explicit request
     let currentTurnState: ModelMessage;
     const isBrowserActive = browser.isOpen();
 
     const needVisualScreenshot =
-      !isBrowserActive ||
+      (!isBrowserActive && !(steps === 1 && isPureWebStart)) ||
       lastActionHadError ||
       forceVisualInspection ||
       loopReflectionInjected ||
@@ -226,7 +242,7 @@ export async function runAgentStep(
       const reason = !isBrowserActive
         ? 'browser not yet open'
         : lastActionHadError
-        ? 'action error/stuck'
+        ? 'repeated action error/stuck (last-resort visual fallback)'
         : loopReflectionInjected
         ? 'loop repetition'
         : forceVisualInspection
@@ -240,8 +256,9 @@ export async function runAgentStep(
       if (isBrowserActive) {
         try {
           screenshotData = await browser.takeScreenshot(false, undefined, false);
+          const interactiveHint = await browser.getInteractiveElementsSummary(25);
           screenshotDesc = lastActionHadError
-            ? 'An action had an issue on the previous turn. Here is the visual screenshot of the web browser to help diagnose and resolve:'
+            ? `Multiple browser actions had issues. Here is the last-resort visual screenshot of the web browser along with current DOM selectors to help diagnose and resolve (continue using Playwright tools, NOT desktop mouse clicks):\n${interactiveHint}`
             : 'Here is the current screenshot of the web browser.';
         } catch {
           screenshotData = await desktop.screenshot('bytes');
@@ -265,9 +282,20 @@ export async function runAgentStep(
         ]
       };
       forceVisualInspection = false;
+    } else if (!isBrowserActive && steps === 1 && isPureWebStart) {
+      console.log('[Agent] Fast Playwright start: Skipping initial desktop screenshot for web task.');
+      currentTurnState = {
+        role: 'user',
+        content: [
+          {
+            type: 'text',
+            text: '[Browser State]: Browser is ready. Call browser_navigate first to open the target website directly via Playwright.'
+          }
+        ]
+      };
     } else {
-      // ⚡ Fast Playwright DOM path: Zero screenshot latency!
-      console.log('[Agent] Fast Playwright path: Extracting DOM state via CDP...');
+      // ⚡ Fast Playwright DOM path: Zero screenshot latency + interactive element selectors!
+      console.log('[Agent] Fast Playwright path: Extracting DOM state & interactive selectors via CDP...');
       const stateSummary = await browser.getStateSummary();
       currentTurnState = {
         role: 'user',
@@ -291,18 +319,30 @@ export async function runAgentStep(
 
     console.log('[Agent] Reasoning next action...');
     
-    // Call LLM
-    const response = await generateText({
-      model: modelOverride || model,
-      system: getSystemPrompt(),
-      messages: messagesForLlm,
-      tools: toolsForModel,
-      maxOutputTokens: 4096
-    });
+    // Call LLM with a 45s timeout and automatic retry so a stalled proxy connection can never freeze the task
+    let response: any;
+    for (let llmAttempt = 1; llmAttempt <= 2; llmAttempt++) {
+      try {
+        response = await generateText({
+          model: modelOverride || model,
+          system: getSystemPrompt(),
+          messages: messagesForLlm,
+          tools: toolsForModel,
+          maxOutputTokens: 4096,
+          abortSignal: AbortSignal.timeout(45000),
+        });
+        break;
+      } catch (llmErr: any) {
+        console.warn(`[Agent] LLM call issue on attempt ${llmAttempt}/2:`, llmErr?.message || llmErr);
+        if (llmAttempt === 2 || context.stop) {
+          throw llmErr;
+        }
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
 
     if (response.text) {
       console.log('[Agent] Model returned a planning update.');
-      log('🤔 Planning next action...');
     }
 
     if (response.toolCalls && response.toolCalls.length > 0) {
@@ -312,7 +352,17 @@ export async function runAgentStep(
       // Add assistant message to history immediately
       messages.push(...response.responseMessages);
       for (const msg of response.responseMessages) {
-        await saveMessage(chatId, msg.role, msg.content); 
+        saveMessage(chatId, msg.role, msg.content).catch(() => {});
+      }
+
+      // Reuse already-extracted turn state signature instead of scanning all frames a second time over CDP
+      let currentDomSig = '';
+      if (Array.isArray(currentTurnState.content) && currentTurnState.content[0]?.type === 'text') {
+        currentDomSig = String(currentTurnState.content[0].text || '').slice(0, 600);
+      }
+      const domProgressed = Boolean(currentDomSig && lastBrowserDomSignature && currentDomSig !== lastBrowserDomSignature);
+      if (currentDomSig) {
+        lastBrowserDomSignature = currentDomSig;
       }
 
       // Track action signature for loop / repetition detection
@@ -320,28 +370,52 @@ export async function runAgentStep(
         .map((c: any) => `${c.toolName}:${JSON.stringify(c.input || c.args || {})}`)
         .join('|');
       
-      if (actionSignature) {
+      // Progressive actions (like scrolling down a long product page) or single read-only page inspections after different actions are not stuck loops
+      const isProgressiveScroll =
+        response.toolCalls.every((c: any) => c.toolName === 'browser_scroll') && domProgressed;
+      const isReadOnlyInspection =
+        response.toolCalls.every((c: any) => c.toolName === 'browser_get_content');
+      const prevAction = recentActions.length > 0 ? recentActions[recentActions.length - 1] : '';
+      const skipReadOnlyTracking =
+        isReadOnlyInspection && (domProgressed || (prevAction !== actionSignature));
+
+      if (actionSignature && !isProgressiveScroll && !skipReadOnlyTracking) {
         recentActions.push(actionSignature);
       }
 
-      // Check if repeating the exact same action 3 times consecutively
-      if (
-        !loopReflectionInjected &&
+      // Detect 1-step exact repetition (3x identical action) OR 2-step alternating cycle (e.g. mouse_move -> left_click repeated)
+      const isThreeIdentical =
         recentActions.length >= 3 &&
-        recentActions.slice(-3).every(a => a === actionSignature && a.length > 0)
-      ) {
+        recentActions.slice(-3).every(a => a === actionSignature && a.length > 0);
+
+      const isAlternatingPairLoop =
+        !isReadOnlyInspection &&
+        recentActions.length >= 4 &&
+        recentActions[recentActions.length - 1] === recentActions[recentActions.length - 3] &&
+        recentActions[recentActions.length - 2] === recentActions[recentActions.length - 4] &&
+        recentActions[recentActions.length - 1] !== recentActions[recentActions.length - 2];
+
+      const isFiveIdentical =
+        recentActions.length >= 5 &&
+        recentActions.slice(-5).every(a => a === actionSignature && a.length > 0);
+
+      const isSixAlternating =
+        !isReadOnlyInspection &&
+        recentActions.length >= 6 &&
+        recentActions[recentActions.length - 1] === recentActions[recentActions.length - 3] &&
+        recentActions[recentActions.length - 3] === recentActions[recentActions.length - 5] &&
+        recentActions[recentActions.length - 2] === recentActions[recentActions.length - 4] &&
+        recentActions[recentActions.length - 4] === recentActions[recentActions.length - 6];
+
+      if (!loopReflectionInjected && (isThreeIdentical || isAlternatingPairLoop)) {
         loopReflectionInjected = true;
-        log('⚠️ [Agent] Repetition detected: Agent appears stuck on the same action. Injecting self-reflection nudge.');
+        console.warn('⚠️ [Agent] Repetition detected: Injecting self-reflection review nudge.');
         messages.push({
           role: 'user',
           content:
-            '[System Reflection]: You have attempted the exact same action 3 times without making progress. If you are blocked by a login screen, OTP, or need user credentials, call the "ask_user" tool immediately with shareScreenshot: true. If the website is permanently unreachable, call "finish" with a clear explanation of the failure. Do NOT repeat the same action again.'
+            '[System Reflection]: You have repeated the same action pattern multiple times without completing the goal. Review what you are doing carefully:\n1. If a webpage is open, use Playwright tools (browser_click, browser_type, browser_scroll, browser_get_content) with the exact selectors listed under "Interactive Elements" — do NOT loop on desktop mouse_move/left_click.\n2. If the page is still loading or needs a different selector, try an alternative selector or scroll the element into view.\n3. If you are blocked by a login screen, delivery location prompt, OTP, or captcha, call "ask_user" with shareScreenshot: true.\n4. If the site is permanently unreachable, call "finish" with a clear explanation.'
         });
-      } else if (
-        loopReflectionInjected &&
-        recentActions.length >= 5 &&
-        recentActions.slice(-2).every(a => a === actionSignature)
-      ) {
+      } else if (loopReflectionInjected && (isFiveIdentical || isSixAlternating)) {
         log('🛑 [Agent] Breaking stuck loop. The action has repeatedly failed.');
         const failureSummary = `I was unable to complete the task because the action "${response.toolCalls[0].toolName}" repeatedly failed without state change.`;
         if (shouldCloseBrowser) await browser.close().catch(() => {});
@@ -363,33 +437,50 @@ export async function runAgentStep(
         // Tool arguments can contain credentials or private user data.
         console.log(`[Agent] Calling tool: ${call.toolName}`);
         
-        let humanAction = `🔧 Action: ${call.toolName}`;
-        if (call.toolName === 'browser_navigate') humanAction = `🌐 Navigating to website`;
-        else if (call.toolName === 'browser_click') humanAction = `🖱️ Clicking a browser element`;
-        else if (call.toolName === 'browser_type' || call.toolName === 'type_text') humanAction = `⌨️ Entering text`;
-        else if (call.toolName === 'browser_press_key') humanAction = `⌨️ Pressing a browser key`;
-        else if (call.toolName === 'browser_scroll') humanAction = `📜 Scrolling the page`;
-        else if (call.toolName === 'browser_get_content') humanAction = `📖 Reading page text...`;
-        else if (call.toolName === 'browser_screenshot') humanAction = `📸 Capturing page screenshot...`;
-        else if (call.toolName === 'desktop_screenshot') humanAction = `📸 Capturing desktop screenshot...`;
-        else if (call.toolName === 'send_sandbox_image') humanAction = `🖼️ Sending image...`;
-        else if (call.toolName === 'ask_user') humanAction = `❓ Asking you for information...`;
-        else if (call.toolName === 'browser_eval') humanAction = `⚡ Running browser script`;
-        else if (call.toolName === 'run_bash') humanAction = `💻 Running a terminal command`;
-        else if (call.toolName === 'finish') humanAction = `🏁 Finishing task`;
-        log(humanAction);
+        if (call.toolName !== 'finish') {
+          let humanAction = `🔧 Action: ${call.toolName}`;
+          if (call.toolName === 'browser_navigate') humanAction = `🌐 Navigating to website`;
+          else if (call.toolName === 'browser_click') humanAction = `🖱️ Clicking a browser element`;
+          else if (call.toolName === 'browser_type' || call.toolName === 'type_text') humanAction = `⌨️ Entering text`;
+          else if (call.toolName === 'browser_press_key') humanAction = `⌨️ Pressing a browser key`;
+          else if (call.toolName === 'browser_scroll') humanAction = `📜 Scrolling the page`;
+          else if (call.toolName === 'browser_get_content') humanAction = `📖 Reading page text...`;
+          else if (call.toolName === 'browser_extract_qr_code') humanAction = `🔍 Extracting UPI QR code & payment link...`;
+          else if (call.toolName === 'browser_screenshot') humanAction = `📸 Capturing page screenshot...`;
+          else if (call.toolName === 'desktop_screenshot') humanAction = `📸 Capturing desktop screenshot...`;
+          else if (call.toolName === 'send_sandbox_image') humanAction = `🖼️ Sending image...`;
+          else if (call.toolName === 'ask_user') humanAction = `❓ Asking you for information...`;
+          else if (call.toolName === 'browser_eval') humanAction = `⚡ Running browser script`;
+          else if (call.toolName === 'run_bash') humanAction = `💻 Running a terminal command`;
+          log(humanAction);
+        }
 
         const targetTool = tools[call.toolName];
         let result: any;
         if (!targetTool) {
           result = `Error: Tool ${call.toolName} not found.`;
           console.error(`[Agent] ${result}`);
-        } else if (call.toolName === 'browser_eval' && browserEvalCalls >= 1) {
-          result = 'Browser script limit reached for this task. Use browser tools or ask the user for the required information.';
+        } else if (
+          browser.isOpen() &&
+          (call.toolName === 'mouse_move' || call.toolName === 'left_click')
+        ) {
+          // Guard against abandoning Playwright for blind X11 coordinate clicks when a web page is open
+          const interactiveSelectors = await browser.getInteractiveElementsSummary(20);
+          result = `Error: Playwright web browser is currently active. Do NOT use desktop coordinate tools (${call.toolName}) to click web page elements—X11 coordinate clicks miss the browser DOM and cause loops. Use Playwright's "browser_click", "browser_type", "browser_scroll", or "browser_press_key" with one of the current page selectors instead:\n${interactiveSelectors || '(Call browser_get_content or browser_scroll to inspect more elements)'}`;
         } else {
           try {
             if (call.toolName === 'browser_eval') browserEvalCalls += 1;
-            result = await targetTool.execute(args);
+            if (call.toolName === 'ask_user') {
+              result = await targetTool.execute(args);
+            } else {
+              const toolTimeoutMs = call.toolName === 'run_bash' || call.toolName === 'browser_navigate' ? 35000 : 18000;
+              result = await Promise.race([
+                targetTool.execute(args),
+                new Promise<string>((_, reject) =>
+                  setTimeout(() => reject(new Error(`Tool "${call.toolName}" timed out after ${Math.round(toolTimeoutMs / 1000)}s.`)), toolTimeoutMs)
+                ),
+              ]);
+            }
             console.log(`[Tool] ${call.toolName} completed.`);
           } catch (err: any) {
             result = `Error executing tool: ${err.message || err}`;
@@ -397,17 +488,44 @@ export async function runAgentStep(
           }
         }
 
-        if (typeof result === 'string' && (result.startsWith('Error') || result.includes('Failed'))) {
-          lastActionHadError = true;
-          log(`⚠️ [Agent] Issue detected in "${call.toolName}". Enabling visual inspection for next turn.`);
+        const isToolError = typeof result === 'string' && (result.startsWith('Error') || result.includes('Failed'));
+        const isBrowserTool = call.toolName.startsWith('browser_');
+
+        if (isToolError) {
+          if (isBrowserTool) {
+            consecutiveBrowserErrors++;
+            // Only escalate to slow visual screenshot if Playwright fails 2+ times consecutively
+            if (consecutiveBrowserErrors >= 2) {
+              lastActionHadError = true;
+              console.warn(`⚠️ [Agent] Repeated issue in "${call.toolName}" (${consecutiveBrowserErrors}x). Enabling last-resort visual inspection for next turn.`);
+            } else {
+              lastActionHadError = false;
+              console.log(`[Agent] Minor selector issue in "${call.toolName}" (1st attempt). Providing fast DOM selector hints without screenshot delay.`);
+            }
+          } else {
+            lastActionHadError = true;
+            console.warn(`⚠️ [Agent] Issue detected in "${call.toolName}". Enabling visual inspection for next turn.`);
+          }
         } else {
           lastActionHadError = false;
+          if (isBrowserTool) {
+            consecutiveBrowserErrors = 0;
+          }
         }
 
-        if (call.toolName === 'browser_screenshot') {
+        const isQrOrPaymentLinkTask = /\bqr\b|qr\s*code|upi|payment\s*link|link.*pay|pay.*link/i.test(task);
+
+        if (call.toolName === 'browser_extract_qr_code') {
+          if (typeof result === 'string' && result.includes('Successfully extracted UPI payment link')) {
+            screenshotDelivered = true;
+          } else {
+            // Enable visual inspection on the next turn so the agent can see if "Generate QR" or "UPI" needs to be clicked
+            forceVisualInspection = true;
+          }
+        } else if (call.toolName === 'browser_screenshot') {
           if (typeof result === 'string' && result.includes('delivered to the user successfully')) {
             screenshotDelivered = true;
-            if (requestsScreenshot) {
+            if (requestsScreenshot && !isQrOrPaymentLinkTask) {
               isFinish = true;
               finishSummary = 'Captured and sent the requested browser screenshot.';
             }
@@ -426,12 +544,23 @@ export async function runAgentStep(
         }
 
         if (call.toolName === 'finish') {
-          const isErrorSummary = /fail|error|unable|cannot|could not|crashed|aborted|segmentation fault|out of memory|killed/i.test(String(args.summary || ''));
+          const summaryStr = String(args.summary || '');
+          const upiMatch = summaryStr.match(/(upi:\/\/pay\?[^\s"'>)\]]+)/i);
+          if (upiMatch?.[1] && !screenshotDelivered) {
+            const delivered = await browser.deliverStandaloneQrForUri(upiMatch[1]);
+            if (delivered) {
+              screenshotDelivered = true;
+            }
+          }
+
+          const isErrorSummary = /fail|error|unable|cannot|could not|crashed|aborted|segmentation fault|out of memory|killed/i.test(summaryStr);
           if (requestsScreenshot && !screenshotDelivered && !isErrorSummary && finishVisualRejections < 2) {
             finishVisualRejections++;
-            console.warn(`[Agent] finish called, but user explicitly requested an image/screenshot which has not been captured yet! (rejection ${finishVisualRejections}/2)`);
+            console.warn(`[Agent] finish called, but user explicitly requested an image/QR/screenshot which has not been captured yet! (rejection ${finishVisualRejections}/2)`);
             isFinish = false;
-            result = 'Error: The user explicitly requested an image or screenshot. You have NOT delivered an image yet! You MUST call send_sandbox_image (for sandbox/Blender renders), desktop_screenshot (for desktop apps), or browser_screenshot (for web pages) before you can finish the task.';
+            result = isQrOrPaymentLinkTask
+              ? 'Error: The user requested a QR code or UPI payment link, and it has not been delivered yet! Ensure the QR code is visibly displayed on the checkout page and call "browser_extract_qr_code" before calling finish.'
+              : 'Error: The user explicitly requested an image or screenshot. You have NOT delivered an image yet! You MUST call send_sandbox_image (for sandbox/Blender renders), desktop_screenshot (for desktop apps), or browser_screenshot (for web pages) before you can finish the task.';
           } else {
             isFinish = true;
             finishSummary = args.summary || (typeof result === 'string' ? result : JSON.stringify(result));
@@ -462,10 +591,11 @@ export async function runAgentStep(
         content: toolResults
       };
       messages.push(toolMsg);
-      await saveMessage(chatId, 'tool', toolMsg.content);
+      saveMessage(chatId, 'tool', toolMsg.content).catch(() => {});
 
       if (isFinish) {
         console.log(`[Agent] Task finished! Summary: ${finishSummary}`);
+        await browser.checkpointSessionBeforePause().catch(() => {});
         if (shouldCloseBrowser) {
           await browser.close().catch(() => {});
         }
@@ -570,6 +700,7 @@ export async function runAgentStep(
       const msg: ModelMessage = { role: 'assistant', content: assistantContent };
       messages.push(msg);
       await saveMessage(chatId, 'assistant', assistantContent);
+      await browser.checkpointSessionBeforePause().catch(() => {});
       if (shouldCloseBrowser) {
         await browser.close().catch(() => {});
       }
@@ -577,6 +708,7 @@ export async function runAgentStep(
     }
   }
 
+  await browser.checkpointSessionBeforePause().catch(() => {});
   if (shouldCloseBrowser) {
     await browser.close().catch(() => {});
   }

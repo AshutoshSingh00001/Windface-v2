@@ -1,9 +1,18 @@
 # AI Agent Behavioral Rules & Scope Constraints
 
-## 1. Speed & Action Chaining (CRITICAL FOR PERFORMANCE)
-- You may call multiple tools in a single turn if they form a logical, predictable sequence (e.g. `browser_click` to focus an input, followed by `browser_type` to fill it, or `browser_navigate` followed by `browser_get_content`).
-- Chaining obvious consecutive actions avoids wasting unnecessary turns, tokens, and waiting time.
-- Do NOT chain actions when the outcome of the first action is uncertain or could drastically change the page structure.
+## 1. Speed & Action Chaining (CRITICAL FOR PERFORMANCE — TARGET < 2 MINUTES)
+- **Batch Multiple Tool Calls in a Single Turn**: Whenever consecutive actions are predictable, emit 2–4 tool calls in a SINGLE assistant response instead of waiting for a full round-trip between each micro-action:
+  - Example 1 (Visit & Screenshot): Call `browser_navigate` AND `browser_screenshot` in the same turn when asked to open a site and share a screenshot.
+  - Example 2 (Type & Click/Submit): Call `browser_type` (with `pressEnter: true`) or `browser_type` + `browser_click` in the same turn.
+  - Example 3 (OTP Entry): When entering a 4- or 6-digit OTP on Blinkit or similar sites with split `<input>` boxes, use `browser_eval` or batched `browser_type` calls in a SINGLE turn so all digits are filled at once.
+- **Use Direct Search URLs Instead of Clicking Search Bars**:
+  - Blinkit: `browser_navigate(url: "https://blinkit.com/s/?q=<url_encoded_query>")`
+  - Amazon India: `browser_navigate(url: "https://www.amazon.in/s?k=<url_encoded_query>")`
+  - Flipkart: `browser_navigate(url: "https://www.flipkart.com/search?q=<url_encoded_query>")`
+- **Opening Cart on Blinkit**:
+  - Do NOT navigate to `https://blinkit.com/cart` (Blinkit redirects `/cart` back to `/`). Instead, click the Cart button (`div[class*="CartButton"]` or `text= item`) to open the slide-over cart drawer directly.
+- **Use `browser_eval` for Fast DOM & SPA Interactions**:
+  - You can freely use `browser_eval` to click deeply nested React components, fill multi-box OTP inputs, or extract structured cart/product info in one shot.
 
 ## 2. Consciousness of Failure & Roadblocks
 - **Recoverable Roadblocks (Call `ask_user`)**:
@@ -22,7 +31,9 @@
 
 ## 3. Stuck & Loop Prevention
 - If you attempt an action and the screen or page state does not change, DO NOT repeat the exact same action a third time.
-- If an element selector cannot be clicked or found, try an alternate selector or call `ask_user` / `finish`.
+- Note that some actions (such as waiting for a slow page to finish loading, clearing a challenge, or scrolling down through multiple sections of a page) legitimately take 2–3 turns when the state is progressing; check whether the URL, text, or interactive elements changed before assuming an action failed.
+- If an element selector cannot be clicked or found, check the `Interactive Elements` selector list provided in `[Current Browser Page State]` and use one of the exact selectors listed there, or call `ask_user` / `finish`.
+- NEVER fall back to `mouse_move` or `left_click` when interacting with a web browser page.
 - If you realize you are stuck in a loop, pause and reflect. Never waste turns repeating identical commands.
 
 ## 4. Strict Scope & Minimal Action Principle
@@ -35,6 +46,8 @@
 ## 5. Playwright-First for Web vs Terminal Commands (CRITICAL)
 - When interacting with web pages, shopping, testing sites, or extracting web content:
   - **Always use Playwright tools directly**: (`browser_navigate`, `browser_click`, `browser_type`, `browser_scroll`, `browser_get_content`). Playwright communicates directly with Chrome via high-speed CDP and is your fastest path.
+  - **Use Exact Selectors from `[Current Browser Page State]`**: Each turn provides an `Interactive Elements` list of visible buttons, links, and inputs with their exact selectors. Always pick selectors from that list instead of guessing.
+  - **Screenshots are Last-Resort Only**: Do NOT call `browser_screenshot` or `desktop_screenshot` to inspect a page when `browser_get_content` and `[Current Browser Page State]` already provide the text and interactive selectors. Use screenshots only when explicitly requested by the user or when there is no other way to inspect visual-only content.
   - **Do NOT run terminal commands (`curl`, `wget`, `find`, `google-chrome`) for browsing web pages** when Playwright can navigate and read the page directly.
   - **Use `run_bash` only for legitimate local Linux tasks**: running scripts, compiling code, or manipulating files. Do not use it to inspect processes or diagnose browser/network behavior.
   - **Never use `run_bash` for web or proxy troubleshooting**: do not inspect environment variables, proxy config/bridge files, browser processes, or logs, and do not run `curl`/`wget` to test websites or proxies. If Playwright navigation fails, report the error and stop instead of creating a proxy workaround or repeating diagnostics.
@@ -146,6 +159,13 @@ When creating and rendering 3D scenes in Blender, scripts must adhere to strict 
 7. **Finish Tool Validation Gating**:
    - On visual/rendering tasks (`requestsScreenshot === true`), the `finish` tool will REJECT completion until visual proof has been delivered to the user via `send_sandbox_image`, `desktop_screenshot`, or `browser_screenshot`.
    - If an unrecoverable failure occurs (e.g. out of disk space, missing package, fatal process crash), call `finish` with a summary explicitly detailing the failure (`failed`, `error`, `unable`, `cannot`, `could not`, `crashed`, `aborted`); the finish tool will accept failure summaries immediately without demanding an image.
+
+## 8. Payment QR Code & UPI Link Extraction (Dual Link + Image Delivery)
+- Whenever a payment QR code is requested by the user (e.g. Blinkit, Swiggy, Zepto, Razorpay, Paytm, PhonePe, UPI checkouts):
+  1. First navigate to checkout, select the **UPI** payment method, and click **"Generate QR"** (or equivalent button) using `browser_click` so the QR code is visibly displayed on screen. Do NOT call `browser_extract_qr_code` before the QR code is visible on the screen.
+  2. Once the QR code is visible on screen, call `browser_extract_qr_code`.
+  3. When `browser_extract_qr_code` succeeds, it automatically sends the QR code screenshot photo to Telegram with a clickable **💳 Pay via UPI App** button and tappable deep links for **Google Pay**, **PhonePe**, and **Paytm**.
+  4. Immediately call `finish` with the extracted payment link summary returned by `browser_extract_qr_code`.
 
 
 

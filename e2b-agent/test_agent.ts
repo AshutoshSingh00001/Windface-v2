@@ -3,7 +3,10 @@ import { generateText, tool, type ModelMessage } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { normalizeModelMessages, compactHistoryForAgent } from './src/messages';
 import { getComputerTools } from './src/tools/computer_use';
-import { safeSendMessage, safeSendPhoto, startHeartbeat, stopHeartbeat, activeDesktops, startIdleTimeout, clearIdleTimeout, IDLE_CUTOFF_MS, idleTimeouts } from './src/telegram_bot';
+import { safeSendMessage, safeSendPhoto, sendStandaloneUpiQrCard, startHeartbeat, stopHeartbeat, activeDesktops, startIdleTimeout, clearIdleTimeout, IDLE_CUTOFF_MS, idleTimeouts } from './src/telegram_bot';
+import { generateStandaloneQrPng, buildUpiDeepLinkUrls } from './src/browser';
+import jsQR from 'jsqr';
+import { PNG } from 'pngjs';
 import { isScreenshotRequested, runAgentStep } from './src/agent';
 import { z } from 'zod';
 import { runPngLuminanceTests } from './test_png_luminance';
@@ -950,6 +953,41 @@ async function runTestSuite() {
   clearIdleTimeout(88888);
   assert(!idleTimeouts.has(88888), 'clearIdleTimeout removed timer from idleTimeouts');
   activeDesktops.delete(88888);
+
+  // Test 7.20: Standalone Square QR Code PNG Generation & Live E2B Gateway Link Delivery
+  const blinkitUpi = 'upi://pay?pa=grofers1paytm@hdfcbank&pn=BLINKCOMMERCEPRIVATELIMITED&mc=5411&tr=6101925687350412325&tn=Blinkit%20Payment&am=137&cu=INR';
+  const qrPngBuf = await generateStandaloneQrPng(blinkitUpi);
+  const parsedQrPng = PNG.sync.read(qrPngBuf);
+  assert(parsedQrPng.width === 640 && parsedQrPng.height === 640, 'generateStandaloneQrPng creates a clean 640x640 standalone square PNG');
+  const decodedQrRoundtrip = jsQR(new Uint8ClampedArray(parsedQrPng.data), parsedQrPng.width, parsedQrPng.height);
+  assert(decodedQrRoundtrip?.data === blinkitUpi, 'Standalone square QR PNG decodes back to the exact Blinkit upi://pay URI');
+
+  const e2bLinks = buildUpiDeepLinkUrls(blinkitUpi, 'https://8090-sandbox123.e2b.app');
+  assert(e2bLinks.payUrl.startsWith('https://8090-sandbox123.e2b.app/pay?u='), 'buildUpiDeepLinkUrls uses live E2B public HTTPS gateway URL');
+  assert(e2bLinks.whatsappUrl.startsWith('https://wa.me/?text='), 'buildUpiDeepLinkUrls includes WhatsApp quick-launch link');
+
+  let sentQrOptions: any = null;
+  let sentQrBuffer: Buffer | null = null;
+  const mockQrBot: any = {
+    sendPhoto: async (_chatId: number, photo: Buffer, opts: any) => {
+      sentQrBuffer = photo;
+      sentQrOptions = opts;
+      return { message_id: 777 };
+    }
+  };
+  await sendStandaloneUpiQrCard(mockQrBot, 12345, blinkitUpi, undefined, undefined, 'https://8090-sandbox123.e2b.app');
+  assert(sentQrBuffer !== null && sentQrBuffer.length > 500, 'sendStandaloneUpiQrCard sends non-empty standalone PNG QR photo');
+  assert(
+    typeof sentQrOptions?.caption === 'string' &&
+      sentQrOptions.caption.includes('🔗 Tap to Pay: https://8090-sandbox123.e2b.app/pay?u=') &&
+      !sentQrOptions.caption.includes('Ref:') &&
+      !sentQrOptions.caption.includes('Raw UPI Link'),
+    'sendStandaloneUpiQrCard caption contains clean Tap to Pay link without Ref or Raw UPI Link'
+  );
+  assert(
+    sentQrOptions?.reply_markup === undefined,
+    'sendStandaloneUpiQrCard does not attach inline keyboard buttons'
+  );
 
   await runPngLuminanceTests(assert);
   await runDesktopScreenshotTests(assert);

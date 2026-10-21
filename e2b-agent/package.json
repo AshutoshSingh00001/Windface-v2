@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "build": "tsc --noEmit",
     "start": "tsx src/index.ts",
     "start:bot": "tsx src/telegram_bot.ts",
     "test": "tsx test_agent.ts"
@@ -15,10 +16,15 @@
     "@ai-sdk/anthropic": "^4.0.78",
     "@e2b/desktop": "^2.4.0",
     "@supabase/supabase-js": "^2.117.3",
+    "@types/pngjs": "^6.0.5",
+    "@types/qrcode": "^1.5.6",
     "ai": "^7.0.136",
     "dotenv": "^18.0.6",
+    "jsqr": "^1.4.0",
     "node-telegram-bot-api": "^0.66.0",
     "playwright": "^1.64.0",
+    "pngjs": "^7.0.0",
+    "qrcode": "^1.5.4",
     "zod": "^3.25.76"
   },
   "devDependencies": {

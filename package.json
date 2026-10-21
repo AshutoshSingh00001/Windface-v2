@@ -3,8 +3,32 @@
   "version": "1.0.0",
   "description": "Windface - E2B Desktop Agent",
   "scripts": {
-    "start": "npm --prefix e2b-agent run start",
-    "start:bot": "npm --prefix e2b-agent run start:bot",
-    "test": "npm --prefix e2b-agent test"
+    "dev": "tsx e2b-agent/src/telegram_bot.ts",
+    "build": "tsc --project e2b-agent/tsconfig.json --noEmit",
+    "start": "tsx e2b-agent/src/telegram_bot.ts",
+    "start:bot": "tsx e2b-agent/src/telegram_bot.ts",
+    "test": "tsx e2b-agent/test_agent.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.78",
+    "@e2b/desktop": "^2.4.0",
+    "@supabase/supabase-js": "^2.117.3",
+    "@types/pngjs": "^6.0.5",
+    "@types/qrcode": "^1.5.6",
+    "ai": "^7.0.136",
+    "dotenv": "^18.0.6",
+    "jsqr": "^1.4.0",
+    "node-telegram-bot-api": "^0.66.0",
+    "playwright": "^1.64.0",
+    "pngjs": "^7.0.0",
+    "qrcode": "^1.5.4",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.4",
+    "@types/node-telegram-bot-api": "^0.64.15",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }
+

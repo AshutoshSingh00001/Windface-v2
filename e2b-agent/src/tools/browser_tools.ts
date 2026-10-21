@@ -118,15 +118,29 @@ export function getBrowserTools(browserManager: BrowserManager, options?: { allo
     }),
 
     browser_eval: tool({
-      description: 'Run one short, read-only JavaScript inspection in the browser page and return its result. Prefer browser_get_content or browser_click. Never use scripts to remove overlays, change page content, or repeatedly inspect the same state. If a location or user-specific value is required, ask the user instead.',
+      description: 'Execute JavaScript directly in the active browser page and return its result. Use this for instant DOM queries, clicking custom React/SPA components (e.g. cart drawer buttons, location dropdowns), or filling multi-digit OTP inputs in a single fast call.',
       inputSchema: z.object({
-        script: z.string().describe('The JavaScript expression or statement to evaluate.')
+        script: z.string().describe('The JavaScript expression or IIFE to evaluate in the page context.')
       }),
       execute: async ({ script }: { script: string }) => {
         try {
           return await browserManager.evaluate(script);
         } catch (err: any) {
           return `Error evaluating script: ${err.message}`;
+        }
+      }
+    }),
+
+    browser_extract_qr_code: tool({
+      description: 'Extract and decode UPI payment QR codes or links from the current web page/iframe. Returns the decoded upi://pay URL and payee details.',
+      inputSchema: z.object({
+        selector: z.string().optional().describe('Optional CSS selector or text locator targeting the QR code container or image.')
+      }),
+      execute: async ({ selector }: { selector?: string }) => {
+        try {
+          return await browserManager.extractQrCode(selector);
+        } catch (err: any) {
+          return `Error extracting QR code: ${err.message}`;
         }
       }
     })
