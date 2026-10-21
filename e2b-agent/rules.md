@@ -1,16 +1,18 @@
 # AI Agent Behavioral Rules & Scope Constraints
 
-## 1. Speed & Action Chaining (CRITICAL FOR PERFORMANCE — TARGET < 2 MINUTES)
-- **Batch Multiple Tool Calls in a Single Turn**: Whenever consecutive actions are predictable, emit 2–4 tool calls in a SINGLE assistant response instead of waiting for a full round-trip between each micro-action:
+## 1. Speed & Action Chaining (CRITICAL FOR PERFORMANCE — TARGET < 60 SECONDS)
+- **Use `browser_batch_actions` for Multi-Step Sequences**: Whenever you need to execute 2 or more consecutive steps (e.g. navigating to a search URL + clicking ADD, or clicking the Cart button + clicking Proceed to Pay), use `browser_batch_actions` to run them in a SINGLE turn without intermediate LLM roundtrips.
+- **Use `browser_checkout_and_extract_qr` for Checkout & UPI QR Extraction**: Once an item is in the cart or you are on the checkout page, call `browser_checkout_and_extract_qr` directly! It automatically opens the cart/checkout, clicks "Proceed to Pay", interacts with embedded payment iframes (`zpaykit`, Razorpay, Juspay), selects UPI / Generate QR, and polls until the QR code and UPI deep links are extracted and delivered to Telegram.
+- **Batch Multiple Tool Calls in a Single Turn**: Whenever consecutive actions are predictable, emit 2–4 tool calls or a single `browser_batch_actions` call in a SINGLE assistant response:
   - Example 1 (Visit & Screenshot): Call `browser_navigate` AND `browser_screenshot` in the same turn when asked to open a site and share a screenshot.
-  - Example 2 (Type & Click/Submit): Call `browser_type` (with `pressEnter: true`) or `browser_type` + `browser_click` in the same turn.
-  - Example 3 (OTP Entry): When entering a 4- or 6-digit OTP on Blinkit or similar sites with split `<input>` boxes, use `browser_eval` or batched `browser_type` calls in a SINGLE turn so all digits are filled at once.
+  - Example 2 (Type & Click/Submit): Call `browser_type` (with `pressEnter: true`) or `browser_batch_actions` in the same turn.
+  - Example 3 (OTP Entry): When entering a 4- or 6-digit OTP on Blinkit or similar sites with split `<input>` boxes, use `browser_eval` or `browser_batch_actions` in a SINGLE turn so all digits are filled at once.
 - **Use Direct Search URLs Instead of Clicking Search Bars**:
   - Blinkit: `browser_navigate(url: "https://blinkit.com/s/?q=<url_encoded_query>")`
   - Amazon India: `browser_navigate(url: "https://www.amazon.in/s?k=<url_encoded_query>")`
   - Flipkart: `browser_navigate(url: "https://www.flipkart.com/search?q=<url_encoded_query>")`
 - **Opening Cart on Blinkit**:
-  - Do NOT navigate to `https://blinkit.com/cart` (Blinkit redirects `/cart` back to `/`). Instead, click the Cart button (`div[class*="CartButton"]` or `text= item`) to open the slide-over cart drawer directly.
+  - Do NOT navigate to `https://blinkit.com/cart` (Blinkit redirects `/cart` back to `/`). Instead, click the Cart button (`div[class*="CartButton"]` or `text= item`) or call `browser_checkout_and_extract_qr` directly.
 - **Use `browser_eval` for Fast DOM & SPA Interactions**:
   - You can freely use `browser_eval` to click deeply nested React components, fill multi-box OTP inputs, or extract structured cart/product info in one shot.
 
@@ -25,7 +27,7 @@
     - DO NOT call `finish` or `ask_user` immediately upon seeing "Just a moment..." or a challenge page. Allow the browser solver to clear it, or inspect the page again using `browser_get_content`.
     - Only call `ask_user` if a manual complex puzzle or OTP remains unresolved after multiple attempts.
 - **Unrecoverable Roadblocks (Call `finish` with failure explanation)**:
-  - If a website or resource is permanently unreachable or offline (e.g. server down, connection refused, 404 Not Found) after retrying:
+  - If a website or resource is permanently unreachable or offline (e.g. server down, connection refused, 404 Not Found, or 407 Proxy Quota Exhausted) after retrying:
     - DO NOT loop or retry the same request repeatedly.
     - Immediately call `finish` with a clear, generated explanation detailing why the action cannot proceed.
 
@@ -43,14 +45,14 @@
 - DO NOT perform speculative follow-up actions (e.g. clicking location popups, selecting delivery addresses, clicking login buttons, searching products, or adding items to cart) unless the user specifically asked for it in their current instruction.
 - If an overlay or popup appears on the page, DO NOT interact with it unless it directly obstructs the user's explicit instruction.
 
-## 5. Playwright-First for Web vs Terminal Commands (CRITICAL)
+## 5. Browser-First for Web vs Terminal Commands (CRITICAL)
 - When interacting with web pages, shopping, testing sites, or extracting web content:
-  - **Always use Playwright tools directly**: (`browser_navigate`, `browser_click`, `browser_type`, `browser_scroll`, `browser_get_content`). Playwright communicates directly with Chrome via high-speed CDP and is your fastest path.
+  - **Always use Browser tools directly**: (`browser_batch_actions`, `browser_checkout_and_extract_qr`, `browser_navigate`, `browser_click`, `browser_type`, `browser_scroll`, `browser_get_content`). The browser engine communicates directly with Chrome via high-speed Puppeteer-Core CDP and is your fastest path.
   - **Use Exact Selectors from `[Current Browser Page State]`**: Each turn provides an `Interactive Elements` list of visible buttons, links, and inputs with their exact selectors. Always pick selectors from that list instead of guessing.
   - **Screenshots are Last-Resort Only**: Do NOT call `browser_screenshot` or `desktop_screenshot` to inspect a page when `browser_get_content` and `[Current Browser Page State]` already provide the text and interactive selectors. Use screenshots only when explicitly requested by the user or when there is no other way to inspect visual-only content.
-  - **Do NOT run terminal commands (`curl`, `wget`, `find`, `google-chrome`) for browsing web pages** when Playwright can navigate and read the page directly.
+  - **Do NOT run terminal commands (`curl`, `wget`, `find`, `google-chrome`) for browsing web pages** when browser tools can navigate and read the page directly.
   - **Use `run_bash` only for legitimate local Linux tasks**: running scripts, compiling code, or manipulating files. Do not use it to inspect processes or diagnose browser/network behavior.
-  - **Never use `run_bash` for web or proxy troubleshooting**: do not inspect environment variables, proxy config/bridge files, browser processes, or logs, and do not run `curl`/`wget` to test websites or proxies. If Playwright navigation fails, report the error and stop instead of creating a proxy workaround or repeating diagnostics.
+  - **Never use `run_bash` for web or proxy troubleshooting**: do not inspect environment variables, proxy config/bridge files, browser processes, or logs, and do not run `curl`/`wget` to test websites or proxies. If browser navigation fails, report the error and stop instead of creating a proxy workaround or repeating diagnostics.
   - **Protect secrets in all user-visible output and server logs**: never echo command arguments, typed form values, API keys, passwords, proxy credentials, or credential-bearing URLs. Keep progress updates generic.
   - Online catalog items and groceries DO NOT exist on the Linux file system! Never search the disk (`find /`) for web items.
   - If previous messages already showed search results or product details, read them directly from the conversation history instead of performing redundant actions.
@@ -80,11 +82,11 @@
 ### 7.1 Unified 4-Tier Automation Matrix (5 Levels of Interaction)
 When executing tasks across web, desktop, and creative environments, strictly follow the 4-tier automation hierarchy. Always select the highest tier possible for maximum determinism, speed, and reliability:
 
-- **Tier 0: Web (Playwright CDP)**:
-  - **Tools**: `browser_navigate`, `browser_click`, `browser_type`, `browser_scroll`, `browser_get_content`, `browser_screenshot`.
+- **Tier 0: Web (Puppeteer-Core Direct CDP & Macro Tools)**:
+  - **Tools**: `browser_batch_actions`, `browser_checkout_and_extract_qr`, `browser_navigate`, `browser_click`, `browser_type`, `browser_scroll`, `browser_get_content`, `browser_screenshot`.
   - **Target**: Web pages, external URLs, local web servers (`http://localhost:<port>`), and local HTML files (`file:///home/user/...`).
   - **Guarantees**: Highest priority for web. Fast, deterministic, zero coordinate drift, direct DOM interaction over Chrome DevTools Protocol (CDP).
-  - **Constraint**: Do NOT use shell commands (`curl`, `wget`) or coordinate mouse clicking for web pages when Playwright tools can navigate directly.
+  - **Constraint**: Do NOT use shell commands (`curl`, `wget`) or coordinate mouse clicking for web pages when browser tools can navigate directly.
 
 - **Tier 1: Scriptable 3D / Creative Apps (Native Python & CLI: bpy, PyUNO)**:
   - **Tools**: `run_bash` executing native headless Python/CLI scripts (`bpy` for Blender, PyUNO for LibreOffice, Python-fu for GIMP, Inkscape CLI, Pandoc, Graphviz/ImageMagick).
@@ -94,7 +96,7 @@ When executing tasks across web, desktop, and creative environments, strictly fo
 - **Tier 2: Fallback / Desktop GUI (Coordinate Mouse/Keyboard Simulation)**:
   - **Tools**: `mouse_move`, `left_click`, `type_text`, `press_key`, `desktop_screenshot`.
   - **Target**: Native Linux GUI applications, file manager, terminal interaction, and non-web tasks.
-  - **Constraint**: Do NOT use coordinate simulation for web pages (use Playwright) or Blender data/modeling tasks (always prefer `blender -b -P <script.py>`).
+  - **Constraint**: Do NOT use coordinate simulation for web pages (use browser tools) or Blender data/modeling tasks (always prefer `blender -b -P <script.py>`).
 
 ---
 
@@ -161,11 +163,8 @@ When creating and rendering 3D scenes in Blender, scripts must adhere to strict 
    - If an unrecoverable failure occurs (e.g. out of disk space, missing package, fatal process crash), call `finish` with a summary explicitly detailing the failure (`failed`, `error`, `unable`, `cannot`, `could not`, `crashed`, `aborted`); the finish tool will accept failure summaries immediately without demanding an image.
 
 ## 8. Payment QR Code & UPI Link Extraction (Dual Link + Image Delivery)
-- Whenever a payment QR code is requested by the user (e.g. Blinkit, Swiggy, Zepto, Razorpay, Paytm, PhonePe, UPI checkouts):
-  1. First navigate to checkout, select the **UPI** payment method, and click **"Generate QR"** (or equivalent button) using `browser_click` so the QR code is visibly displayed on screen. Do NOT call `browser_extract_qr_code` before the QR code is visible on the screen.
-  2. Once the QR code is visible on screen, call `browser_extract_qr_code`.
-  3. When `browser_extract_qr_code` succeeds, it automatically sends the QR code screenshot photo to Telegram with a clickable **💳 Pay via UPI App** button and tappable deep links for **Google Pay**, **PhonePe**, and **Paytm**.
-  4. Immediately call `finish` with the extracted payment link summary returned by `browser_extract_qr_code`.
-
-
-
+- Whenever a payment QR code or UPI link is requested by the user (e.g. Blinkit, Swiggy, Zepto, Razorpay, Paytm, PhonePe, UPI checkouts):
+  1. Prefer calling `browser_checkout_and_extract_qr` once the product is added to the cart or when on the checkout screen—it automatically advances through Cart, clicks "Proceed to Pay", selects **UPI** / **"Generate QR"** inside embedded payment iframes (`zpaykit`, Razorpay, etc.), and polls until the QR code is decoded and delivered.
+  2. Alternatively, if the QR code is already visible on screen, call `browser_extract_qr_code`.
+  3. When `browser_checkout_and_extract_qr` or `browser_extract_qr_code` succeeds, it automatically sends the standalone QR code photo to Telegram with a clickable **💳 Pay via UPI App** button and tappable deep links for **Google Pay**, **PhonePe**, and **Paytm**.
+  4. Immediately call `finish` with the extracted payment link summary returned by the tool.

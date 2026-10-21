@@ -21,6 +21,7 @@
     "node-telegram-bot-api": "^0.66.0",
     "playwright": "^1.64.0",
     "pngjs": "^7.0.0",
+    "puppeteer-core": "^25.15.0",
     "qrcode": "^1.5.4",
     "zod": "^3.25.76"
   },
@@ -31,4 +32,3 @@
     "typescript": "^7.0.2"
   }
 }
-

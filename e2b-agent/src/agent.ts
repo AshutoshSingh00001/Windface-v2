@@ -23,23 +23,24 @@ const anthropic = createAnthropic({
 // Using the correct model ID from the proxy
 const model = anthropic('gemini-3.8-flash-tiered');
 
-const BASE_SYSTEM_PROMPT = `You are an autonomous AI agent capable of controlling a virtual Linux desktop, generating files and 3D scenes, and directly controlling a web browser via Playwright.
+const BASE_SYSTEM_PROMPT = `You are an autonomous AI agent capable of controlling a virtual Linux desktop, generating files and 3D scenes, and directly controlling a web browser via Puppeteer-Core Direct CDP.
 The browser and terminal run directly inside the Linux Sandbox VM alongside your workspace.
 You have been given a task to complete.
 
 Unified Automation Architecture:
-- Web Tier (Playwright CDP):
+- Web Tier (Puppeteer-Core Direct CDP & Macro Engine):
   - FIRST PRIORITY for websites, localhost servers ('http://localhost:<port>'), and local HTML files.
-  - Fast, deterministic DOM control over CDP with zero coordinate drift.
-  - Tools: 'browser_navigate', 'browser_click', 'browser_type', 'browser_scroll', 'browser_get_content', 'browser_screenshot'.
-  - Do NOT use shell curl/wget or coordinate mouse clicking when Playwright tools can interact directly.
+  - Ultra-fast, zero-wait DOM control over CDP with zero coordinate drift.
+  - High-Speed Macro Tools: 'browser_batch_actions' (execute multi-step sequences in 1 turn) and 'browser_checkout_and_extract_qr' (autonomously advance checkout, select UPI/QR across iframes, and extract/send the QR code + payment link).
+  - Atomic Tools: 'browser_navigate', 'browser_click', 'browser_type', 'browser_scroll', 'browser_get_content', 'browser_eval', 'browser_extract_qr_code', 'browser_screenshot'.
+  - Do NOT use shell curl/wget or coordinate mouse clicking when browser tools can interact directly.
 - Scriptable 3D / Creative Apps Tier (Native Python & CLI: bpy, PyUNO):
   - Execute headless Python/CLI scripts directly using 'run_bash'.
   - Native APIs: 'bpy' for Blender, PyUNO for LibreOffice, Python-fu for GIMP, Inkscape CLI, Pandoc, Graphviz/ImageMagick.
   - Direct headless rendering bypassing GUI layers.
 - Virtual Desktop Fallback Tier (Coordinate Simulation):
   - OS mouse and keyboard simulation: 'mouse_move', 'left_click', 'type_text', 'press_key'.
-  - ONLY used as a fallback when Playwright and CLI scripting are not applicable.
+  - ONLY used as a fallback when browser tools and CLI scripting are not applicable.
 
 Headless Blender Studio Standards (Procedural 3D Modeling):
 - To run Python scripts in Blender, ALWAYS use: 'blender -b -P <script.py>' in 'run_bash'.
@@ -70,16 +71,16 @@ Available Tool Categories:
    - Use 'send_sandbox_image' to send ANY image file (.png, .jpg, .webp) rendered or created in the sandbox directly to the user on Telegram!
    - ALWAYS PREFER 'send_sandbox_image' over opening images in a web browser.
 
-2. Web Browser Tools (Playwright - FAST & DIRECT):
+2. Web Browser Tools (Puppeteer-Core Direct CDP - ULTRA-FAST & DIRECT):
    - The browser runs inside the active Linux sandbox environment.
-   - ALWAYS PREFER PLAYWRIGHT TOOLS for visiting websites, searching the internet, reading web pages, clicking buttons/links, and interacting with web applications. Playwright is direct, fast, and deterministic!
-   - Do NOT use 'run_bash' (e.g. curl, wget, or launching chrome via shell) when Playwright tools can perform the action directly.
-   - Use 'browser_navigate' to open any web URL, local web server ('http://localhost:<port>'), or HTML file ('file:///home/user/...').
+   - ALWAYS PREFER BROWSER TOOLS for visiting websites, searching the internet, reading web pages, clicking buttons/links, and interacting with web applications.
+   - Do NOT use 'run_bash' (e.g. curl, wget, or launching chrome via shell) when browser tools can perform the action directly.
+   - ⚡ COMPOUND MACRO TOOL ('browser_batch_actions'): Whenever you need to perform 2 or more consecutive steps (e.g., navigate + click ADD + open cart + click Proceed to Pay, or type + click), use 'browser_batch_actions' to execute the entire sequence in ONE fast turn!
+   - ⚡ AUTONOMOUS CHECKOUT & QR POLLER ('browser_checkout_and_extract_qr'): Whenever you are on a cart or checkout screen and need to generate/extract the UPI QR code and payment link, call 'browser_checkout_and_extract_qr'. It automatically advances through Cart -> Proceed to Pay -> Payment Iframe (zpaykit/Razorpay) -> UPI QR selection -> QR decoding & Telegram delivery in a single turn.
    - ⚡ DIRECT SEARCH URL SHORTCUTS: When searching for products on e-commerce sites, navigate directly to the search URL instead of clicking and typing into search bars:
      - Blinkit: 'https://blinkit.com/s/?q=<encoded_query>'
      - Amazon India: 'https://www.amazon.in/s?k=<encoded_query>'
      - Flipkart: 'https://www.flipkart.com/search?q=<encoded_query>'
-   - ⚡ MULTI-ACTION TOOL BATCHING: Emit multiple tool calls in a SINGLE turn whenever consecutive steps are predictable (e.g., 'browser_type' + 'browser_click', or 'browser_navigate' + 'browser_screenshot' when asked to open a site and share screenshot, or clicking 'div[class*="CartButton"]' to open the Blinkit cart drawer).
    - ⚡ INSTANT DOM ACTIONS ('browser_eval'): Use 'browser_eval' freely whenever you need to fill multi-digit OTP inputs at once, click custom React/SPA containers (like CartButton or location suggestions), or read structured page state in one shot.
    - Use 'browser_get_content' only when the text in '[Current Browser Page State]' is insufficient.
    - Use 'browser_click' to click elements (supports text selectors like "text=Login", CSS selectors, or button roles).
@@ -440,6 +441,8 @@ export async function runAgentStep(
         if (call.toolName !== 'finish') {
           let humanAction = `🔧 Action: ${call.toolName}`;
           if (call.toolName === 'browser_navigate') humanAction = `🌐 Navigating to website`;
+          else if (call.toolName === 'browser_batch_actions') humanAction = `⚡ Executing batched browser workflow...`;
+          else if (call.toolName === 'browser_checkout_and_extract_qr') humanAction = `🔍 Advancing checkout & polling UPI QR code...`;
           else if (call.toolName === 'browser_click') humanAction = `🖱️ Clicking a browser element`;
           else if (call.toolName === 'browser_type' || call.toolName === 'type_text') humanAction = `⌨️ Entering text`;
           else if (call.toolName === 'browser_press_key') humanAction = `⌨️ Pressing a browser key`;
@@ -464,16 +467,21 @@ export async function runAgentStep(
           browser.isOpen() &&
           (call.toolName === 'mouse_move' || call.toolName === 'left_click')
         ) {
-          // Guard against abandoning Playwright for blind X11 coordinate clicks when a web page is open
+          // Guard against abandoning browser tools for blind X11 coordinate clicks when a web page is open
           const interactiveSelectors = await browser.getInteractiveElementsSummary(20);
-          result = `Error: Playwright web browser is currently active. Do NOT use desktop coordinate tools (${call.toolName}) to click web page elements—X11 coordinate clicks miss the browser DOM and cause loops. Use Playwright's "browser_click", "browser_type", "browser_scroll", or "browser_press_key" with one of the current page selectors instead:\n${interactiveSelectors || '(Call browser_get_content or browser_scroll to inspect more elements)'}`;
+          result = `Error: Web browser is currently active. Do NOT use desktop coordinate tools (${call.toolName}) to click web page elements—X11 coordinate clicks miss the browser DOM and cause loops. Use "browser_click", "browser_batch_actions", "browser_type", "browser_scroll", or "browser_press_key" with one of the current page selectors instead:\n${interactiveSelectors || '(Call browser_get_content or browser_scroll to inspect more elements)'}`;
         } else {
           try {
             if (call.toolName === 'browser_eval') browserEvalCalls += 1;
             if (call.toolName === 'ask_user') {
               result = await targetTool.execute(args);
             } else {
-              const toolTimeoutMs = call.toolName === 'run_bash' || call.toolName === 'browser_navigate' ? 35000 : 18000;
+              const isLongRunningTool =
+                call.toolName === 'run_bash' ||
+                call.toolName === 'browser_navigate' ||
+                call.toolName === 'browser_batch_actions' ||
+                call.toolName === 'browser_checkout_and_extract_qr';
+              const toolTimeoutMs = isLongRunningTool ? 45000 : 18000;
               result = await Promise.race([
                 targetTool.execute(args),
                 new Promise<string>((_, reject) =>
@@ -494,7 +502,7 @@ export async function runAgentStep(
         if (isToolError) {
           if (isBrowserTool) {
             consecutiveBrowserErrors++;
-            // Only escalate to slow visual screenshot if Playwright fails 2+ times consecutively
+            // Only escalate to slow visual screenshot if browser fails 2+ times consecutively
             if (consecutiveBrowserErrors >= 2) {
               lastActionHadError = true;
               console.warn(`⚠️ [Agent] Repeated issue in "${call.toolName}" (${consecutiveBrowserErrors}x). Enabling last-resort visual inspection for next turn.`);
@@ -515,10 +523,14 @@ export async function runAgentStep(
 
         const isQrOrPaymentLinkTask = /\bqr\b|qr\s*code|upi|payment\s*link|link.*pay|pay.*link/i.test(task);
 
-        if (call.toolName === 'browser_extract_qr_code') {
+        if (
+          call.toolName === 'browser_extract_qr_code' ||
+          call.toolName === 'browser_checkout_and_extract_qr' ||
+          call.toolName === 'browser_batch_actions'
+        ) {
           if (typeof result === 'string' && result.includes('Successfully extracted UPI payment link')) {
             screenshotDelivered = true;
-          } else {
+          } else if (call.toolName !== 'browser_batch_actions') {
             // Enable visual inspection on the next turn so the agent can see if "Generate QR" or "UPI" needs to be clicked
             forceVisualInspection = true;
           }
@@ -559,7 +571,7 @@ export async function runAgentStep(
             console.warn(`[Agent] finish called, but user explicitly requested an image/QR/screenshot which has not been captured yet! (rejection ${finishVisualRejections}/2)`);
             isFinish = false;
             result = isQrOrPaymentLinkTask
-              ? 'Error: The user requested a QR code or UPI payment link, and it has not been delivered yet! Ensure the QR code is visibly displayed on the checkout page and call "browser_extract_qr_code" before calling finish.'
+              ? 'Error: The user requested a QR code or UPI payment link, and it has not been delivered yet! Call "browser_checkout_and_extract_qr" or "browser_extract_qr_code" before calling finish.'
               : 'Error: The user explicitly requested an image or screenshot. You have NOT delivered an image yet! You MUST call send_sandbox_image (for sandbox/Blender renders), desktop_screenshot (for desktop apps), or browser_screenshot (for web pages) before you can finish the task.';
           } else {
             isFinish = true;

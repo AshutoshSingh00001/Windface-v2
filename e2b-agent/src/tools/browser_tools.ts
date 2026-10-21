@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { tool } from 'ai';
-import { BrowserManager } from '../browser';
+import { BrowserManager, type BatchActionStep } from '../browser';
 
 export function getBrowserTools(browserManager: BrowserManager, options?: { allowDelivery?: boolean }) {
   return {
@@ -127,6 +127,50 @@ export function getBrowserTools(browserManager: BrowserManager, options?: { allo
           return await browserManager.evaluate(script);
         } catch (err: any) {
           return `Error evaluating script: ${err.message}`;
+        }
+      }
+    }),
+
+    browser_batch_actions: tool({
+      description: 'HIGH-SPEED COMPOUND MACRO TOOL: Execute multiple sequential browser actions (navigate, click, type, press, scroll, wait, eval, extract_qr) in a SINGLE turn without waiting for intermediate LLM roundtrips. Always prefer this for multi-step flows like searching + adding to cart, opening cart + clicking proceed to pay, or filling forms.',
+      inputSchema: z.object({
+        steps: z.array(
+          z.object({
+            action: z.enum(['navigate', 'click', 'type', 'press', 'scroll', 'wait', 'eval', 'extract_qr']),
+            url: z.string().optional().describe('URL for navigate action.'),
+            selector: z.string().optional().describe('Target CSS/text selector for click, type, scroll, or extract_qr.'),
+            text: z.string().optional().describe('Text to enter for type action.'),
+            pressEnter: z.boolean().optional().describe('Whether to press Enter after typing.'),
+            key: z.string().optional().describe('Key name for press action (e.g. "Enter", "Escape").'),
+            direction: z.enum(['down', 'up', 'top', 'bottom']).optional().describe('Scroll direction.'),
+            amount: z.number().optional().describe('Scroll pixel distance.'),
+            ms: z.number().optional().describe('Wait duration in milliseconds (default 1000).'),
+            waitForText: z.string().optional().describe('Optional text to poll for during wait action.'),
+            script: z.string().optional().describe('JavaScript expression for eval action.'),
+            optional: z.boolean().optional().describe('If true, continue executing subsequent steps even if this step fails.')
+          })
+        ).describe('Ordered array of browser steps to run sequentially in one batch.'),
+        stopOnQrFound: z.boolean().optional().describe('Automatically stop and extract UPI QR if a payment QR code appears mid-batch (default true).')
+      }),
+      execute: async ({ steps, stopOnQrFound }: { steps: BatchActionStep[]; stopOnQrFound?: boolean }) => {
+        try {
+          return await browserManager.batchActions(steps, stopOnQrFound ?? true);
+        } catch (err: any) {
+          return `Error in browser_batch_actions: ${err.message}`;
+        }
+      }
+    }),
+
+    browser_checkout_and_extract_qr: tool({
+      description: 'AUTONOMOUS CHECKOUT & PAYMENT QR POLLER: Automatically advances from Cart / Checkout / Payment Gateway Iframe (zpaykit, Razorpay, PayU, Juspay), selects UPI / QR Code, clicks "Generate QR" or "Pay Now", and polls across all iframes until the UPI QR code and payment link are extracted and sent to the user.',
+      inputSchema: z.object({
+        timeoutMs: z.number().optional().describe('Maximum polling duration in milliseconds (defaults to 14000).')
+      }),
+      execute: async ({ timeoutMs }: { timeoutMs?: number }) => {
+        try {
+          return await browserManager.checkoutAndExtractQr(timeoutMs ?? 14000);
+        } catch (err: any) {
+          return `Error in browser_checkout_and_extract_qr: ${err.message}`;
         }
       }
     }),

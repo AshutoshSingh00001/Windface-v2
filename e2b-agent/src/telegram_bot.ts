@@ -243,10 +243,12 @@ export async function sendStandaloneUpiQrCard(
   }
 }
 
+const isBotStopped = process.env.BOT_STOPPED === 'true';
+
 // Create a bot that uses fast, resilient polling to fetch new updates when token is configured
 export const bot = new TelegramBot(token || '000000000:unconfigured-token', {
   polling:
-    !isTest && Boolean(token)
+    !isTest && Boolean(token) && !isBotStopped
       ? {
           interval: 300,
           autoStart: true,
@@ -254,18 +256,21 @@ export const bot = new TelegramBot(token || '000000000:unconfigured-token', {
         }
       : false,
 });
-let isPollingActive = !isTest && Boolean(token);
+let isPollingActive = !isTest && Boolean(token) && !isBotStopped;
 let lastUpdateReceivedAt = Date.now();
 let isRestartingPolling = false;
 
 async function restartBotPolling(reason: string): Promise<void> {
-  if (isTest || !token || isRestartingPolling) return;
+  if (isTest || !token || isRestartingPolling || process.env.BOT_STOPPED === 'true') return;
   isRestartingPolling = true;
   try {
     console.log(`[Telegram Watchdog] Restarting polling (${reason})...`);
-    await bot.stopPolling({ cancel: true } as any).catch(() => {});
-    await new Promise((r) => setTimeout(r, 1000));
-    await bot.startPolling({ restart: true } as any);
+    await bot.stopPolling().catch(() => {});
+    await new Promise((r) => setTimeout(r, 2500));
+    if (process.env.BOT_STOPPED === 'true') return;
+    if (!bot.isPolling()) {
+      await bot.startPolling();
+    }
     isPollingActive = true;
     lastUpdateReceivedAt = Date.now();
     console.log('[Telegram Watchdog] Polling restarted successfully.');
@@ -278,49 +283,54 @@ async function restartBotPolling(reason: string): Promise<void> {
 
 if (!isTest) {
   bot.on('polling_error', (err: any) => {
+    if (process.env.BOT_STOPPED === 'true') return;
     const code = String(err?.code || '');
     const msg = String(err?.message || err || '');
     console.error('[Telegram Polling Error]:', code, msg);
-    if (code === 'EFATAL' || msg.includes('409 Conflict') || msg.includes('ETIMEDOUT') || msg.includes('ECONNRESET')) {
+    if (msg.includes('409 Conflict')) {
+      // Back off cleanly so any stale request settles instead of spawning overlapping pollers
+      return;
+    }
+    if (code === 'EFATAL' || msg.includes('ETIMEDOUT') || msg.includes('ECONNRESET')) {
       setTimeout(() => {
-        restartBotPolling(`polling_error: ${code || msg.slice(0, 60)}`).catch(() => {});
-      }, 2000);
+        if (!bot.isPolling()) {
+          restartBotPolling(`polling_error: ${code || msg.slice(0, 60)}`).catch(() => {});
+        }
+      }, 3000);
     }
   });
 
-  // Self-healing watchdog: every 12s, verify Telegram doesn't have stuck pending updates
+  // Self-healing watchdog: verify polling stays active if it ever drops
   const watchdogInterval = setInterval(async () => {
-    if (!token || !isPollingActive || isRestartingPolling) return;
+    if (!token || !isPollingActive || isRestartingPolling || process.env.BOT_STOPPED === 'true') return;
     try {
       if (!bot.isPolling()) {
         await restartBotPolling('bot.isPolling() returned false');
-        return;
-      }
-      // If no message was received in the last 8 seconds, check if Telegram has pending updates waiting
-      if (Date.now() - lastUpdateReceivedAt > 8000) {
-        const res = await fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`);
-        if (res.ok) {
-          const info: any = await res.json();
-          const pending = Number(info?.result?.pending_update_count || 0);
-          if (pending > 0 && Date.now() - lastUpdateReceivedAt > 8000) {
-            await restartBotPolling(`detected ${pending} stuck pending update(s)`);
-          }
-        }
       }
     } catch {}
-  }, 12000);
+  }, 15000);
   if (watchdogInterval.unref) watchdogInterval.unref();
 
-  if (token) {
+  if (isBotStopped) {
+    console.log('[Telegram Bot] BOT_STOPPED is true — Telegram bot polling is STOPPED.');
+  } else if (token) {
     console.log('Telegram Bot is running and polling for updates...');
   } else {
     console.error('[Telegram Startup] Missing TELEGRAM_BOT_TOKEN in .env — waiting for TELEGRAM_BOT_TOKEN and E2B_API_KEY...');
   }
 
-  // Watch for .env changes so polling starts automatically as soon as TELEGRAM_BOT_TOKEN is added
+  // Watch for .env changes so proxy credentials & bot stop/start state hot-reload automatically
   const envWatchInterval = setInterval(async () => {
-    if (isPollingActive) return;
     reloadEnvFiles();
+    if (process.env.BOT_STOPPED === 'true') {
+      if (isPollingActive) {
+        isPollingActive = false;
+        await bot.stopPolling().catch(() => {});
+        console.log('[Telegram Bot] BOT_STOPPED=true detected — stopped Telegram polling.');
+      }
+      return;
+    }
+    if (isPollingActive) return;
     const freshToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
     if (freshToken) {
       token = freshToken;
@@ -328,14 +338,16 @@ if (!isTest) {
       isPollingActive = true;
       console.log('TELEGRAM_BOT_TOKEN detected! Starting Telegram Bot polling...');
       try {
-        await bot.startPolling();
+        if (!bot.isPolling()) {
+          await bot.startPolling();
+        }
         console.log('Telegram Bot is running and polling for updates...');
       } catch (err: any) {
         isPollingActive = false;
         console.error('[Telegram] Failed to start polling:', err?.message || err);
       }
     }
-  }, 2000);
+  }, 3000);
   if (envWatchInterval.unref) envWatchInterval.unref();
 
   const appPort = Number(process.env.DEFAULT_APP_PORT || 3000);
@@ -376,7 +388,9 @@ if (!isTest) {
     const hasE2b = Boolean((process.env.E2B_API_KEY || '').trim());
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(
-      isPollingActive
+      process.env.BOT_STOPPED === 'true'
+        ? `Windface Telegram Bot is STOPPED (Telegram Polling: STOPPED, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}).\n`
+        : isPollingActive
         ? `Windface Telegram Bot is running on port ${appPort} (Telegram Polling: ACTIVE, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}).\n`
         : `Windface Server is listening on port ${appPort}, but TELEGRAM_BOT_TOKEN is missing from .env (E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}).\n`
     );

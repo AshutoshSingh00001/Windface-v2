@@ -1,41 +1,103 @@
-# Universal Login Persistence & High-Speed Agent Architecture Plan
+# Blinkit & Zomato Payments (`zpaykit/init`) Gateway Connectivity & Auto-Recovery Plan
 
-## Part 1: Universal E2B VM Login Persistence (Every Website, Every Task & Pause)
-
-### Why Login Was Lost Again
-1. **Checkpoint Only Ran on the 10-Minute Timer**: When you logged in at `02:42 UTC`, the session was active in Chrome, but because the server stopped/restarted before the 10-minute idle timer fired, `checkpointSessionBeforePause()` never ran to save the new login.
-2. **Stale Checkpoint Overwrote Live Cookies**: Because `windface-storage-state.json` still contained the earlier logged-out snapshot (`17:58 UTC`), when the next task started and called `hydrateSessionFromCheckpoint()`, `context.addCookies(checkpoint.cookies)` overwrote Chrome's live cookies with the old logged-out cookies.
-
-### Solution
-- **Checkpoint After Every Task Turn AND Before Every Pause**:
-  - Call `await browser.checkpointSessionBeforePause()` automatically inside the `finally` block of every task in `telegram_bot.ts` as well as in `startIdleTimeout` and `/stop`. As soon as you log into **any website** (Blinkit, Amazon, Flipkart, Zepto, Gmail, etc.), its cookies, `localStorage`, and `sessionStorage` are immediately persisted to `/home/user/.config/chrome-profile/windface-storage-state.json` on the E2B VM disk.
-- **Non-Clobbering Smart Hydration & Auth Protection**:
-  - In `hydrateSessionFromCheckpoint()`, inspect `this.context.cookies()` first and **only add cookies that are missing or expired** in the live browser context—never overwrite live session cookies from a running Chrome instance with older checkpoint data.
-  - In `checkpointSessionBeforePause()`, protect authenticated `localStorage` entries (such as non-empty `user`, `authKeyITS`, `access_token`, `address`) so an unauthenticated page reload cannot overwrite previously saved credentials with empty `{}` objects.
-  - Purge the stale logged-out checkpoint file currently on the sandbox so your next login is cleanly preserved.
+This plan resolves the network connection failure where Blinkit's embedded Zomato Payments iframe (`https://www.zomato.com/zpaykit/init`) fails to load on `https://blinkit.com/checkout`, preventing UPI QR code and payment link extraction.
 
 ---
 
-## Part 2: 3x Faster Agent Execution (<2 Minutes Instead of 5 Minutes)
+## User Review & Critical Decisions
 
-### 1. Fast DOM Navigation (`domcontentloaded`) & Tracker Blocking (`e2b-agent/src/browser.ts`)
-- **Eliminate 30-Second Navigation Hangs**:
-  - In `BrowserManager.navigate()`, logs showed `page.goto(url, { waitUntil: 'load', timeout: 30000 })` hanging for **33 seconds** on every navigation because e-commerce sites keep background tracking requests open over the residential proxy.
-  - Switch `navigate()` to `waitUntil: 'domcontentloaded'` (15s timeout) followed by a brief `waitForLoadState('networkidle', { timeout: 1000 }).catch(() => {})` settle so navigation completes in **~1.5–2.5 seconds** instead of 33 seconds.
-- **Block Heavy Ad & Analytics Trackers**:
-  - Attach a context route handler that aborts third-party tracking/telemetry requests (`google-analytics.com`, `googletagmanager.com`, `doubleclick.net`, `connect.facebook.net`, `clarity.ms`, `hotjar.com`, `clevertap.com`, `moengage.com`, `mixpanel.com`, `branch.io`, `appsflyer.com`) while keeping all site functionality, images, and payment gateways (Razorpay, PayU, Juspay, Cloudflare) intact.
-- **Fast Main-Frame-First `click()` and `type()`**:
-  - Check `page.mainFrame()` first with tighter locator timeouts (`1800ms`) before scanning secondary iframes, cutting failed selector fallback latency in half.
+> [!IMPORTANT]
+> The following architectural decisions have been confirmed based on your preferences:
 
-### 2. Remove `browser_eval` Limit for Instant DOM Actions (`e2b-agent/src/agent.ts` & `e2b-agent/src/tools/browser_tools.ts`)
-- **Remove the 1-Call Restriction**:
-  - Remove `if (call.toolName === 'browser_eval' && browserEvalCalls >= 1)` in `agent.ts` which was rejecting `browser_eval` (`"Browser script limit reached for this task"`) and forcing the agent into slow multi-step clicking loops.
-- **Empower Smart DOM Inspection & Direct Interaction**:
-  - Update `browser_eval` so the agent can inspect complex SPA widgets, fill multi-box OTP inputs in a single call, or click deeply nested elements (like custom React cart/location items) instantaneously.
+- **Confirmed Decision 1 — Nationwide India Proxy Routing with Direct Fallback**: Route payment gateway connections (`zomato.com`, `razorpay.com`, `juspay.in`, `payu.in`, `paytm.com`, `phonepe.com`) through fast nationwide India residential peers (`-cc-in` without strict city locking) with a tight 4-second connect timeout, and automatically fall back to a **direct TCP tunnel** (`socket.create_connection`) if the upstream proxy returns `403`/`407`/`502`/`522` or times out—eliminating `ERR_TUNNEL_CONNECTION_FAILED` inside payment iframes.
+- **Confirmed Decision 2 — Auto-Reload Checkout & Re-Submit "Proceed to Pay"**: Because `https://www.zomato.com/zpaykit/init` is initialized via a one-time form `POST` into `iframe[name="payment_widget"]`, a failed iframe (`chrome-error://chromewebdata/` or empty body) cannot recover passively. The browser engine will automatically detect dead/blank payment iframes, reload `/checkout` to re-trigger the `zpaykit/init` POST handshake, and if needed re-open the Cart drawer and click **Proceed to Pay** to initialize a fresh payment session.
 
-### 3. Multi-Action Tool Batching & Zero Redundant Overhead (`e2b-agent/src/agent.ts`, `e2b-agent/src/telegram_bot.ts`, `e2b-agent/rules.md`)
-- **Multi-Tool Batching per AI Turn**:
-  - Update `BASE_SYSTEM_PROMPT` and `rules.md` to instruct the model to emit **multiple sequential tool calls in a single response** when actions are deterministic (e.g., typing into a search/location input + clicking the matching result, or filling all OTP digits at once, or navigating directly to search URLs like `https://blinkit.com/s/?q=<query>` instead of clicking the search bar first).
-- **Remove Duplicate CDP DOM Scans & Blocking Router Overhead**:
-  - Reuse the step's initial `stateSummary` for `lastBrowserDomSignature` instead of calling `browser.getStateSummary()` a second time over CDP on every step.
-  - Add a fast regex router shortcut in `telegram_bot.ts` for clear action commands (`go to`, `open`, `add`, `search`, `login`, `click`, `buy`, `checkout`, `payment`, `screenshot`) to skip the extra 3–4 second pre-task LLM router call.
+---
+
+## 1. Overview & Core Concept
+
+- **What It Does**: Ensures 100% reliable loading and interaction with embedded cross-origin payment gateways (specifically Blinkit's Zomato Payments `zpaykit/init` widget) inside the E2B sandbox browser so the agent can select UPI, generate the QR code, and deliver the standalone scannable QR card + one-tap payment deep links in Telegram.
+- **Target Audience / Persona**: Users completing end-to-end quick-commerce and e-commerce checkouts via Telegram who require instant, dependable UPI QR and payment link generation without proxy tunnel drops.
+- **Key Value**: Eliminates blank payment widgets and `zomato.com` connection failures by combining resilient multi-path proxy tunneling (City Peer → Nationwide India Peer → Direct Socket Fallback) with self-healing checkout iframe recovery.
+
+---
+
+## 2. User Experience & Visual Design
+
+- **Key User Flows**:
+  1. **Checkout & Gateway Initialization**: When the agent reaches `https://blinkit.com/checkout` (with confirmed items and delivery address), the local proxy bridge routes `www.zomato.com` traffic through the fastest available nationwide Indian peer or direct fallback so `zpaykit/init` renders immediately.
+  2. **Automatic Dead-Iframe Recovery**: If the sandbox browser tab was previously stuck on a checkout page with a crashed `payment_widget` iframe (`chrome-error://chromewebdata/`), the agent automatically reloads the checkout flow and re-triggers **Proceed to Pay** without manual user intervention.
+  3. **UPI QR Extraction & Delivery**: Once `zpaykit/init` renders payment options, the autonomous poller selects **UPI / Generate QR**, decodes the QR code, and sends the high-contrast standalone QR image and clickable payment links (`Tap to Pay`, `Google Pay`, `PhonePe`, `Paytm`) to Telegram.
+
+- **Visual Identity & Theme**:
+  - *Aesthetic Direction*: High-trust fintech payment card presentation in Telegram paired with clean, real-time step telemetry.
+  - *Color Palette & Mood*: Deep slate backgrounds (`--background: #0f172a`, `--card: #1e293b`), emerald confirmation accents (`--primary: #10b981`), and pure white QR quiet zones (`#ffffff`) for instant camera recognition.
+  - *Typography & Hierarchy*: Clean sans-serif labels (`Inter`) paired with monospace (`JetBrains Mono`) for rupee amounts (`₹263`), merchant VPAs, and UPI reference IDs.
+  - *Interactive Feedback & Motion*: Concise Telegram progress updates (`🔄 Recovering Zomato payment gateway iframe...`, `🔍 Extracting UPI QR code & payment link...`) followed by immediate photo + deep-link button delivery.
+
+---
+
+## 3. Key Product Decisions & Trade-Offs
+
+- **Decision 1: True Multi-Tier Tunnel Fallback in Proxy Bridge (`V7`)**
+  - *Chosen Approach*: Upgrade the in-sandbox Python proxy bridge (`127.0.0.1:8888`) so that:
+    1. Payment gateway and checkout domains (`zomato.com`, `razorpay.com`, `juspay.in`, `payu.in`, `billdesk.com`) bypass slow city-locked residential peers (`-city-patna`) and immediately use low-latency nationwide India peers (`-cc-in`) with a 4-second connect timeout.
+    2. If Oxylabs returns any non-200 response (`403`, `407`, `502`, `522`) or times out on `CONNECT host:port`, the proxy bridge immediately establishes a **direct TCP connection** (`socket.create_connection((target_host, target_port))`) and returns `HTTP/1.1 200 Connection Established` to Chrome instead of returning `502 Bad Gateway`.
+  - *Why*: Previously, when the Patna residential peer dropped or Oxylabs rejected `www.zomato.com:443`, the proxy bridge returned `502 Bad Gateway`, causing Chrome to abort the `zpaykit/init` iframe with `ERR_TUNNEL_CONNECTION_FAILED`.
+  - *Alternatives Considered*: Strict proxy-only mode without direct fallback leaves checkout permanently broken whenever a residential exit node drops TLS connections to `zomato.com`.
+
+- **Decision 2: Self-Healing POST Iframe Recovery on `/checkout`**
+  - *Chosen Approach*: Add automatic health inspection for `iframe[name="payment_widget"]` and `iframe[src*="zpaykit"]`. If the iframe URL is `chrome-error://chromewebdata/`, `about:blank`, or its DOM body remains empty / displays an error message (`connection failed`, `something went wrong`, `retry`), automatically reload `/checkout` and, if needed, re-click the Cart button and **Proceed to Pay** button to re-post the payment initialization payload.
+  - *Why*: Blinkit's checkout widget submits an authenticated POST request to `https://www.zomato.com/zpaykit/init`. Simply waiting on a page whose iframe already failed will never re-send the POST payload unless `/checkout` or **Proceed to Pay** is re-triggered.
+  - *Alternatives Considered*: Opening `https://www.zomato.com/zpaykit/init` directly in a new tab via `GET` fails because `zpaykit/init` requires the signed POST payload from Blinkit's parent checkout page.
+
+---
+
+## 4. Technical Architecture & Data Strategy
+
+### Architecture & Component Diagram
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│                   Blinkit Checkout Page (/checkout)                        │
+│   Parent Frame (blinkit.com)  ───(Signed Form POST)──►  iframe[name=       │
+│                                                         "payment_widget"]  │
+│                                                         (zomato.com/       │
+│                                                          zpaykit/init)     │
+└──────────────────┬─────────────────────────────────────────────┬───────────┘
+                   │                                             │
+                   ▼                                             ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│            Self-Healing Checkout & Iframe Recovery (BrowserManager)        │
+│  ┌────────────────────────────────────┐  ┌───────────────────────────────┐ │
+│  │ Broken Iframe Detector             │  │ Zomato Payment Widget Driver  │ │
+│  │ • Detects chrome-error:// or blank │  │ • Expands UPI / QR section    │ │
+│  │ • Auto-reloads /checkout           │  │ • Clicks Generate QR / Pay    │ │
+│  │ • Re-submits Cart → Proceed to Pay │  │ • Decodes Canvas/Img/DOM URI  │ │
+│  └────────────────────────────────────┘  └───────────────────────────────┘ │
+└──────────────────────────────────────┬─────────────────────────────────────┘
+                                       │
+                                       ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│            In-Sandbox Smart Proxy Bridge V7 (127.0.0.1:8888)               │
+│  ┌─────────────────────────┐   ┌───────────────────────┐   ┌─────────────┐ │
+│  │ Tier 1: City Peer       │──►│ Tier 2: Nationwide IN │──►│ Tier 3:     │ │
+│  │ (-cc-in-city-patna)     │   │ (-cc-in Fast Pool)    │   │ Direct TCP  │ │
+│  │ (Skipped for zomato.com)│   │ (Primary for Gateways)│   │ Fallback    │ │
+│  └─────────────────────────┘   └───────────────────────┘   └─────────────┘ │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Data Model & State
+
+- **Gateway Domain Classification**: Set of payment/checkout host suffixes (`zomato.com`, `zpaykit`, `razorpay.com`, `juspay.in`, `payu.in`, `paytm.com`, `phonepe.com`, `billdesk.com`) that prioritize low-latency nationwide Indian routing (`-cc-in`) followed by direct TCP socket fallback.
+- **Payment Iframe Health State**: Tracks whether `<iframe name="payment_widget">` on `blinkit.com/checkout` is in `healthy` (loaded `zomato.com/zpaykit` with interactive payment options), `loading` (spinner active), or `failed` (`chrome-error://chromewebdata/`, empty body after timeout, or error banner).
+
+### Interactive Component & State Mapping
+
+- **Smart Proxy Bridge (`generatePythonProxyScript` V7)**:
+  - *State Mutation*: Parses the target `host:port` from the incoming `CONNECT` or HTTP request line. If the host matches a payment gateway domain (`zomato.com`, etc.), skips single-city peer locking to avoid Patna peer bottlenecks, attempts nationwide India (`-cc-in`) with a 4s timeout, and if upstream fails for any reason, connects directly to `(target_host, target_port)` and sends `HTTP/1.1 200 Connection Established` so the browser tunnel never breaks.
+- **Checkout Iframe Auto-Recovery (`recoverBrokenCheckoutIframe`)**:
+  - *State Mutation*: Invoked automatically inside `checkoutAndExtractQr`, `navigate`, and `getStateSummary` when on `/checkout`. Inspects `iframe[name="payment_widget"]` and child frames. If `chrome-error://` or blank DOM is detected, refreshes the proxy bridge, reloads `/checkout`, waits for the POST iframe to populate, and if still unpopulated, clicks the Cart button (`div[class*="CartButton"]`) and clicks **Proceed to Pay** to initiate a fresh payment session.
+- **Zomato Payment Widget (`zpaykit`) UPI QR Selector**:
+  - *State Mutation*: Once `zpaykit/init` loads inside the iframe, automatically clicks any collapsed **UPI** / **Pay via UPI** / **Generate QR** / **Scan & Pay** option, waits for the QR `<canvas>` or `<img>` or `upi://pay` URI to appear, and triggers standalone QR PNG + deep-link delivery to Telegram.

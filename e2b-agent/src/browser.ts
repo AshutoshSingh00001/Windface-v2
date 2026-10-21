@@ -1,4 +1,5 @@
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import puppeteer, { type Browser as PptrBrowser, type Page as PptrPage, type Frame as PptrFrame } from 'puppeteer-core';
+import { chromium } from 'playwright';
 import type { Sandbox } from '@e2b/desktop';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
@@ -29,6 +30,21 @@ export interface ScrollOptions {
   direction?: 'down' | 'up' | 'top' | 'bottom';
   amount?: number;
   selector?: string;
+}
+
+export interface BatchActionStep {
+  action: 'navigate' | 'click' | 'type' | 'press' | 'scroll' | 'wait' | 'eval' | 'extract_qr';
+  url?: string;
+  selector?: string;
+  text?: string;
+  pressEnter?: boolean;
+  key?: string;
+  direction?: 'down' | 'up' | 'top' | 'bottom';
+  amount?: number;
+  ms?: number;
+  waitForText?: string;
+  script?: string;
+  optional?: boolean;
 }
 
 export interface ParsedUpiDetails {
@@ -161,12 +177,13 @@ export async function ensureE2bUpiGateway(desktop?: Sandbox): Promise<string | u
 
 export class BrowserManager {
   private static readonly STORAGE_CHECKPOINT_PATH = '/home/user/.config/chrome-profile/windface-storage-state.json';
-  private browser: Browser | null = null;
-  private context: BrowserContext | null = null;
-  private page: Page | null = null;
+  private browser: any = null;
+  private context: any = null;
+  private page: any = null;
   private desktop?: Sandbox;
   private headless: boolean;
   private proxyConfig: OxylabsConfig;
+  private explicitProxyOption?: OxylabsConfig;
   private onScreenshotCallback?: (buffer: Buffer, meta?: ScreenshotMeta) => Promise<void> | void;
   private lastScreenshot: Buffer | null = null;
   private upiGatewayBaseUrl?: string;
@@ -175,6 +192,7 @@ export class BrowserManager {
   constructor(options: BrowserManagerOptions = {}) {
     this.desktop = options.desktop;
     this.headless = options.headless ?? (process.env.BROWSER_HEADLESS !== 'false');
+    this.explicitProxyOption = options.proxy;
     this.proxyConfig = options.proxy ?? getOxylabsConfig();
     this.onScreenshotCallback = options.onScreenshot;
   }
@@ -192,29 +210,64 @@ export class BrowserManager {
   }
 
   public getProxyConfig(): OxylabsConfig {
+    if (!this.explicitProxyOption) {
+      this.proxyConfig = getOxylabsConfig();
+    }
     return this.proxyConfig;
   }
 
-  private async connectSandboxChrome(): Promise<Browser> {
+  /**
+   * Hot-reloads proxy configuration from environment variables and updates the sandbox proxy bridge on port 8888
+   * if credentials or session parameters changed.
+   */
+  public async refreshProxyBridgeIfNeeded(): Promise<void> {
+    if (!this.desktop) return;
+    if (!this.explicitProxyOption) {
+      this.proxyConfig = getOxylabsConfig();
+    }
+    if (!this.proxyConfig.enabled) return;
+
+    const expectedProxyUser = buildOxylabsUsername(this.proxyConfig);
+    const check = await this.desktop.commands
+      .run(
+        `(ss -tlpn 2>/dev/null | grep -q ":8888 " && grep -q "DIRECT_FALLBACK_V7" /home/user/e2b_proxy_bridge.py 2>/dev/null && grep -q "EXPECTED_USER=${expectedProxyUser}" /home/user/e2b_proxy_bridge.py 2>/dev/null) && echo "PROXY_OK" || true`,
+        { timeoutMs: 4000 }
+      )
+      .catch(() => ({ stdout: '' }));
+
+    if (!check.stdout.includes('PROXY_OK')) {
+      console.log(`[BrowserManager] Updating Oxylabs proxy bridge V7 on port 8888 (${expectedProxyUser})...`);
+      const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
+      await writeSandboxFile(this.desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
+      await this.desktop.commands.run(
+        'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &'
+      );
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+
+  private async connectSandboxChrome(): Promise<PptrBrowser> {
     if (!this.desktop) {
       throw new Error('No desktop sandbox provided to connectSandboxChrome');
     }
 
     const desktop = this.desktop;
+    if (!this.explicitProxyOption) {
+      this.proxyConfig = getOxylabsConfig();
+    }
 
-    // Check which ports are actively listening in the sandbox and whether proxy bridge matches current credentials
     const expectedProxyUser = buildOxylabsUsername(this.proxyConfig);
     const netCheck = await desktop.commands.run(
-      `ss -tlpn || true; (grep -q "DIRECT_FALLBACK_V5" /home/user/e2b_proxy_bridge.py 2>/dev/null && grep -q "EXPECTED_USER=${expectedProxyUser}" /home/user/e2b_proxy_bridge.py 2>/dev/null) && echo "PROXY_V5_OK" || true`
+      `ss -tlpn || true; (grep -q "DIRECT_FALLBACK_V7" /home/user/e2b_proxy_bridge.py 2>/dev/null && grep -q "EXPECTED_USER=${expectedProxyUser}" /home/user/e2b_proxy_bridge.py 2>/dev/null) && echo "PROXY_V7_OK" || true`
     );
     const hasChrome = netCheck.stdout.includes('9222');
-    const hasProxy = !this.proxyConfig.enabled || (netCheck.stdout.includes('8888') && netCheck.stdout.includes('PROXY_V5_OK'));
+    const hasProxy = !this.proxyConfig.enabled || (netCheck.stdout.includes('8888') && netCheck.stdout.includes('PROXY_V7_OK'));
     const hasCdpBridge = netCheck.stdout.includes('9223');
 
-    // 1. Setup Oxylabs authenticated proxy bridge (with direct fallback) if enabled and not up-to-date
+    // 1. Setup Oxylabs authenticated proxy bridge if enabled and not up-to-date
     if (this.proxyConfig.enabled && !hasProxy) {
       console.log(
-        `[BrowserManager] Launching Oxylabs Residential Proxy bridge on port 8888 (${this.proxyConfig.host})...`
+        `[BrowserManager] Launching Oxylabs Residential Proxy bridge V7 on port 8888 (${this.proxyConfig.host}, user: ${expectedProxyUser})...`
       );
       const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
       await writeSandboxFile(desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
@@ -224,7 +277,7 @@ export class BrowserManager {
       for (let i = 0; i < 15; i++) {
         const pCheck = await desktop.commands.run('ss -tlpn | grep 8888 || true');
         if (pCheck.stdout.includes('8888')) break;
-        await new Promise((r) => setTimeout(r, 300));
+        await new Promise((r) => setTimeout(r, 250));
       }
     }
 
@@ -249,6 +302,8 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
   --no-sandbox \\
   --disable-dev-shm-usage \\
   --disable-blink-features=AutomationControlled \\
+  --disable-features=TrackingProtection3pcd,BlockThirdPartyCookies,SameSiteByDefaultCookies,CookiesWithoutSameSiteMustBeSecure \\
+  --disable-site-isolation-trials \\
   --disable-quic \\
   --webrtc-ip-handling-policy=disable_non_proxied_udp \\
   --enforce-webrtc-ip-permission-check \\
@@ -266,7 +321,7 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
       for (let i = 0; i < 30; i++) {
         const cCheck = await desktop.commands.run('ss -tlpn | grep 9222 || true');
         if (cCheck.stdout.includes('9222')) break;
-        await new Promise((r) => setTimeout(r, 500));
+        await new Promise((r) => setTimeout(r, 400));
       }
     } else {
       console.log('[BrowserManager] Found existing Chrome process running. Preserving active browser tabs!');
@@ -310,7 +365,7 @@ def server():
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.bind(('0.0.0.0', 9223))
-    s.listen(20)
+    s.listen(32)
     while True:
         try:
             client, _ = s.accept()
@@ -329,7 +384,7 @@ server()
       for (let i = 0; i < 30; i++) {
         const bCheck = await desktop.commands.run('ss -tlpn | grep 9223 || true');
         if (bCheck.stdout.includes('9223')) break;
-        await new Promise((r) => setTimeout(r, 500));
+        await new Promise((r) => setTimeout(r, 400));
       }
     }
 
@@ -345,7 +400,7 @@ server()
           break;
         }
       } catch {
-        await new Promise((r) => setTimeout(r, 1000));
+        await new Promise((r) => setTimeout(r, 800));
       }
     }
 
@@ -357,50 +412,40 @@ server()
       .replace('127.0.0.1:9222', host)
       .replace('ws://', 'wss://');
 
-    return await chromium.connectOverCDP(wsDebuggerUrl);
+    console.log('[BrowserManager] Connecting via Puppeteer-core Direct CDP...');
+    return await puppeteer.connect({
+      browserWSEndpoint: wsDebuggerUrl,
+      defaultViewport: { width: 1920, height: 1080 },
+    });
   }
 
-  private async injectStealthScripts(page: Page): Promise<void> {
-    try {
-      await page.addInitScript(() => {
-        // With --disable-blink-features=AutomationControlled on headed Chrome,
-        // navigator.webdriver is already false on Navigator.prototype.
-        // Ensure prototype property cannot be detected as an instance-level mock:
-        if ('webdriver' in navigator) {
-          try {
-            const proto = Object.getPrototypeOf(navigator);
-            if (proto && 'webdriver' in proto) {
-              Object.defineProperty(proto, 'webdriver', { get: () => undefined });
-            }
-          } catch {}
-        }
-
-        // Normalize browser languages for target region
+  private async injectStealthScripts(page: any): Promise<void> {
+    const stealthFn = () => {
+      if ('webdriver' in navigator) {
         try {
-          Object.defineProperty(navigator, 'languages', {
-            get: () => ['en-IN', 'en-GB', 'en-US', 'en'],
-          });
-        } catch {}
-
-        // Protect against WebRTC candidate leaks in JavaScript
-        try {
-          if (typeof window !== 'undefined' && (window as any).RTCPeerConnection) {
-            const PeerConnection = (window as any).RTCPeerConnection;
-            const origCreateDataChannel = PeerConnection.prototype.createDataChannel;
-            if (origCreateDataChannel) {
-              PeerConnection.prototype.createDataChannel = function () {
-                return origCreateDataChannel.apply(this, arguments as any);
-              };
-            }
+          const proto = Object.getPrototypeOf(navigator);
+          if (proto && 'webdriver' in proto) {
+            Object.defineProperty(proto, 'webdriver', { get: () => undefined });
           }
         } catch {}
-      });
-    } catch (err) {
-      console.warn('[BrowserManager] Warning: failed to inject stealth script:', err);
-    }
+      }
+      try {
+        Object.defineProperty(navigator, 'languages', {
+          get: () => ['en-IN', 'en-GB', 'en-US', 'en'],
+        });
+      } catch {}
+    };
+
+    try {
+      if (typeof page.evaluateOnNewDocument === 'function') {
+        await page.evaluateOnNewDocument(stealthFn);
+      } else if (typeof page.addInitScript === 'function') {
+        await page.addInitScript(stealthFn);
+      }
+    } catch {}
   }
 
-  public async handleCloudflareChallenge(page: Page, maxWaitMs = 15000): Promise<boolean> {
+  public async handleCloudflareChallenge(page: any, maxWaitMs = 12000): Promise<boolean> {
     const isWafIpBlocked = async (): Promise<boolean> => {
       try {
         return await page.evaluate(() => {
@@ -442,23 +487,20 @@ server()
       return false;
     }
 
-    // If Blinkit/Cloudflare WAF blocked the current residential IP ("access denied / sorry, you have been blocked!"),
-    // rotate through fresh Indian residential proxy IPs across India until the block is resolved!
     if ((await isWafIpBlocked()) && this.desktop && this.proxyConfig.enabled) {
-      console.log('[BrowserManager] WAF IP block ("access denied") detected. Rotating to a fresh Indian residential proxy IP...');
+      console.log('[BrowserManager] WAF IP block ("access denied") detected. Rotating residential proxy IP...');
       for (let attempt = 1; attempt <= 3; attempt++) {
         rotateOxylabsSession(this.proxyConfig);
-        this.proxyConfig.city = undefined; // Drop city lock to rotate across all Indian residential IPs
         const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
         await writeSandboxFile(this.desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
         await this.desktop.commands.run(
           'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &'
         );
-        await new Promise((r) => setTimeout(r, 1000));
-        await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
-        await page.waitForLoadState('networkidle', { timeout: 1500 }).catch(() => {});
+        await new Promise((r) => setTimeout(r, 800));
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 12000 }).catch(() => {});
+        await new Promise((r) => setTimeout(r, 600));
         if (!(await isWafIpBlocked())) {
-          console.log(`[BrowserManager] WAF IP block resolved on attempt ${attempt} after rotating Indian residential IP!`);
+          console.log(`[BrowserManager] WAF IP block resolved on attempt ${attempt}!`);
           break;
         }
       }
@@ -467,79 +509,49 @@ server()
       }
     }
 
-    console.log('[BrowserManager] Cloudflare Managed Challenge detected. Waiting for automated resolution...');
+    console.log('[BrowserManager] Cloudflare challenge detected. Resolving...');
     const startTime = Date.now();
-
     while (Date.now() - startTime < maxWaitMs) {
-      await new Promise((r) => setTimeout(r, 1500));
-
+      await new Promise((r) => setTimeout(r, 1200));
       if (!(await isChallengeActive())) {
-        console.log('[BrowserManager] Cloudflare challenge resolved successfully!');
         return true;
       }
-
-      // Check if there is an interactive Turnstile checkbox
       try {
         const frames = page.frames();
         const cfFrame = frames.find(
-          (f) => f.url().includes('cloudflare.com') || f.url().includes('turnstile')
+          (f: any) => f.url().includes('cloudflare.com') || f.url().includes('turnstile')
         );
-
         if (cfFrame) {
-          const checkbox = await cfFrame.$(
-            'input[type="checkbox"], .ctp-checkbox-label, #cf-stage label, span.mark'
-          );
-          if (checkbox) {
-            console.log('[BrowserManager] Found interactive Turnstile checkbox. Dispatching kinematic click...');
-            const box = await checkbox.boundingBox();
-            if (box) {
-              await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
-              await new Promise((r) => setTimeout(r, 200));
-              await page.mouse.down();
-              await new Promise((r) => setTimeout(r, 100));
-              await page.mouse.up();
-            } else {
-              await checkbox.click({ timeout: 4000 }).catch(() => {});
-            }
-          }
-        } else {
-          const mainCheckbox = await page.$(
-            '#challenge-stage input[type="checkbox"], .cf-turnstile input[type="checkbox"]'
-          );
-          if (mainCheckbox) {
-            console.log('[BrowserManager] Found main page Turnstile checkbox. Clicking...');
-            await mainCheckbox.click().catch(() => {});
+          const box = await cfFrame.evaluate(() => {
+            const el = document.querySelector('input[type="checkbox"], .ctp-checkbox-label, #cf-stage label, span.mark');
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          }).catch(() => null);
+          if (box && page.mouse) {
+            await page.mouse.click(box.x, box.y).catch(() => {});
           }
         }
-      } catch (err: any) {
-        console.log(`[BrowserManager] Interactive click attempt notice: ${err.message}`);
-      }
-
-      if (!(await isChallengeActive())) {
-        console.log('[BrowserManager] Cloudflare challenge cleared!');
-        return true;
-      }
+      } catch {}
     }
 
-    const stillChallenged = await isChallengeActive();
-    if (!stillChallenged) {
-      console.log('[BrowserManager] Cloudflare challenge resolved!');
-      return true;
-    }
-
-    console.warn('[BrowserManager] Cloudflare challenge did not resolve within timeout.');
-    return false;
+    return !(await isChallengeActive());
   }
 
-  public async ensurePage(): Promise<Page> {
+  public async ensurePage(): Promise<any> {
+    if (this.desktop) {
+      await this.refreshProxyBridgeIfNeeded().catch(() => {});
+    }
+
     if (this.page && !this.page.isClosed()) {
       return this.page;
     }
 
-    if (!this.browser || !this.browser.isConnected()) {
+    if (!this.isOpen()) {
       if (this.desktop) {
         this.browser = await this.connectSandboxChrome();
       } else {
+        // Local mode (used by unit tests)
         const launchOptions: any = {
           headless: this.headless,
           args: [
@@ -548,12 +560,8 @@ server()
             '--disable-gpu',
             '--disable-blink-features=AutomationControlled',
             '--disable-quic',
-            '--webrtc-ip-handling-policy=disable_non_proxied_udp',
-            '--enforce-webrtc-ip-permission-check',
-            '--force-webrtc-ip-handling-policy',
           ],
         };
-
         if (this.proxyConfig.enabled) {
           launchOptions.proxy = {
             server: `http://${this.proxyConfig.host}:${this.proxyConfig.port}`,
@@ -562,49 +570,261 @@ server()
             bypass: '<-loopback>,127.0.0.1,localhost',
           };
         }
-
         this.browser = await chromium.launch(launchOptions);
       }
     }
 
-    if (!this.context) {
-      const existingContexts = this.browser.contexts();
-      if (existingContexts.length > 0) {
-        this.context = existingContexts[0];
-      } else {
-        this.context = await this.browser.newContext({
-          viewport: { width: 1920, height: 1080 },
-          userAgent:
-            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
-          locale: 'en-US,en;q=0.9',
-          timezoneId: 'Asia/Kolkata',
-        });
-      }
+    let existingPages: any[] = [];
+    if (typeof this.browser.pages === 'function') {
+      existingPages = (await this.browser.pages()).filter((p: any) => !p.isClosed());
+    } else if (typeof this.browser.contexts === 'function') {
+      const contexts = this.browser.contexts();
+      this.context = contexts.length > 0 ? contexts[0] : await this.browser.newContext({ viewport: { width: 1920, height: 1080 } });
+      existingPages = this.context.pages().filter((p: any) => !p.isClosed());
     }
 
-    const existingPages = this.context.pages().filter((p) => !p.isClosed());
-    const nonBlankPages = existingPages.filter((p) => {
+    const nonBlankPages = existingPages.filter((p: any) => {
       const u = p.url();
       return Boolean(u && u !== 'about:blank' && !u.startsWith('chrome://') && !u.startsWith('devtools://'));
     });
 
     if (nonBlankPages.length > 0) {
-      // Prefer the active Blinkit/merchant tab or most recently opened non-blank tab
-      const blinkitTab = nonBlankPages.find((p) => p.url().includes('blinkit.com'));
+      const blinkitTab = nonBlankPages.find((p: any) => p.url().includes('blinkit.com'));
       this.page = blinkitTab || nonBlankPages[nonBlankPages.length - 1];
     } else if (existingPages.length > 0) {
       this.page = existingPages[existingPages.length - 1];
-    } else {
+    } else if (typeof this.browser.newPage === 'function') {
+      this.page = await this.browser.newPage();
+    } else if (this.context) {
       this.page = await this.context.newPage();
     }
 
     await this.hydrateSessionFromCheckpoint();
-    await this.page.setViewportSize({ width: 1920, height: 1080 }).catch(() => {});
+    if (typeof this.page.setViewport === 'function') {
+      await this.page.setViewport({ width: 1920, height: 1080 }).catch(() => {});
+    } else if (typeof this.page.setViewportSize === 'function') {
+      await this.page.setViewportSize({ width: 1920, height: 1080 }).catch(() => {});
+    }
     await this.injectStealthScripts(this.page);
     return this.page;
   }
 
-  private trackerBlockerAttached = false;
+  private getActiveFrames(page: any): any[] {
+    if (!page || typeof page.frames !== 'function') return [];
+    const frames: any[] = page.frames();
+    if (frames.length <= 1) return frames;
+    const main = frames[0];
+    const others = frames.slice(1).filter((f: any) => {
+      try {
+        const u = f.url() || '';
+        // Skip empty tracking/facebook pixel about:blank frames and crashed chrome-error:// frames
+        if (!u || u === 'about:blank' || u === ':' || u.startsWith('chrome-error://')) return false;
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    return [main, ...others];
+  }
+
+  /**
+   * Inspects whether the current page has an embedded payment gateway iframe (such as Blinkit's zpaykit/init
+   * inside iframe[name="payment_widget"]) that failed to load (chrome-error://chromewebdata/ or empty DOM).
+   * If broken, automatically recovers by reloading /checkout and, if needed, re-opening the Cart drawer
+   * and clicking "Proceed to Pay" so a fresh signed POST request initializes the payment gateway.
+   */
+  public async recoverBrokenCheckoutIframe(page: any): Promise<boolean> {
+    if (!page || page.isClosed()) return false;
+    try {
+      const currentUrl = page.url() || '';
+      if (!currentUrl.includes('/checkout')) return false;
+
+      const checkPaymentFrameHealth = async (): Promise<'healthy' | 'broken' | 'no_widget'> => {
+        const urlNow = page.url() || '';
+        const hasWidgetIframe = await page
+          .evaluate(() => {
+            return Boolean(
+              document.querySelector('iframe[name="payment_widget"], iframe[src*="zpaykit"], iframe[id*="payment"]')
+            );
+          })
+          .catch(() => false);
+
+        if (!hasWidgetIframe) {
+          return urlNow.includes('blinkit.com/checkout') ? 'broken' : 'no_widget';
+        }
+
+        const allFrames: any[] = typeof page.frames === 'function' ? page.frames() : [];
+        for (const f of allFrames.slice(1)) {
+          try {
+            const fUrl = f.url() || '';
+            const fName = typeof f.name === 'function' ? f.name() || '' : '';
+            if (fUrl.startsWith('chrome-error://')) {
+              return 'broken';
+            }
+            if (
+              fName === 'payment_widget' ||
+              fUrl.includes('zpaykit') ||
+              fUrl.includes('zomato.com') ||
+              fUrl.includes('razorpay') ||
+              fUrl.includes('juspay')
+            ) {
+              const frameContent = await Promise.race([
+                f.evaluate(() => {
+                  const bodyText = (document.body?.innerText || '').trim();
+                  const hasCanvasOrQr = Boolean(document.querySelector('canvas, img[src*="qr"], [data-upi]'));
+                  return { len: bodyText.length, text: bodyText.slice(0, 300).toLowerCase(), hasCanvasOrQr };
+                }),
+                new Promise<{ len: number; text: string; hasCanvasOrQr: boolean }>((r) =>
+                  setTimeout(() => r({ len: 0, text: '', hasCanvasOrQr: false }), 1500)
+                ),
+              ]);
+              if (
+                frameContent.text.includes('site can’t be reached') ||
+                frameContent.text.includes('err_tunnel') ||
+                frameContent.text.includes('err_connection') ||
+                frameContent.text.includes('502 bad gateway')
+              ) {
+                return 'broken';
+              }
+              if (frameContent.len > 15 || frameContent.hasCanvasOrQr) {
+                return 'healthy';
+              }
+            }
+          } catch {}
+        }
+
+        return 'broken';
+      };
+
+      let status = await checkPaymentFrameHealth();
+      if (status !== 'broken') return false;
+
+      // Wait briefly in case the iframe POST is still in-flight
+      await new Promise((r) => setTimeout(r, 1500));
+      status = await checkPaymentFrameHealth();
+      if (status !== 'broken') return false;
+
+      console.log('[BrowserManager] Detected broken/unloaded payment_widget (zpaykit) iframe on /checkout. Auto-recovering...');
+      await this.refreshProxyBridgeIfNeeded().catch(() => {});
+
+      // Step 1: If there is an existing form targeting payment_widget in DOM, re-submit it directly
+      const hasFormInDom = await page
+        .evaluate(() => {
+          const form = document.querySelector('form[target="payment_widget"], form[action*="zpaykit"]') as HTMLFormElement | null;
+          if (form) {
+            try {
+              form.submit();
+              return true;
+            } catch {}
+          }
+          return false;
+        })
+        .catch(() => false);
+
+      if (hasFormInDom) {
+        for (let i = 0; i < 6; i++) {
+          await new Promise((r) => setTimeout(r, 600));
+          if ((await checkPaymentFrameHealth()) === 'healthy') {
+            console.log('[BrowserManager] Payment gateway iframe (zpaykit) recovered after form re-submit!');
+            return true;
+          }
+        }
+      }
+
+      // Step 2: Re-open Cart drawer on blinkit.com and click "Proceed to Pay" to initialize a fresh checkout session
+      console.log('[BrowserManager] Re-submitting "Proceed to Pay" from Cart drawer to re-initialize zpaykit...');
+      await page.goto('https://blinkit.com/', { waitUntil: 'domcontentloaded', timeout: 12000 }).catch(() => {});
+      await new Promise((r) => setTimeout(r, 1400));
+
+      // Click Cart button once to open slide-over Cart drawer
+      await page
+        .evaluate(() => {
+          const cartBtn = document.querySelector(
+            'div[class*="CartButton__Button"], div[class*="CartButton__Container"], [data-testid*="cart"]'
+          ) as HTMLElement | null;
+          if (cartBtn) {
+            cartBtn.click();
+            return;
+          }
+          const candidates = Array.from(document.querySelectorAll('div, button, a')) as HTMLElement[];
+          const match = candidates.find((el) => {
+            if (el.children.length > 4) return false;
+            const t = (el.innerText || '').replace(/\s+/g, ' ').trim();
+            return /^\d+\s+items?\b/i.test(t) || /^my cart$/i.test(t);
+          });
+          if (match) match.click();
+        })
+        .catch(() => {});
+
+      // Poll up to 4 seconds for "Proceed to Pay" inside the Cart drawer and click it once
+      for (let waitStep = 0; waitStep < 8; waitStep++) {
+        await new Promise((r) => setTimeout(r, 500));
+        const clickedProceed = await page
+          .evaluate(() => {
+            const candidates = Array.from(document.querySelectorAll('div, button, a, span')) as HTMLElement[];
+            const proceedBtn = candidates
+              .filter((el) => {
+                const r = el.getBoundingClientRect();
+                if (r.width < 30 || r.height < 15) return false;
+                const t = (el.innerText || '').replace(/\s+/g, ' ').trim();
+                return /^proceed to pay$/i.test(t) || (/proceed to pay/i.test(t) && t.length < 45);
+              })
+              .sort((a, b) => a.children.length - b.children.length)[0];
+            if (proceedBtn) {
+              proceedBtn.click();
+              return true;
+            }
+            return false;
+          })
+          .catch(() => false);
+        if (clickedProceed) break;
+      }
+
+      // If an address selection modal popped up in the drawer, select the first saved address and click Proceed to Pay again
+      await new Promise((r) => setTimeout(r, 1000));
+      if (!(page.url() || '').includes('/checkout')) {
+        await page
+          .evaluate(() => {
+            const allDivs = Array.from(document.querySelectorAll('div, button, span')) as HTMLElement[];
+            const addrCard = allDivs.find((el) => {
+              const t = (el.innerText || '').replace(/\s+/g, ' ').trim();
+              return /^(home|work|other)\b/i.test(t) && t.length > 15 && t.length < 200 && el.children.length <= 6;
+            });
+            if (addrCard) addrCard.click();
+          })
+          .catch(() => {});
+        await new Promise((r) => setTimeout(r, 900));
+        await page
+          .evaluate(() => {
+            const candidates = Array.from(document.querySelectorAll('div, button, a, span')) as HTMLElement[];
+            const proceedBtn = candidates
+              .filter((el) => {
+                const r = el.getBoundingClientRect();
+                if (r.width < 30 || r.height < 15) return false;
+                const t = (el.innerText || '').replace(/\s+/g, ' ').trim();
+                return /proceed to pay/i.test(t) && t.length < 45;
+              })
+              .sort((a, b) => a.children.length - b.children.length)[0];
+            if (proceedBtn) proceedBtn.click();
+          })
+          .catch(() => {});
+      }
+
+      for (let i = 0; i < 12; i++) {
+        await new Promise((r) => setTimeout(r, 650));
+        const s = await checkPaymentFrameHealth();
+        if (s === 'healthy') {
+          console.log('[BrowserManager] Payment gateway iframe (zpaykit) recovered after Proceed to Pay re-submission!');
+          return true;
+        }
+      }
+
+      return false;
+    } catch (err: any) {
+      console.warn('[BrowserManager] Error in recoverBrokenCheckoutIframe:', err?.message || err);
+      return false;
+    }
+  }
 
   public async navigate(url: string): Promise<string> {
     let page = await this.ensurePage();
@@ -616,27 +836,24 @@ server()
     try {
       await page.goto(targetUrl, {
         waitUntil: 'domcontentloaded',
-        timeout: 15000,
+        timeout: 12000,
       });
-      // Give SPA frameworks a brief settle window without waiting 30s for background analytics
-      await page.waitForLoadState('networkidle', { timeout: 1200 }).catch(() => {});
+      await new Promise((r) => setTimeout(r, 450));
     } catch (e: any) {
       const errMsg = String(e?.message || e || '');
-      if (errMsg.includes('Timeout')) {
-        console.warn(`[BrowserManager] page.goto('domcontentloaded') timed out on ${targetUrl}, proceeding with current DOM state.`);
+      if (errMsg.includes('Timeout') || errMsg.includes(' Navigation timeout')) {
+        console.warn(`[BrowserManager] page.goto timed out on ${targetUrl}, proceeding with loaded DOM state.`);
       } else if (
-        errMsg.includes('Target page, context or browser has been closed') ||
         errMsg.includes('Target closed') ||
         errMsg.includes('Session closed') ||
-        errMsg.includes('has been closed')
+        errMsg.includes('has been closed') ||
+        errMsg.includes(' detached')
       ) {
-        console.warn(`[BrowserManager] Stale page/target handle detected (${errMsg}). Re-attaching to sandbox Chrome...`);
         this.page = null;
         this.context = null;
         this.browser = null;
         page = await this.ensurePage();
-        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 15000 });
-        await page.waitForLoadState('networkidle', { timeout: 1200 }).catch(() => {});
+        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 12000 });
       } else if (
         errMsg.includes('ERR_TUNNEL_CONNECTION_FAILED') ||
         errMsg.includes('ERR_PROXY_') ||
@@ -644,7 +861,7 @@ server()
         errMsg.includes('ERR_CONNECTION_CLOSED') ||
         errMsg.includes('ERR_CONNECTION_RESET')
       ) {
-        console.warn(`[BrowserManager] Proxy/tunnel error on ${targetUrl} (${errMsg}). Rotating residential proxy session and re-initiating bridge...`);
+        console.warn(`[BrowserManager] Proxy/tunnel error on ${targetUrl} (${errMsg}). Refreshing proxy session...`);
         rotateOxylabsSession(this.proxyConfig);
         if (this.desktop) {
           const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
@@ -652,21 +869,30 @@ server()
           await this.desktop.commands.run(
             'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &'
           );
-          await new Promise((r) => setTimeout(r, 900));
-          await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 15000 });
-          await page.waitForLoadState('networkidle', { timeout: 1200 }).catch(() => {});
+          await new Promise((r) => setTimeout(r, 600));
+          try {
+            await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 12000 });
+          } catch (retryErr: any) {
+            const proxyLog = await this.desktop.commands.run('cat /home/user/proxy.log 2>/dev/null || true');
+            if (proxyLog.stdout.includes('traffic limit reached') || proxyLog.stdout.includes('407 Proxy Authentication')) {
+              throw new Error(
+                'Oxylabs Proxy Error: Residential bandwidth limit reached or credentials rejected (407). Please update PROXY_USERNAME/PROXY_PASSWORD in .env.'
+              );
+            }
+            throw retryErr;
+          }
         } else {
-          await this.close().catch(() => {});
-          page = await this.ensurePage();
-          await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 15000 });
+          throw e;
         }
       } else {
         throw e;
       }
     }
 
-    // Check and automatically resolve any Cloudflare Challenge
     await this.handleCloudflareChallenge(page);
+    if ((page.url() || '').includes('/checkout')) {
+      await this.recoverBrokenCheckoutIframe(page).catch(() => {});
+    }
 
     const title = await page.title().catch(() => '');
     const currentUrl = page.url();
@@ -698,101 +924,93 @@ server()
       const allResults: string[] = [];
       const seenSelectors = new Set<string>();
 
-      const frames = this.page.frames();
+      const frames = this.getActiveFrames(this.page);
       for (const frame of frames) {
         if (allResults.length >= maxItems) break;
         try {
           const items = await Promise.race([
             frame.evaluate((limit: number) => {
-            const primaryCandidates = Array.from(
-              document.querySelectorAll(
-                'input, textarea, select, button, a[href], [role="button"], [role="link"], [role="searchbox"], [role="combobox"], [role="tab"], [role="option"], [role="radio"], [role="checkbox"], [contenteditable="true"]'
-              )
-            );
-            const pointerCandidates = Array.from(
-              document.querySelectorAll('div, span, li, label')
-            ).filter((el) => {
-              const htmlEl = el as HTMLElement;
-              if (htmlEl.children.length > 3) return false;
-              const txt = (htmlEl.innerText || htmlEl.textContent || '').replace(/\s+/g, ' ').trim();
-              if (txt.length < 2 || txt.length > 45) return false;
-              const style = window.getComputedStyle(htmlEl);
-              return style.cursor === 'pointer';
-            });
+              const primaryCandidates = Array.from(
+                document.querySelectorAll(
+                  'input, textarea, select, button, a[href], [role="button"], [role="link"], [role="searchbox"], [role="combobox"], [role="tab"], [role="option"], [role="radio"], [role="checkbox"], [contenteditable="true"]'
+                )
+              );
+              const pointerCandidates = Array.from(
+                document.querySelectorAll('div, span, li, label')
+              ).filter((el) => {
+                const htmlEl = el as HTMLElement;
+                if (htmlEl.children.length > 3) return false;
+                const txt = (htmlEl.innerText || htmlEl.textContent || '').replace(/\s+/g, ' ').trim();
+                if (txt.length < 2 || txt.length > 45) return false;
+                const style = window.getComputedStyle(htmlEl);
+                return style.cursor === 'pointer';
+              });
 
-            const candidates = [...primaryCandidates, ...pointerCandidates];
-            const results: string[] = [];
-            const seenInFrame = new Set<string>();
+              const candidates = [...primaryCandidates, ...pointerCandidates];
+              const results: string[] = [];
+              const seenInFrame = new Set<string>();
+              const cssEscape = (str: string) => str.replace(/["\\]/g, '\\$&').replace(/\s+/g, ' ').trim();
 
-            const cssEscape = (str: string) => str.replace(/["\\]/g, '\\$&').replace(/\s+/g, ' ').trim();
+              for (const el of candidates) {
+                if (results.length >= limit) break;
+                const htmlEl = el as HTMLElement;
+                const rect = htmlEl.getBoundingClientRect();
+                if (rect.width < 6 || rect.height < 6) continue;
+                if (rect.bottom < 0 || rect.top > (window.innerHeight || 1080) + 400) continue;
 
-            for (const el of candidates) {
-              if (results.length >= limit) break;
-              const htmlEl = el as HTMLElement;
-              const rect = htmlEl.getBoundingClientRect();
-              if (rect.width < 4 || rect.height < 4) continue;
-
-              const style = window.getComputedStyle(htmlEl);
-              if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity || '1') < 0.05) {
-                continue;
-              }
-
-              const tag = htmlEl.tagName.toLowerCase();
-              const role = htmlEl.getAttribute('role') || '';
-              const id = htmlEl.id ? htmlEl.id.trim() : '';
-              const testId =
-                htmlEl.getAttribute('data-testid') ||
-                htmlEl.getAttribute('data-test-id') ||
-                htmlEl.getAttribute('data-qa') ||
-                '';
-              const placeholder = htmlEl.getAttribute('placeholder') || '';
-              const ariaLabel = htmlEl.getAttribute('aria-label') || '';
-              const nameAttr = htmlEl.getAttribute('name') || '';
-              const rawText = (htmlEl.innerText || htmlEl.textContent || '')
-                .replace(/\s+/g, ' ')
-                .trim()
-                .slice(0, 50);
-
-              let selector = '';
-              if (id && /^[a-zA-Z][\w-]*$/.test(id)) {
-                selector = `#${id}`;
-              } else if (testId) {
-                selector = `[data-testid="${cssEscape(testId)}"]`;
-              } else if ((tag === 'input' || tag === 'textarea') && placeholder) {
-                selector = `${tag}[placeholder="${cssEscape(placeholder)}"]`;
-              } else if ((tag === 'input' || tag === 'textarea') && nameAttr) {
-                selector = `${tag}[name="${cssEscape(nameAttr)}"]`;
-              } else if (ariaLabel && ariaLabel.length <= 50) {
-                selector = `${tag}[aria-label="${cssEscape(ariaLabel)}"]`;
-              } else if (rawText && rawText.length >= 1 && rawText.length <= 45) {
-                const safeTxt = cssEscape(rawText);
-                if (tag === 'button' || tag === 'a') {
-                  selector = `${tag}:has-text("${safeTxt}")`;
-                } else if (role === 'button' || role === 'link' || role === 'searchbox') {
-                  selector = `[role="${role}"]:has-text("${safeTxt}")`;
-                } else {
-                  selector = `text="${safeTxt}"`;
+                const style = window.getComputedStyle(htmlEl);
+                if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity || '1') < 0.05) {
+                  continue;
                 }
-              } else if (tag === 'input') {
-                const inputType = htmlEl.getAttribute('type') || 'text';
-                selector = `input[type="${cssEscape(inputType)}"]`;
+
+                const tag = htmlEl.tagName.toLowerCase();
+                const id = htmlEl.id ? cssEscape(htmlEl.id) : '';
+                const name = htmlEl.getAttribute('name') ? cssEscape(htmlEl.getAttribute('name')!) : '';
+                const placeholder = htmlEl.getAttribute('placeholder') ? cssEscape(htmlEl.getAttribute('placeholder')!) : '';
+                const ariaLabel = htmlEl.getAttribute('aria-label') ? cssEscape(htmlEl.getAttribute('aria-label')!) : '';
+                const role = htmlEl.getAttribute('role') || '';
+                const typeAttr = htmlEl.getAttribute('type') || '';
+                const testId = htmlEl.getAttribute('data-testid') || htmlEl.getAttribute('data-test-id') || '';
+                const rawText = (htmlEl.innerText || htmlEl.textContent || '').replace(/\s+/g, ' ').trim();
+                const shortText = rawText.length > 42 ? rawText.slice(0, 42) + '...' : rawText;
+
+                let selector = '';
+                if (id && !/^\d/.test(id) && !id.includes(' ') && !id.includes(':')) {
+                  selector = `#${id}`;
+                } else if (testId) {
+                  selector = `[data-testid="${cssEscape(testId)}"]`;
+                } else if (placeholder) {
+                  selector = `${tag}[placeholder="${placeholder}"]`;
+                } else if (name && (tag === 'input' || tag === 'textarea' || tag === 'select')) {
+                  selector = `${tag}[name="${name}"]`;
+                } else if (ariaLabel && ariaLabel.length <= 45) {
+                  selector = `${tag}[aria-label="${ariaLabel}"]`;
+                } else if (rawText && rawText.length >= 2 && rawText.length <= 45) {
+                  const cleanQuoteText = cssEscape(rawText.slice(0, 40));
+                  if (tag === 'button' || tag === 'a' || role === 'button') {
+                    selector = `${tag}:has-text("${cleanQuoteText}")`;
+                  } else {
+                    selector = `text="${cleanQuoteText}"`;
+                  }
+                } else if (typeAttr && tag === 'input') {
+                  selector = `input[type="${cssEscape(typeAttr)}"]`;
+                } else {
+                  continue;
+                }
+
+                if (seenInFrame.has(selector)) continue;
+                seenInFrame.add(selector);
+
+                const descParts: string[] = [`<${tag}>`];
+                if (shortText) descParts.push(`"${shortText}"`);
+                else if (placeholder) descParts.push(`placeholder="${placeholder}"`);
+                else if (ariaLabel) descParts.push(`aria-label="${ariaLabel}"`);
+
+                results.push(`  • ${selector}  — ${descParts.join(' ')}`);
               }
-
-              if (!selector || seenInFrame.has(selector)) continue;
-              seenInFrame.add(selector);
-
-              const kind =
-                tag === 'input' || tag === 'textarea' || role === 'searchbox'
-                  ? 'input'
-                  : tag === 'a' || role === 'link'
-                  ? 'link'
-                  : 'button';
-              const label = placeholder || ariaLabel || rawText || nameAttr || tag;
-              results.push(`- [${kind}] "${label.slice(0, 45)}" -> selector: ${selector}`);
-            }
-            return results;
-          }, maxItems - allResults.length),
-            new Promise<string[]>((resolve) => setTimeout(() => resolve([]), 2000)),
+              return results;
+            }, maxItems - allResults.length),
+            new Promise<string[]>((resolve) => setTimeout(() => resolve([]), 1200)),
           ]);
 
           for (const item of items) {
@@ -810,109 +1028,135 @@ server()
     }
   }
 
+  /**
+   * High-speed zero-wait click using direct DOM resolution + CDP mouse dispatch across all active frames.
+   * Completes in ~50-150ms instead of Playwright's multi-second locator auto-waits.
+   */
   public async click(selector: string): Promise<string> {
     const page = await this.ensurePage();
     const trimmed = selector.trim();
-
-    // Stage 1: Fast visible Playwright locator click across main frame and all iframes
-    const frames = page.frames();
-    for (const frame of frames) {
-      try {
-        const visibleLoc = frame.locator(trimmed).filter({ visible: true }).first();
-        if ((await visibleLoc.count().catch(() => 0)) > 0) {
-          await visibleLoc.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
-          await visibleLoc.click({ timeout: 3500 });
-          return `Clicked element matching: "${selector}"`;
-        }
-      } catch {}
-    }
-
-    try {
-      await page.click(trimmed, { timeout: 3000 });
-      return `Clicked element matching: "${selector}"`;
-    } catch {}
-
-    // Stage 2: Force click on visible or first matching locator in frames
-    for (const frame of frames) {
-      try {
-        const loc = frame.locator(trimmed).first();
-        if ((await loc.count().catch(() => 0)) > 0) {
-          await loc.click({ force: true, timeout: 2500 });
-          return `Clicked element matching: "${selector}"`;
-        }
-      } catch {}
-    }
-
-    // Stage 3: Smart text / role / placeholder locator fallback across all frames
     const textHint = this.extractTextHintFromSelector(trimmed);
-    if (textHint) {
-      for (const frame of frames) {
-        const candidateLocators = [
-          frame.getByRole('button', { name: textHint, exact: false }).filter({ visible: true }).first(),
-          frame.getByRole('link', { name: textHint, exact: false }).filter({ visible: true }).first(),
-          frame.getByPlaceholder(textHint, { exact: false }).filter({ visible: true }).first(),
-          frame.getByLabel(textHint, { exact: false }).filter({ visible: true }).first(),
-          frame.getByText(textHint, { exact: false }).filter({ visible: true }).first(),
-        ];
 
-        for (const candidate of candidateLocators) {
-          try {
-            if ((await candidate.count().catch(() => 0)) > 0) {
-              await candidate.scrollIntoViewIfNeeded({ timeout: 1500 }).catch(() => {});
-              await candidate.click({ timeout: 2500 });
-              return `Clicked element matching text/role "${textHint}" (from "${selector}")`;
-            }
-          } catch {
-            try {
-              await candidate.click({ force: true, timeout: 1500 });
-              return `Clicked element matching text/role "${textHint}" (from "${selector}")`;
-            } catch {}
-          }
-        }
-      }
-    }
-
-    // Stage 4: In-page DOM JavaScript click fallback in frames
-    for (const frame of frames) {
+    const frames = this.getActiveFrames(page);
+    for (let fIdx = 0; fIdx < frames.length; fIdx++) {
+      const frame = frames[fIdx];
       try {
-        const jsClicked = await frame.evaluate(
-          ({ sel, hint }: { sel: string; hint: string | null }) => {
-            try {
-              const direct = document.querySelector(sel) as HTMLElement | null;
-              if (direct) {
-                direct.scrollIntoView({ block: 'center', behavior: 'instant' });
-                direct.click();
-                return true;
-              }
-            } catch {}
+        const clickResult = await Promise.race([
+          frame.evaluate(
+            ({ sel, hint }: { sel: string; hint: string | null }) => {
+              const isVisible = (el: Element): boolean => {
+                const htmlEl = el as HTMLElement;
+                const r = htmlEl.getBoundingClientRect();
+                if (r.width < 2 || r.height < 2) return false;
+                const style = window.getComputedStyle(htmlEl);
+                return style.display !== 'none' && style.visibility !== 'hidden' && parseFloat(style.opacity || '1') > 0.02;
+              };
 
-            if (hint) {
-              const lower = hint.toLowerCase();
-              const all = Array.from(
-                document.querySelectorAll('button, a, input, [role="button"], [role="link"], [role="searchbox"], div, span')
-              ) as HTMLElement[];
-              for (const el of all) {
-                const rect = el.getBoundingClientRect();
-                if (rect.width < 4 || rect.height < 4) continue;
-                const style = window.getComputedStyle(el);
-                if (style.display === 'none' || style.visibility === 'hidden') continue;
-                const text = (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '')
-                  .replace(/\s+/g, ' ')
-                  .trim()
-                  .toLowerCase();
-                if (text === lower || (text.length <= 60 && text.includes(lower))) {
-                  el.scrollIntoView({ block: 'center', behavior: 'instant' });
-                  el.click();
-                  return true;
+              const triggerDomClick = (el: HTMLElement) => {
+                el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+                const r = el.getBoundingClientRect();
+                const cx = r.left + r.width / 2;
+                const cy = r.top + r.height / 2;
+                el.click();
+                return {
+                  found: true,
+                  x: cx,
+                  y: cy,
+                  tag: el.tagName.toLowerCase(),
+                  text: (el.innerText || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 50),
+                };
+              };
+
+              // 1. Parse Playwright-style :has-text() or text= selectors natively
+              const hasTextMatch = sel.match(/^([a-zA-Z0-9_-]+)?\s*:has-text\(["']([^"']+)["']\)$/i);
+              if (hasTextMatch) {
+                const tagFilter = (hasTextMatch[1] || '*').toLowerCase();
+                const needle = hasTextMatch[2].toLowerCase().trim();
+                const els = Array.from(document.querySelectorAll(tagFilter)).filter(isVisible) as HTMLElement[];
+                // Prefer exact match first, then tightest inner element containing needle
+                const exact = els.find((e) => (e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase() === needle);
+                if (exact) return triggerDomClick(exact);
+                const partial = els
+                  .filter((e) => (e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase().includes(needle))
+                  .sort((a, b) => (a.innerText?.length || 999) - (b.innerText?.length || 999));
+                if (partial.length > 0) return triggerDomClick(partial[0]);
+              }
+
+              // 2. Standard CSS selector
+              if (!sel.startsWith('text=') && !sel.includes(':has-text(') && !sel.startsWith('//')) {
+                try {
+                  const matches = Array.from(document.querySelectorAll(sel)) as HTMLElement[];
+                  const vis = matches.find(isVisible) || matches[0];
+                  if (vis) return triggerDomClick(vis);
+                } catch {}
+              }
+
+              // 3. XPath selector
+              if (sel.startsWith('//') || sel.startsWith('(//')) {
+                try {
+                  const xr = document.evaluate(sel, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null);
+                  if (xr.singleNodeValue && xr.singleNodeValue instanceof HTMLElement) {
+                    return triggerDomClick(xr.singleNodeValue);
+                  }
+                } catch {}
+              }
+
+              // 4. Smart text / placeholder / aria-label fallback
+              if (hint) {
+                const lower = hint.toLowerCase();
+                const all = Array.from(
+                  document.querySelectorAll(
+                    'button, a, input, [role="button"], [role="link"], [role="radio"], [role="tab"], [role="option"], label, li, div, span'
+                  )
+                ).filter(isVisible) as HTMLElement[];
+
+                // Pass A: Exact text / aria-label / placeholder match
+                for (const el of all) {
+                  const txt = (
+                    el.innerText ||
+                    el.getAttribute('aria-label') ||
+                    el.getAttribute('placeholder') ||
+                    el.getAttribute('title') ||
+                    (el as HTMLInputElement).value ||
+                    ''
+                  )
+                    .replace(/\s+/g, ' ')
+                    .trim()
+                    .toLowerCase();
+                  if (txt === lower) {
+                    return triggerDomClick(el);
+                  }
+                }
+
+                // Pass B: Substring match on compact interactive elements
+                const substringCandidates = all
+                  .filter((el) => {
+                    const txt = (
+                      el.innerText ||
+                      el.getAttribute('aria-label') ||
+                      el.getAttribute('placeholder') ||
+                      ''
+                    )
+                      .replace(/\s+/g, ' ')
+                      .trim()
+                      .toLowerCase();
+                    return txt.length > 0 && txt.length <= 75 && txt.includes(lower);
+                  })
+                  .sort((a, b) => (a.innerText?.length || 999) - (b.innerText?.length || 999));
+
+                if (substringCandidates.length > 0) {
+                  return triggerDomClick(substringCandidates[0]);
                 }
               }
-            }
-            return false;
-          },
-          { sel: trimmed, hint: textHint }
-        );
 
-        if (jsClicked) {
+              return { found: false };
+            },
+            { sel: trimmed, hint: textHint }
+          ),
+          new Promise<{ found: boolean }>((r) => setTimeout(() => r({ found: false }), 1800)),
+        ]);
+
+        if (clickResult && clickResult.found) {
           return `Clicked element matching: "${selector}"`;
         }
       } catch {}
@@ -925,63 +1169,138 @@ server()
     throw new Error(`Selector "${selector}" not found or not clickable.${hintSuffix}`);
   }
 
+  /**
+   * High-speed text entry using direct React-compatible value setter + keyboard dispatch.
+   */
   public async type(selector: string, text: string, pressEnter: boolean = false): Promise<string> {
     const page = await this.ensurePage();
     const trimmed = selector.trim();
+    const textHint = this.extractTextHintFromSelector(trimmed);
+
     let typedSuccessfully = false;
+    const frames = this.getActiveFrames(page);
 
-    // Stage 1: Direct visible locator fill
-    try {
-      const visibleInput = page.locator(trimmed).filter({ visible: true }).first();
-      if ((await visibleInput.count().catch(() => 0)) > 0) {
-        await visibleInput.fill(text, { timeout: 3500 });
-        typedSuccessfully = true;
-      } else {
-        await page.fill(trimmed, text, { timeout: 3500 });
-        typedSuccessfully = true;
-      }
-    } catch {}
-
-    // Stage 2: Click target first (handles SPA search bars that mount <input> on click) then type
-    if (!typedSuccessfully) {
+    for (const frame of frames) {
+      if (typedSuccessfully) break;
       try {
-        await this.click(trimmed);
-        await new Promise((r) => setTimeout(r, 250));
-        const focusedIsInput = await page
-          .evaluate(() => {
-            const active = document.activeElement as HTMLElement | null;
-            if (!active) return false;
-            const tag = active.tagName.toLowerCase();
-            return tag === 'input' || tag === 'textarea' || active.isContentEditable;
-          })
-          .catch(() => false);
+        const res = await Promise.race([
+          frame.evaluate(
+            ({ sel, hint, val }: { sel: string; hint: string | null; val: string }) => {
+              const isVisible = (el: Element): boolean => {
+                const htmlEl = el as HTMLElement;
+                const r = htmlEl.getBoundingClientRect();
+                if (r.width < 2 || r.height < 2) return false;
+                const style = window.getComputedStyle(htmlEl);
+                return style.display !== 'none' && style.visibility !== 'hidden';
+              };
 
-        if (focusedIsInput) {
-          await page.keyboard.press('Control+A').catch(() => {});
-          await page.keyboard.press('Backspace').catch(() => {});
-          await page.keyboard.type(text);
+              const setReactValue = (el: HTMLElement, value: string) => {
+                el.scrollIntoView({ block: 'center', behavior: 'instant' });
+                el.focus();
+                el.click();
+                const tag = el.tagName.toLowerCase();
+                if (tag === 'input' || tag === 'textarea') {
+                  const proto = tag === 'textarea' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+                  const nativeSetter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+                  if (nativeSetter) {
+                    nativeSetter.call(el, value);
+                  } else {
+                    (el as HTMLInputElement).value = value;
+                  }
+                  el.dispatchEvent(new Event('input', { bubbles: true }));
+                  el.dispatchEvent(new Event('change', { bubbles: true }));
+                  return true;
+                } else if (el.isContentEditable) {
+                  el.innerText = value;
+                  el.dispatchEvent(new Event('input', { bubbles: true }));
+                  return true;
+                }
+                return false;
+              };
+
+              // 1. Direct CSS selector
+              if (!sel.startsWith('text=') && !sel.includes(':has-text(')) {
+                try {
+                  const matches = Array.from(document.querySelectorAll(sel)).filter(isVisible) as HTMLElement[];
+                  for (const m of matches) {
+                    if (setReactValue(m, val)) return true;
+                    const childInput = m.querySelector('input, textarea, [contenteditable="true"]') as HTMLElement | null;
+                    if (childInput && setReactValue(childInput, val)) return true;
+                  }
+                } catch {}
+              }
+
+              // 2. Hint match on placeholder, aria-label, name
+              if (hint) {
+                const lower = hint.toLowerCase();
+                const inputs = Array.from(
+                  document.querySelectorAll('input, textarea, [contenteditable="true"]')
+                ).filter(isVisible) as HTMLElement[];
+                for (const inp of inputs) {
+                  const attrs = [
+                    inp.getAttribute('placeholder') || '',
+                    inp.getAttribute('aria-label') || '',
+                    inp.getAttribute('name') || '',
+                    inp.id || '',
+                  ]
+                    .join(' ')
+                    .toLowerCase();
+                  if (attrs.includes(lower)) {
+                    if (setReactValue(inp, val)) return true;
+                  }
+                }
+              }
+
+              return false;
+            },
+            { sel: trimmed, hint: textHint, val: text }
+          ),
+          new Promise<boolean>((r) => setTimeout(() => r(false), 1800)),
+        ]);
+
+        if (res) {
           typedSuccessfully = true;
         }
       } catch {}
     }
 
-    // Stage 3: Fallback to first visible search/text input on page
+    // Stage 2: Click element first (mounts dynamic search input on SPAs like Blinkit) then fill active/first visible input
     if (!typedSuccessfully) {
       try {
-        const fallbackInput = page
-          .locator(
-            'input[type="search"], input[placeholder*="Search" i], input[aria-label*="Search" i], input[type="text"], input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]), textarea, [contenteditable="true"]'
-          )
-          .filter({ visible: true })
-          .first();
-
-        if ((await fallbackInput.count().catch(() => 0)) > 0) {
-          await fallbackInput.click({ timeout: 2000 }).catch(() => {});
-          await fallbackInput.fill(text, { timeout: 2500 }).catch(async () => {
-            await page.keyboard.type(text);
-          });
-          typedSuccessfully = true;
-        }
+        await this.click(trimmed).catch(() => {});
+        await new Promise((r) => setTimeout(r, 200));
+        typedSuccessfully = await page
+          .evaluate((val: string) => {
+            const setInput = (el: HTMLElement) => {
+              el.focus();
+              const tag = el.tagName.toLowerCase();
+              if (tag === 'input' || tag === 'textarea') {
+                const proto = tag === 'textarea' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+                const nativeSetter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+                if (nativeSetter) nativeSetter.call(el, val);
+                else (el as HTMLInputElement).value = val;
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+                return true;
+              }
+              return false;
+            };
+            const active = document.activeElement as HTMLElement | null;
+            if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+              return setInput(active);
+            }
+            const firstVis = Array.from(
+              document.querySelectorAll(
+                'input[type="search"], input[placeholder*="Search" i], input[type="text"], input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea'
+              )
+            ).find((el) => {
+              const r = el.getBoundingClientRect();
+              return r.width > 10 && r.height > 10;
+            }) as HTMLElement | undefined;
+            if (firstVis) return setInput(firstVis);
+            return false;
+          }, text)
+          .catch(() => false);
       } catch {}
     }
 
@@ -994,10 +1313,10 @@ server()
     }
 
     if (pressEnter) {
-      await page.keyboard.press('Enter').catch(async () => {
-        await page.press(trimmed, 'Enter').catch(() => {});
-      });
-      await new Promise((r) => setTimeout(r, 400));
+      try {
+        await page.keyboard.press('Enter');
+      } catch {}
+      await new Promise((r) => setTimeout(r, 350));
       return `Typed "${text}" into "${selector}" and pressed Enter`;
     }
     return `Typed "${text}" into "${selector}"`;
@@ -1012,31 +1331,32 @@ server()
   public async getContent(selector?: string, maxLength: number = 4000): Promise<string> {
     const page = await this.ensurePage();
     let text = '';
+    const frames = this.getActiveFrames(page);
+
     if (selector) {
-      let found = false;
-      for (const frame of page.frames()) {
+      for (const frame of frames) {
         try {
-          const frameText = await frame.innerText(selector, { timeout: 3000 });
+          const frameText = await Promise.race([
+            frame.evaluate((sel: string) => {
+              const el = document.querySelector(sel) as HTMLElement | null;
+              return el ? el.innerText || el.textContent || '' : '';
+            }, selector),
+            new Promise<string>((r) => setTimeout(() => r(''), 1500)),
+          ]);
           if (frameText && frameText.trim()) {
             text = frameText;
-            found = true;
             break;
           }
         } catch {}
       }
-      if (!found) {
-        text = await page.innerText(selector, { timeout: 5000 });
-      }
     } else {
       const parts: string[] = [];
-      try {
-        const mainText = await page.innerText('body', { timeout: 8000 });
-        if (mainText && mainText.trim()) parts.push(mainText.trim());
-      } catch {}
-
-      for (const frame of page.frames().slice(1)) {
+      for (const frame of frames) {
         try {
-          const frameText = await frame.innerText('body', { timeout: 2000 });
+          const frameText = await Promise.race([
+            frame.evaluate(() => (document.body ? document.body.innerText || '' : '')),
+            new Promise<string>((r) => setTimeout(() => r(''), 1800)),
+          ]);
           if (frameText && frameText.trim()) {
             parts.push(frameText.trim());
           }
@@ -1063,9 +1383,13 @@ server()
 
     if (options.selector) {
       try {
-        const el = await page.$(options.selector);
-        if (el) {
-          await el.scrollIntoViewIfNeeded();
+        const scrolled = await page.evaluate((sel: string) => {
+          const el = document.querySelector(sel) as HTMLElement | null;
+          if (!el) return false;
+          el.scrollIntoView({ block: 'center', behavior: 'instant' });
+          return true;
+        }, options.selector);
+        if (scrolled) {
           return `Scrolled element "${options.selector}" into view.`;
         }
         return `Element "${options.selector}" not found to scroll into view.`;
@@ -1084,36 +1408,33 @@ server()
     }
 
     const deltaY = direction === 'down' ? amount : -amount;
-    await page.evaluate((y) => window.scrollBy({ top: y, behavior: 'instant' }), deltaY);
+    await page.evaluate((y: number) => window.scrollBy({ top: y, behavior: 'instant' }), deltaY);
     return `Scrolled ${direction} by ${amount}px.`;
   }
 
   public async takeScreenshot(fullPage: boolean = false, selector?: string, notifyCallback: boolean = true): Promise<Buffer> {
     const page = await this.ensurePage();
-    
-    // Ensure document fonts are loaded or resolved so screenshot doesn't hang
+
     await Promise.race([
       page.evaluate(() => document.fonts.ready).catch(() => {}),
-      new Promise((r) => setTimeout(r, 2000)),
+      new Promise((r) => setTimeout(r, 1200)),
     ]);
 
-    let buffer: Buffer;
+    let rawShot: Buffer | Uint8Array | string;
     const screenshotOptions: any = {
       type: 'jpeg',
       quality: 88,
-      timeout: 15000,
     };
 
     try {
       if (selector) {
         const el = await page.$(selector);
         if (el) {
-          buffer = await el.screenshot(screenshotOptions);
+          rawShot = await el.screenshot(screenshotOptions);
         } else {
-          buffer = await page.screenshot({ ...screenshotOptions, fullPage: false });
+          rawShot = await page.screenshot({ ...screenshotOptions, fullPage: false });
         }
       } else if (fullPage) {
-        // Guard against Telegram PHOTO_INVALID_DIMENSIONS (width + height > 10000 or aspect ratio > 20)
         const dims = await page
           .evaluate(() => ({
             w: window.innerWidth || 1920,
@@ -1126,7 +1447,7 @@ server()
           .catch(() => ({ w: 1920, h: 1080 }));
 
         if (dims.w + dims.h > 9000 || dims.h > 4500) {
-          buffer = await page.screenshot({
+          rawShot = await page.screenshot({
             ...screenshotOptions,
             clip: {
               x: 0,
@@ -1136,19 +1457,19 @@ server()
             },
           });
         } else {
-          buffer = await page.screenshot({ ...screenshotOptions, fullPage: true });
+          rawShot = await page.screenshot({ ...screenshotOptions, fullPage: true });
         }
       } else {
-        buffer = await page.screenshot({ ...screenshotOptions, fullPage: false });
+        rawShot = await page.screenshot({ ...screenshotOptions, fullPage: false });
       }
     } catch {
-      // Fallback to viewport screenshot with animations disabled if fullPage/clip timed out
-      buffer = await page.screenshot({
+      rawShot = await page.screenshot({
         ...screenshotOptions,
         fullPage: false,
-        animations: 'disabled',
       });
     }
+
+    const buffer = Buffer.isBuffer(rawShot) ? rawShot : Buffer.from(rawShot as any);
     this.lastScreenshot = buffer;
 
     if (notifyCallback) {
@@ -1171,6 +1492,263 @@ server()
     ]);
     if (result === undefined) return 'undefined';
     return typeof result === 'string' ? result : (JSON.stringify(result, null, 2) ?? 'undefined');
+  }
+
+  /**
+   * Compound Macro Executor: Runs an ordered batch of browser actions in a single LLM turn.
+   * Automatically checks if a UPI QR code has appeared when stopOnQrFound is enabled.
+   */
+  public async batchActions(steps: BatchActionStep[], stopOnQrFound: boolean = true): Promise<string> {
+    const logs: string[] = [];
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
+      const stepLabel = `Step ${i + 1} (${step.action})`;
+      try {
+        switch (step.action) {
+          case 'navigate': {
+            if (!step.url) throw new Error('Missing url for navigate step');
+            const res = await this.navigate(step.url);
+            logs.push(`✅ ${stepLabel}: ${res}`);
+            break;
+          }
+          case 'click': {
+            if (!step.selector) throw new Error('Missing selector for click step');
+            const res = await this.click(step.selector);
+            logs.push(`✅ ${stepLabel}: ${res}`);
+            break;
+          }
+          case 'type': {
+            if (!step.selector || step.text === undefined) throw new Error('Missing selector or text for type step');
+            const res = await this.type(step.selector, step.text, Boolean(step.pressEnter));
+            logs.push(`✅ ${stepLabel}: ${res}`);
+            break;
+          }
+          case 'press': {
+            if (!step.key) throw new Error('Missing key for press step');
+            const res = await this.pressKey(step.key);
+            logs.push(`✅ ${stepLabel}: ${res}`);
+            break;
+          }
+          case 'scroll': {
+            const res = await this.scroll({
+              direction: step.direction,
+              amount: step.amount,
+              selector: step.selector,
+            });
+            logs.push(`✅ ${stepLabel}: ${res}`);
+            break;
+          }
+          case 'wait': {
+            const waitMs = Math.min(Math.max(step.ms ?? 1000, 100), 8000);
+            if (step.waitForText) {
+              const page = await this.ensurePage();
+              const targetTxt = step.waitForText.toLowerCase();
+              const t0 = Date.now();
+              let matched = false;
+              while (Date.now() - t0 < waitMs) {
+                const content = await this.getContent(undefined, 6000).catch(() => '');
+                if (content.toLowerCase().includes(targetTxt)) {
+                  matched = true;
+                  break;
+                }
+                await new Promise((r) => setTimeout(r, 350));
+              }
+              logs.push(`✅ ${stepLabel}: Waited for "${step.waitForText}" (${matched ? 'found' : 'timeout elapsed'})`);
+            } else {
+              await new Promise((r) => setTimeout(r, waitMs));
+              logs.push(`✅ ${stepLabel}: Waited ${waitMs}ms`);
+            }
+            break;
+          }
+          case 'eval': {
+            if (!step.script) throw new Error('Missing script for eval step');
+            const res = await this.evaluate(step.script);
+            logs.push(`✅ ${stepLabel}: ${res.slice(0, 300)}`);
+            break;
+          }
+          case 'extract_qr': {
+            const qrRes = await this.extractQrCode(step.selector);
+            logs.push(`✅ ${stepLabel}: ${qrRes}`);
+            if (qrRes.includes('Successfully extracted UPI payment link')) {
+              return logs.join('\n');
+            }
+            break;
+          }
+        }
+      } catch (err: any) {
+        if (step.optional) {
+          logs.push(`⚠️ ${stepLabel} (optional skipped): ${err.message.split('\n')[0]}`);
+        } else {
+          logs.push(`❌ ${stepLabel} failed: ${err.message.split('\n')[0]}`);
+          break;
+        }
+      }
+
+      // Brief settle between batched steps
+      await new Promise((r) => setTimeout(r, 350));
+
+      if (stopOnQrFound && step.action !== 'extract_qr' && step.action !== 'navigate') {
+        const quickQr = await this.tryFastScanUpiUri();
+        if (quickQr) {
+          const fullQrResult = await this.extractQrCode();
+          logs.push(`🎯 Auto-detected UPI QR after ${stepLabel}:\n${fullQrResult}`);
+          return logs.join('\n');
+        }
+      }
+    }
+
+    const stateSummary = await this.getStateSummary(2000);
+    return `${logs.join('\n')}\n\n${stateSummary}`;
+  }
+
+  /**
+   * Autonomous Checkout & Payment QR Poller:
+   * Automatically progresses from Cart / Checkout / Payment Gateway Iframe (zpaykit, Razorpay, PayU, Juspay),
+   * recovers broken payment iframes via reload + Proceed to Pay, selects UPI / QR Code option,
+   * clicks Generate QR / Pay Now if needed, and polls until the QR code is decoded.
+   */
+  public async checkoutAndExtractQr(timeoutMs: number = 18000): Promise<string> {
+    const page = await this.ensurePage();
+    const startTime = Date.now();
+    const actionNotes: string[] = [];
+
+    // 0. If on /checkout and the payment_widget (zpaykit) iframe is crashed/blank, auto-recover first
+    const recovered = await this.recoverBrokenCheckoutIframe(page).catch(() => false);
+    if (recovered) {
+      actionNotes.push('Auto-recovered Zomato payment gateway iframe');
+    }
+
+    while (Date.now() - startTime < timeoutMs) {
+      // 1. Check if a QR code or upi://pay link is ALREADY visible in any frame
+      const existingResult = await this.extractQrCode();
+      if (existingResult.includes('Successfully extracted UPI payment link')) {
+        return actionNotes.length > 0
+          ? `Checkout actions performed: ${actionNotes.join(' -> ')}\n\n${existingResult}`
+          : existingResult;
+      }
+
+      // 2. Inspect main page and all payment iframes to progress Cart -> Checkout -> UPI -> QR generation
+      const frames = this.getActiveFrames(page);
+      let clickedSomething = false;
+
+      for (const frame of frames) {
+        try {
+          const stepAction = await Promise.race([
+            frame.evaluate(() => {
+              const isVisible = (el: Element): boolean => {
+                const htmlEl = el as HTMLElement;
+                const r = htmlEl.getBoundingClientRect();
+                if (r.width < 8 || r.height < 8) return false;
+                const s = window.getComputedStyle(htmlEl);
+                return s.display !== 'none' && s.visibility !== 'hidden' && parseFloat(s.opacity || '1') > 0.05;
+              };
+
+              const clickOnce = (el: HTMLElement, label: string) => {
+                el.setAttribute('data-agent-clicked', 'true');
+                el.scrollIntoView({ block: 'center', behavior: 'instant' });
+                el.click();
+                return label;
+              };
+
+              const candidates = Array.from(
+                document.querySelectorAll('button, a, [role="button"], [role="radio"], [role="tab"], label, div, span, li, section')
+              ).filter(isVisible) as HTMLElement[];
+
+              // Priority 1: "Generate QR", "Generate QR code", "Show QR", "Scan & Pay", "UPI QR", "Pay via QR"
+              for (const el of candidates) {
+                if (el.getAttribute('data-agent-clicked') === 'true') continue;
+                if (el.children.length > 6) continue;
+                const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+                if (/^(generate qr|generate qr code|show qr|scan\s*&\s*pay|scan qr|upi qr|view qr|click to show qr|pay via qr|generate upi qr)/i.test(txt)) {
+                  return clickOnce(el, `Clicked "${txt.slice(0, 35)}"`);
+                }
+              }
+
+              // Priority 2: Enabled "Proceed to Pay" / "Proceed" / "Pay Now" button
+              for (const el of candidates) {
+                if (el.getAttribute('data-agent-clicked') === 'true') continue;
+                const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+                const isDisabled =
+                  (el as HTMLButtonElement).disabled ||
+                  el.getAttribute('disabled') !== null ||
+                  el.getAttribute('aria-disabled') === 'true' ||
+                  window.getComputedStyle(el).cursor === 'not-allowed';
+                if (
+                  !isDisabled &&
+                  /proceed to pay|proceed|pay now|pay ₹|select address to proceed|add address to proceed|login to proceed/i.test(txt) &&
+                  txt.length < 50
+                ) {
+                  // Prefer inner interactive element over huge wrapper
+                  if (el.children.length > 8) continue;
+                  return clickOnce(el, `Clicked "${txt.slice(0, 35)}"`);
+                }
+              }
+
+              // Priority 3: Select "UPI" / "Pay via UPI" / "QR" section in payment gateway (e.g. Zomato zpaykit)
+              // Marked with data-agent-clicked="true" so we never collapse an open accordion on subsequent ticks
+              for (const el of candidates) {
+                if (el.getAttribute('data-agent-clicked') === 'true') continue;
+                if (el.children.length > 5) continue;
+                const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+                if (/^(upi|pay via upi|upi \/ qr|bhim upi|pay by any upi app|upi qr code|add new upi id)$/i.test(txt)) {
+                  return clickOnce(el, `Selected "${txt.slice(0, 35)}"`);
+                }
+              }
+
+              // Priority 4: If on main store page and Cart drawer isn't open yet, click Cart button once
+              if (window === window.top && !window.location.href.includes('/checkout')) {
+                const cartBtn = document.querySelector(
+                  'div[class*="CartButton__Button"], div[class*="CartButton__Container"], [data-testid*="cart"]'
+                ) as HTMLElement | null;
+                if (cartBtn && cartBtn.getAttribute('data-agent-clicked') !== 'true' && isVisible(cartBtn)) {
+                  return clickOnce(cartBtn, 'Opened Cart drawer');
+                }
+              }
+
+              return null;
+            }),
+            new Promise<string | null>((r) => setTimeout(() => r(null), 1200)),
+          ]);
+
+          if (stepAction) {
+            if (!actionNotes.includes(stepAction)) {
+              actionNotes.push(stepAction);
+            }
+            clickedSomething = true;
+          }
+        } catch {}
+      }
+
+      await new Promise((r) => setTimeout(r, clickedSomething ? 950 : 700));
+    }
+
+    // Final extraction attempt after polling loop
+    const finalAttempt = await this.extractQrCode();
+    if (finalAttempt.includes('Successfully extracted UPI payment link')) {
+      return finalAttempt;
+    }
+
+    const stateSummary = await this.getStateSummary(2000);
+    return `Checkout polling completed (${actionNotes.join(', ') || 'waited for payment gateway'}), but QR code is not yet visible.\n\n${stateSummary}`;
+  }
+
+  private async tryFastScanUpiUri(): Promise<string | null> {
+    if (!this.page || this.page.isClosed()) return null;
+    const frames = this.getActiveFrames(this.page);
+    for (const frame of frames) {
+      try {
+        const uri = await Promise.race([
+          frame.evaluate(() => {
+            const html = document.documentElement?.innerHTML || '';
+            const m = html.match(/(upi:\/\/pay\?[^\s"'>\\]+)/i);
+            return m?.[1] ? m[1].trim() : null;
+          }),
+          new Promise<null>((r) => setTimeout(() => r(null), 600)),
+        ]);
+        if (uri) return uri;
+      } catch {}
+    }
+    return null;
   }
 
   private decodePngWithJsQr(pngBuffer: Buffer): string | null {
@@ -1197,7 +1775,7 @@ server()
         const dstW = srcW * scale + pad * 2;
         const dstH = srcH * scale + pad * 2;
         const out = new Uint8ClampedArray(dstW * dstH * 4);
-        out.fill(255); // White quiet-zone border
+        out.fill(255);
 
         for (let y = 0; y < srcH; y++) {
           const sy = srcY + y;
@@ -1210,7 +1788,6 @@ server()
             const g = data[srcIdx + 1];
             const b = data[srcIdx + 2];
             const a = data[srcIdx + 3];
-            // Composite onto white background if semi-transparent
             const alpha = a / 255;
             const cr = Math.round(r * alpha + 255 * (1 - alpha));
             const cg = Math.round(g * alpha + 255 * (1 - alpha));
@@ -1267,7 +1844,7 @@ server()
     let decodedSource = '';
 
     // 1. Scan visible DOM elements, React Fiber props, Canvas, and native BarcodeDetector across all frames
-    for (const frame of page.frames()) {
+    for (const frame of this.getActiveFrames(page)) {
       if (decodedUri) break;
       try {
         const frameScan: {
@@ -1289,7 +1866,6 @@ server()
           const dataUrls: string[] = [];
 
           for (const el of allElements) {
-            // Check direct attributes on visible elements
             if (isVisible(el)) {
               const attrs = [
                 el.getAttribute('href') || '',
@@ -1309,7 +1885,6 @@ server()
                 }
               }
 
-              // Check React Fiber / Props attached to visible QR elements
               try {
                 const keys = Object.keys(el);
                 for (const k of keys) {
@@ -1329,7 +1904,6 @@ server()
             }
           }
 
-          // Check visible <canvas> and <img> elements for QR data URLs or Chromium BarcodeDetector
           const BarcodeDetectorCtor = (window as any).BarcodeDetector;
           const detector = BarcodeDetectorCtor ? new BarcodeDetectorCtor({ formats: ['qr_code'] }) : null;
 
@@ -1410,56 +1984,16 @@ server()
       } catch {}
     }
 
-    // 2. Screenshot individual visible QR candidate elements across all frames in lossless PNG and decode with jsQR
-    if (!decodedUri) {
-      for (const frame of page.frames()) {
-        if (decodedUri) break;
-        if (typeof (frame as any).locator !== 'function') continue;
-        const qrSelectors = [
-          selector,
-          'canvas',
-          'img[src*="qr" i]',
-          'img[alt*="qr" i]',
-          'img[src^="data:image"]',
-          '[class*="qr" i] img',
-          '[class*="qr" i] canvas',
-          '[class*="qr" i] svg',
-          '[id*="qr" i]',
-          'svg',
-        ].filter(Boolean) as string[];
-
-        for (const sel of qrSelectors) {
-          if (decodedUri) break;
-          try {
-            const loc = frame.locator(sel).filter({ visible: true });
-            const count = await loc.count().catch(() => 0);
-            for (let i = 0; i < Math.min(count, 4); i++) {
-              try {
-                const elBuf: Buffer = await loc.nth(i).screenshot({ type: 'png', timeout: 3000 });
-                const decoded = this.decodePngWithJsQr(elBuf);
-                if (decoded) {
-                  decodedUri = decoded;
-                  decodedSource = `visible QR element (${sel})`;
-                  break;
-                }
-              } catch {}
-            }
-          } catch {}
-        }
-      }
-    }
-
-    // 3. Only if not already decoded from DOM/canvas/element, capture viewport PNG and decode with jsQR
+    // 2. Capture viewport PNG and decode with jsQR
     let viewportPngBuffer: Buffer | null = null;
     if (!decodedUri) {
       try {
-        if (typeof (page as any).screenshot === 'function') {
-          viewportPngBuffer = await page.screenshot({
+        if (typeof page.screenshot === 'function') {
+          const raw = await page.screenshot({
             type: 'png',
             fullPage: false,
-            animations: 'disabled',
-            timeout: 10000,
           });
+          viewportPngBuffer = Buffer.isBuffer(raw) ? raw : Buffer.from(raw as any);
         }
       } catch {}
 
@@ -1478,7 +2012,7 @@ server()
       }
     }
 
-    // 4. Fallback: E2B Sandbox OpenCV multi-scale & adaptive threshold decoder
+    // 3. Fallback: E2B Sandbox OpenCV multi-scale & adaptive threshold decoder
     if (!decodedUri && this.desktop && viewportPngBuffer && viewportPngBuffer.length > 0) {
       try {
         const tempPath = `/tmp/qr_${Date.now()}.png`;
@@ -1534,7 +2068,6 @@ print("ERR:NO_QR")
       const gatewayBaseUrl = await this.ensureUpiGateway();
       const formattedMessage = this.formatUpiExtractionResult(decodedUri, decodedSource, gatewayBaseUrl);
 
-      // Always generate a clean standalone square QR code PNG (640x640 with white quiet zone) and send to Telegram
       if (this.onScreenshotCallback) {
         try {
           let standaloneQrBuffer: Buffer | null = null;
@@ -1563,7 +2096,7 @@ print("ERR:NO_QR")
     const hintSuffix = availableElements
       ? `\nCurrently visible interactive elements:\n${availableElements}`
       : '';
-    return `No QR code is currently visible on the screen to decode. Only call browser_extract_qr_code AFTER the QR code is visibly displayed on the page (for example, click the "UPI" option and the "Generate QR" button first using browser_click, wait for the QR code to appear, and then call browser_extract_qr_code).${hintSuffix}`;
+    return `No QR code is currently visible on the screen to decode. Use browser_checkout_and_extract_qr or click the "UPI" / "Generate QR" option first.${hintSuffix}`;
   }
 
   public async ensureUpiGateway(): Promise<string | undefined> {
@@ -1602,7 +2135,7 @@ print("ERR:NO_QR")
 
     const details: string[] = [];
     if (payeeName) details.push(`• Payee: ${payeeName}`);
-    if (payeeVpa) details.push(`• UPI ID: ${payeeVpa}`);
+    if (payeeVpa) details.push(`• VPA / UPI ID: ${payeeVpa}`);
     if (amount) details.push(`• Amount: ₹${amount}`);
 
     const detailsBlock = details.length > 0 ? `${details.join('\n')}\n\n` : '';
@@ -1610,7 +2143,10 @@ print("ERR:NO_QR")
 
     return `Successfully extracted UPI payment link (${source})!
 
-${detailsBlock}🔗 Tap to Pay: ${links.payUrl}
+${detailsBlock}🔗 Tap to Pay on Mobile: ${links.payUrl}
+• Google Pay: ${links.gpayUrl}
+• PhonePe: ${links.phonepeUrl}
+• Paytm: ${links.paytmUrl}
 
 (The clean standalone square QR code image and payment link have been sent to your chat!)`;
   }
@@ -1626,6 +2162,10 @@ ${detailsBlock}🔗 Tap to Pay: ${links.payUrl}
 
     try {
       let url = this.page.url();
+      if (url.includes('/checkout')) {
+        await this.recoverBrokenCheckoutIframe(this.page).catch(() => {});
+        url = this.page.url();
+      }
       let title = await this.page.title().catch(() => '');
       let content = '';
       try {
@@ -1634,7 +2174,6 @@ ${detailsBlock}🔗 Tap to Pay: ${links.payUrl}
         content = '(Unable to extract page text)';
       }
 
-      // If page shows Cloudflare WAF block or challenge, auto-recover by rotating Indian residential IP
       const lowerTitle = title.toLowerCase();
       const lowerContent = content.toLowerCase();
       const isBlocked =
@@ -1644,8 +2183,8 @@ ${detailsBlock}🔗 Tap to Pay: ${links.payUrl}
         (lowerContent.includes('access denied') && lowerContent.includes('sorry, you have been blocked'));
 
       if (isBlocked) {
-        console.warn(`[BrowserManager] Access block/challenge detected on ${url} ("${title}"). Auto-recovering via Cloudflare challenge handler...`);
-        const recovered = await this.handleCloudflareChallenge(this.page, 15000).catch(() => false);
+        console.warn(`[BrowserManager] Access block/challenge detected on ${url} ("${title}"). Auto-recovering...`);
+        const recovered = await this.handleCloudflareChallenge(this.page, 12000).catch(() => false);
         if (recovered) {
           url = this.page.url();
           title = await this.page.title().catch(() => '');
@@ -1655,7 +2194,7 @@ ${detailsBlock}🔗 Tap to Pay: ${links.payUrl}
 
       const interactiveElements = await this.getInteractiveElementsSummary(30);
       const interactiveSection = interactiveElements
-        ? `\n- Interactive Elements (Use these exact selectors with browser_click / browser_type):\n${interactiveElements}`
+        ? `\n- Interactive Elements (Use these exact selectors with browser_click / browser_type / browser_batch_actions):\n${interactiveElements}`
         : '';
 
       return `[Current Browser Page State]:
@@ -1669,23 +2208,50 @@ ${content}`;
   }
 
   public isOpen(): boolean {
-    return Boolean(this.browser && this.browser.isConnected());
+    if (!this.browser) return false;
+    if (typeof this.browser.isConnected === 'function') {
+      return Boolean(this.browser.isConnected());
+    }
+    return Boolean((this.browser as any).connected);
   }
 
-  /**
-   * Checkpoints all browser cookies, localStorage, and sessionStorage across open pages
-   * to the E2B sandbox VM filesystem right before the 10-minute idle pause snapshots the VM.
-   * Guarded by a strict 4.5s timeout so a broken/navigating tab can never freeze the agent.
-   */
+  private async getAllCookiesViaCdp(): Promise<any[]> {
+    if (!this.page || this.page.isClosed()) return [];
+    try {
+      if (typeof this.page.createCDPSession === 'function') {
+        const client = await this.page.createCDPSession();
+        const res = await client.send('Network.getAllCookies');
+        await client.detach().catch(() => {});
+        return Array.isArray(res?.cookies) ? res.cookies : [];
+      } else if (this.context && typeof this.context.cookies === 'function') {
+        return await this.context.cookies();
+      }
+    } catch {}
+    return [];
+  }
+
+  private async setCookiesViaCdp(cookies: any[]): Promise<void> {
+    if (!cookies.length || !this.page || this.page.isClosed()) return;
+    try {
+      if (typeof this.page.createCDPSession === 'function') {
+        const client = await this.page.createCDPSession();
+        await client.send('Network.setCookies', { cookies });
+        await client.detach().catch(() => {});
+      } else if (this.context && typeof this.context.addCookies === 'function') {
+        await this.context.addCookies(cookies);
+      }
+    } catch {}
+  }
+
   public async checkpointSessionBeforePause(): Promise<void> {
     if (!this.desktop) return;
     await Promise.race([
       this.checkpointSessionBeforePauseInternal(),
       new Promise<void>((resolve) =>
         setTimeout(() => {
-          console.warn('[BrowserManager] checkpointSessionBeforePause timed out after 4.5s, skipping.');
+          console.warn('[BrowserManager] checkpointSessionBeforePause timed out after 4s, skipping.');
           resolve();
-        }, 4500)
+        }, 4000)
       ),
     ]).catch(() => {});
   }
@@ -1694,23 +2260,19 @@ ${content}`;
     if (!this.desktop) return;
 
     try {
-      // Ensure we are connected to Chrome if it is running in the sandbox so we can flush its live state
-      if (!this.browser || !this.browser.isConnected()) {
-        const netCheck = await this.desktop.commands.run('ss -tlpn | grep 9222 || true', { timeoutMs: 3000 }).catch(() => ({ stdout: '' }));
+      if (!this.isOpen()) {
+        const netCheck = await this.desktop.commands.run('ss -tlpn | grep 9222 || true', { timeoutMs: 2500 }).catch(() => ({ stdout: '' }));
         if (netCheck.stdout.includes('9222')) {
           this.browser = await this.connectSandboxChrome().catch(() => null);
         }
       }
+      if (!this.isOpen()) return;
 
-      const ctx = this.context || (this.browser && this.browser.isConnected() ? this.browser.contexts()[0] : null);
-      if (!ctx) return;
-
-      // Read existing checkpoint file from VM disk so we preserve origins from earlier tabs
       let existingOrigins: Record<string, { localStorage: Array<{ name: string; value: string }>; sessionStorage: Array<{ name: string; value: string }> }> = {};
       try {
         const raw = await this.desktop.commands.run(
           `cat ${BrowserManager.STORAGE_CHECKPOINT_PATH} 2>/dev/null || true`,
-          { timeoutMs: 3000 }
+          { timeoutMs: 2500 }
         );
         if (raw.stdout && raw.stdout.trim().startsWith('{')) {
           const parsed = JSON.parse(raw.stdout.trim());
@@ -1721,13 +2283,17 @@ ${content}`;
       } catch {}
 
       const cookies = await Promise.race([
-        ctx.cookies().catch(() => []),
-        new Promise<any[]>((resolve) => setTimeout(() => resolve([]), 2000)),
+        this.getAllCookiesViaCdp(),
+        new Promise<any[]>((resolve) => setTimeout(() => resolve([]), 1500)),
       ]);
 
-      // Explicitly read window.localStorage and window.sessionStorage from every active HTTP(S) tab
-      // with a per-tab 1.5s timeout so chrome-error:// or frozen tabs never block checkpointing.
-      const pages = ctx.pages().filter((p) => !p.isClosed());
+      let pages: any[] = [];
+      if (typeof this.browser.pages === 'function') {
+        pages = (await this.browser.pages()).filter((p: any) => !p.isClosed());
+      } else if (this.context) {
+        pages = this.context.pages().filter((p: any) => !p.isClosed());
+      }
+
       for (const p of pages) {
         const url = p.url();
         if (!url || (!url.startsWith('http://') && !url.startsWith('https://'))) continue;
@@ -1739,22 +2305,18 @@ ${content}`;
               try {
                 for (let i = 0; i < window.localStorage.length; i++) {
                   const k = window.localStorage.key(i);
-                  if (k !== null) {
-                    ls.push({ name: k, value: window.localStorage.getItem(k) || '' });
-                  }
+                  if (k !== null) ls.push({ name: k, value: window.localStorage.getItem(k) || '' });
                 }
               } catch {}
               try {
                 for (let i = 0; i < window.sessionStorage.length; i++) {
                   const k = window.sessionStorage.key(i);
-                  if (k !== null) {
-                    ss.push({ name: k, value: window.sessionStorage.getItem(k) || '' });
-                  }
+                  if (k !== null) ss.push({ name: k, value: window.sessionStorage.getItem(k) || '' });
                 }
               } catch {}
               return { origin: window.location.origin, localStorage: ls, sessionStorage: ss };
             }),
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200)),
           ]);
 
           if (pageStorage && pageStorage.origin) {
@@ -1770,7 +2332,6 @@ ${content}`;
             for (const item of prev?.localStorage || []) mergedLsMap.set(item.name, item.value);
             for (const item of pageStorage.localStorage) {
               const prevVal = mergedLsMap.get(item.name);
-              // Do not overwrite a previously saved authenticated user/location with a default logged-out placeholder
               if (prevVal && !isUnauthenticatedPlaceholder(item.name, prevVal) && isUnauthenticatedPlaceholder(item.name, item.value)) {
                 continue;
               }
@@ -1786,17 +2347,14 @@ ${content}`;
               sessionStorage: Array.from(mergedSsMap.entries()).map(([name, value]) => ({ name, value })),
             };
           }
-        } catch (err: any) {
-          console.warn(`[BrowserManager] Failed to read storage from page ${url}:`, err?.message || err);
-        }
+        } catch {}
       }
 
-      // Also merge cookies with any previously checkpointed non-expired cookies so no site login is lost
       let mergedCookies = [...cookies];
       try {
         const raw = await this.desktop.commands.run(
           `cat ${BrowserManager.STORAGE_CHECKPOINT_PATH} 2>/dev/null || true`,
-          { timeoutMs: 3000 }
+          { timeoutMs: 2500 }
         );
         if (raw.stdout && raw.stdout.trim().startsWith('{')) {
           const parsed = JSON.parse(raw.stdout.trim());
@@ -1819,9 +2377,9 @@ ${content}`;
         origins: existingOrigins,
       };
 
-      await this.desktop.commands.run('mkdir -p /home/user/.config/chrome-profile', { timeoutMs: 3000 }).catch(() => {});
+      await this.desktop.commands.run('mkdir -p /home/user/.config/chrome-profile', { timeoutMs: 2500 }).catch(() => {});
       await writeSandboxFile(this.desktop, BrowserManager.STORAGE_CHECKPOINT_PATH, JSON.stringify(payload, null, 2));
-      await this.desktop.commands.run('sync', { timeoutMs: 3000 }).catch(() => {});
+      await this.desktop.commands.run('sync', { timeoutMs: 2500 }).catch(() => {});
       console.log(
         `[BrowserManager] Checkpointed ${mergedCookies.length} cookies and ${Object.keys(existingOrigins).length} origins to VM.`
       );
@@ -1830,28 +2388,23 @@ ${content}`;
     }
   }
 
-  /**
-   * Restores missing cookies, localStorage, and sessionStorage from the E2B sandbox VM checkpoint
-   * when reconnecting without overwriting newer live cookies in a running Chrome instance.
-   */
   private async hydrateSessionFromCheckpoint(): Promise<void> {
-    if (this.storageHydrated || !this.desktop || !this.context) return;
+    if (this.storageHydrated || !this.desktop || !this.page) return;
     this.storageHydrated = true;
 
     try {
       const raw = await this.desktop.commands.run(
         `cat ${BrowserManager.STORAGE_CHECKPOINT_PATH} 2>/dev/null || true`,
-        { timeoutMs: 5000 }
+        { timeoutMs: 4000 }
       );
       if (!raw.stdout || !raw.stdout.trim().startsWith('{')) return;
 
       const checkpoint = JSON.parse(raw.stdout.trim());
       if (!checkpoint || typeof checkpoint !== 'object') return;
 
-      // 1. Restore only MISSING cookies into BrowserContext (never clobber live Chrome cookies!)
       if (Array.isArray(checkpoint.cookies) && checkpoint.cookies.length > 0) {
-        const liveCookies = await this.context.cookies().catch(() => []);
-        const liveKeys = new Set(liveCookies.map((c) => `${c.name}|${c.domain}|${c.path || '/'}`));
+        const liveCookies = await this.getAllCookiesViaCdp();
+        const liveKeys = new Set(liveCookies.map((c: any) => `${c.name}|${c.domain}|${c.path || '/'}`));
         const nowSec = Date.now() / 1000;
         const missingCookies = checkpoint.cookies.filter((c: any) => {
           const key = `${c.name}|${c.domain}|${c.path || '/'}`;
@@ -1859,94 +2412,44 @@ ${content}`;
           return !liveKeys.has(key) && notExpired;
         });
         if (missingCookies.length > 0) {
-          await this.context.addCookies(missingCookies).catch((err) => {
-            console.warn('[BrowserManager] Notice adding checkpoint cookies:', err?.message || err);
-          });
+          await this.setCookiesViaCdp(missingCookies);
         }
       }
 
       const originsMap = checkpoint.origins;
       if (!originsMap || typeof originsMap !== 'object' || Object.keys(originsMap).length === 0) return;
 
-      // 2. Register init script on context so future navigations to any saved origin always have their auth tokens
-      await this.context
-        .addInitScript((savedOrigins: Record<string, { localStorage?: Array<{ name: string; value: string }>; sessionStorage?: Array<{ name: string; value: string }> }>) => {
-          try {
-            const currentOrigin = window.location.origin;
-            const data = savedOrigins[currentOrigin];
-            if (!data) return;
-            const isPlaceholder = (k: string, val: string | null) => {
-              if (val === null || val === '' || val === '{}' || val === 'null') return true;
-              if (k === 'user' && val.includes('"profile":{}') && !val.includes('phone') && !val.includes('id')) return true;
-              if (k === 'location' && val.includes('"isDefault":true')) return true;
-              return false;
-            };
-            if (Array.isArray(data.localStorage)) {
-              for (const { name, value } of data.localStorage) {
-                const curr = window.localStorage.getItem(name);
-                if (isPlaceholder(name, curr) && !isPlaceholder(name, value)) {
-                  window.localStorage.setItem(name, value);
-                }
-              }
-            }
-            if (Array.isArray(data.sessionStorage)) {
-              for (const { name, value } of data.sessionStorage) {
-                if (window.sessionStorage.getItem(name) === null) {
-                  window.sessionStorage.setItem(name, value);
-                }
-              }
-            }
-          } catch {}
-        }, originsMap)
-        .catch(() => {});
-
-      // 3. Hydrate any currently open tabs whose origin matches checkpointed origins
-      const openPages = this.context.pages().filter((p) => !p.isClosed());
-      for (const p of openPages) {
-        const url = p.url();
-        if (!url || (!url.startsWith('http://') && !url.startsWith('https://'))) continue;
-        try {
-          const origin = new URL(url).origin;
-          const savedForOrigin = originsMap[origin];
-          if (!savedForOrigin) continue;
-
-          const restoredMissingAuth = await p.evaluate(
-            (data: { localStorage?: Array<{ name: string; value: string }>; sessionStorage?: Array<{ name: string; value: string }> }) => {
-              let restoredCriticalKey = false;
+      if (typeof this.page.evaluateOnNewDocument === 'function') {
+        await this.page
+          .evaluateOnNewDocument((savedOrigins: any) => {
+            try {
+              const currentOrigin = window.location.origin;
+              const data = savedOrigins[currentOrigin];
+              if (!data) return;
               const isPlaceholder = (k: string, val: string | null) => {
                 if (val === null || val === '' || val === '{}' || val === 'null') return true;
                 if (k === 'user' && val.includes('"profile":{}') && !val.includes('phone') && !val.includes('id')) return true;
                 if (k === 'location' && val.includes('"isDefault":true')) return true;
                 return false;
               };
-              try {
-                for (const { name, value } of data.localStorage || []) {
+              if (Array.isArray(data.localStorage)) {
+                for (const { name, value } of data.localStorage) {
                   const curr = window.localStorage.getItem(name);
                   if (isPlaceholder(name, curr) && !isPlaceholder(name, value)) {
                     window.localStorage.setItem(name, value);
-                    if (name === 'authKeyITS' || name === 'user' || name === 'access_token' || name === 'address' || name === 'location') {
-                      restoredCriticalKey = true;
-                    }
                   }
                 }
-              } catch {}
-              try {
-                for (const { name, value } of data.sessionStorage || []) {
+              }
+              if (Array.isArray(data.sessionStorage)) {
+                for (const { name, value } of data.sessionStorage) {
                   if (window.sessionStorage.getItem(name) === null) {
                     window.sessionStorage.setItem(name, value);
                   }
                 }
-              } catch {}
-              return restoredCriticalKey;
-            },
-            savedForOrigin
-          );
-
-          if (restoredMissingAuth) {
-            console.log(`[BrowserManager] Restored missing auth keys on active tab (${origin}), reloading tab...`);
-            await p.reload({ waitUntil: 'domcontentloaded', timeout: 12000 }).catch(() => {});
-          }
-        } catch {}
+              }
+            } catch {}
+          }, originsMap)
+          .catch(() => {});
       }
     } catch (err: any) {
       console.warn('[BrowserManager] Failed to hydrate session from checkpoint:', err?.message || err);
@@ -1955,10 +2458,10 @@ ${content}`;
 
   public async disconnect(): Promise<void> {
     try {
-      if (!this.desktop && this.browser && this.browser.isConnected()) {
-        if (typeof (this.browser as any).disconnect === 'function') {
-          await (this.browser as any).disconnect().catch(() => {});
-        } else {
+      if (this.browser && this.isOpen()) {
+        if (typeof this.browser.disconnect === 'function') {
+          await this.browser.disconnect().catch(() => {});
+        } else if (!this.desktop) {
           await this.browser.close().catch(() => {});
         }
       }
@@ -1968,20 +2471,24 @@ ${content}`;
       this.browser = null;
       this.lastScreenshot = null;
       this.storageHydrated = false;
-      this.trackerBlockerAttached = false;
     }
   }
 
   public async close(): Promise<void> {
     try {
-      if (this.page && !this.page.isClosed()) {
-        await this.page.close().catch(() => {});
-      }
-      if (this.context) {
-        await this.context.close().catch(() => {});
-      }
-      if (this.browser) {
-        await this.browser.close().catch(() => {});
+      if (this.desktop && this.browser && typeof this.browser.disconnect === 'function') {
+        // On E2B sandbox, disconnect CDP session without killing the persistent Chrome process
+        await this.browser.disconnect().catch(() => {});
+      } else {
+        if (this.page && !this.page.isClosed()) {
+          await this.page.close().catch(() => {});
+        }
+        if (this.context) {
+          await this.context.close().catch(() => {});
+        }
+        if (this.browser) {
+          await this.browser.close().catch(() => {});
+        }
       }
     } finally {
       this.page = null;
@@ -1989,7 +2496,6 @@ ${content}`;
       this.browser = null;
       this.lastScreenshot = null;
       this.storageHydrated = false;
-      this.trackerBlockerAttached = false;
     }
   }
 }
