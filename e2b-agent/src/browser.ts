@@ -12,6 +12,15 @@ import {
   type OxylabsConfig,
 } from './proxy';
 import { buildE2bUpiGatewayPy } from './upi_page';
+import {
+  saveHostBrowserCheckpoint,
+  getHostBrowserCheckpoint,
+  isDomainRevoked,
+  getRevokedDomains,
+  normalizeBaseDomain,
+  inspectOriginAuthStorage,
+  isGenuineAuthCookie,
+} from './dashboard_store';
 
 export interface ScreenshotMeta {
   caption?: string;
@@ -155,7 +164,7 @@ export async function ensureE2bUpiGateway(desktop?: Sandbox): Promise<string | u
     const baseUrl = host.startsWith('http') ? host.replace(/\/+$/, '') : `https://${host}`;
 
     const check = await desktop.commands.run(
-      '(ss -tlpn 2>/dev/null | grep -q ":8090 " && grep -q "UPI_GATEWAY_V5" /home/user/e2b_upi_gateway.py 2>/dev/null) && echo "GATEWAY_OK" || true',
+      '(ss -tlpn 2>/dev/null | grep -q ":8090 " && grep -q "UPI_GATEWAY_V6" /home/user/e2b_upi_gateway.py 2>/dev/null) && echo "GATEWAY_OK" || true',
       { timeoutMs: 5000 }
     );
     if (check.stdout && check.stdout.includes('GATEWAY_OK')) {
@@ -188,6 +197,13 @@ export class BrowserManager {
   private lastScreenshot: Buffer | null = null;
   private upiGatewayBaseUrl?: string;
   private storageHydrated = false;
+  private cachedPageUrl = '';
+  private cachedPageTitle = '';
+  private cachedPageSnippet = '';
+  private capturedOriginsCache = new Map<
+    string,
+    { localStorage: Array<{ name: string; value: string }>; sessionStorage: Array<{ name: string; value: string }> }
+  >();
 
   constructor(options: BrowserManagerOptions = {}) {
     this.desktop = options.desktop;
@@ -206,6 +222,16 @@ export class BrowserManager {
   }
 
   public setDesktop(desktop: Sandbox) {
+    if (this.desktop && this.desktop !== desktop) {
+      const sameId = this.desktop.sandboxId && this.desktop.sandboxId === desktop.sandboxId;
+      if (!sameId) {
+        this.browser = null;
+        this.context = null;
+        this.page = null;
+        this.storageHydrated = false;
+        this.upiGatewayBaseUrl = undefined;
+      }
+    }
     this.desktop = desktop;
   }
 
@@ -544,6 +570,7 @@ server()
     }
 
     if (this.page && !this.page.isClosed()) {
+      this.patchEvaluateForTsx(this.page);
       return this.page;
     }
 
@@ -599,6 +626,11 @@ server()
       this.page = await this.context.newPage();
     }
 
+    this.patchEvaluateForTsx(this.page);
+    if (this.page && typeof this.page.mainFrame === 'function') {
+      this.patchEvaluateForTsx(this.page.mainFrame());
+    }
+
     await this.hydrateSessionFromCheckpoint();
     if (typeof this.page.setViewport === 'function') {
       await this.page.setViewport({ width: 1920, height: 1080 }).catch(() => {});
@@ -609,9 +641,34 @@ server()
     return this.page;
   }
 
+  private patchEvaluateForTsx(target: any): void {
+    if (!target || typeof target.evaluate !== 'function') return;
+    const proto = Object.getPrototypeOf(target);
+    const holder = proto && typeof proto.evaluate === 'function' ? proto : target;
+    if (holder.__tsxEvalPatched) return;
+    const origEvaluate = holder.evaluate;
+    holder.evaluate = function (pageFunction: any, ...args: any[]) {
+      if (typeof pageFunction === 'function') {
+        const fnStr = pageFunction.toString();
+        if (fnStr.includes('__name')) {
+          const wrapped = new Function(
+            '...args',
+            'var __name = (fn) => fn; globalThis.__name = __name; return (' + fnStr + ')(...args);'
+          );
+          return origEvaluate.call(this, wrapped, ...args);
+        }
+      }
+      return origEvaluate.call(this, pageFunction, ...args);
+    };
+    holder.__tsxEvalPatched = true;
+  }
+
   private getActiveFrames(page: any): any[] {
     if (!page || typeof page.frames !== 'function') return [];
     const frames: any[] = page.frames();
+    for (const f of frames) {
+      this.patchEvaluateForTsx(f);
+    }
     if (frames.length <= 1) return frames;
     const main = frames[0];
     const others = frames.slice(1).filter((f: any) => {
@@ -739,8 +796,10 @@ server()
       // Click Cart button once to open slide-over Cart drawer
       await page
         .evaluate(() => {
-          const cartBtn = document.querySelector(
-            'div[class*="CartButton__Button"], div[class*="CartButton__Container"], [data-testid*="cart"]'
+          const cartBtn = (
+            document.querySelector('div[class*="CartButton__Button"]') ||
+            document.querySelector('[data-testid*="cart"]') ||
+            document.querySelector('div[class*="CartButton__Container"]')
           ) as HTMLElement | null;
           if (cartBtn) {
             cartBtn.click();
@@ -833,6 +892,14 @@ server()
       targetUrl = `https://${targetUrl}`;
     }
 
+    // Snapshot current origin storage & profile before navigating the tab to a new URL
+    try {
+      const currentUrl = String(page.url() || '');
+      if (currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) {
+        await this.captureLivePageOriginState(page);
+      }
+    } catch {}
+
     try {
       await page.goto(targetUrl, {
         waitUntil: 'domcontentloaded',
@@ -841,7 +908,7 @@ server()
       await new Promise((r) => setTimeout(r, 450));
     } catch (e: any) {
       const errMsg = String(e?.message || e || '');
-      if (errMsg.includes('Timeout') || errMsg.includes(' Navigation timeout')) {
+      if (errMsg.toLowerCase().includes('timeout') || e?.name === 'TimeoutError') {
         console.warn(`[BrowserManager] page.goto timed out on ${targetUrl}, proceeding with loaded DOM state.`);
       } else if (
         errMsg.includes('Target closed') ||
@@ -853,7 +920,11 @@ server()
         this.context = null;
         this.browser = null;
         page = await this.ensurePage();
-        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 12000 });
+        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 12000 }).catch((retryErr: any) => {
+          if (!String(retryErr?.message || '').toLowerCase().includes('timeout') && retryErr?.name !== 'TimeoutError') {
+            throw retryErr;
+          }
+        });
       } else if (
         errMsg.includes('ERR_TUNNEL_CONNECTION_FAILED') ||
         errMsg.includes('ERR_PROXY_') ||
@@ -924,7 +995,10 @@ server()
       const allResults: string[] = [];
       const seenSelectors = new Set<string>();
 
-      const frames = this.getActiveFrames(this.page);
+      const rawFrames = this.getActiveFrames(this.page);
+      // Inspect child payment/widget iframes first so their controls (e.g. UPI, Generate QR) are never crowded out by main page links
+      const frames = rawFrames.length > 1 ? [...rawFrames.slice(1), rawFrames[0]] : rawFrames;
+
       for (const frame of frames) {
         if (allResults.length >= maxItems) break;
         try {
@@ -936,14 +1010,17 @@ server()
                 )
               );
               const pointerCandidates = Array.from(
-                document.querySelectorAll('div, span, li, label')
+                document.querySelectorAll('h3, h4, h5, section, div, span, li, label, i, svg')
               ).filter((el) => {
                 const htmlEl = el as HTMLElement;
-                if (htmlEl.children.length > 3) return false;
+                const clsAndAttrs = `${typeof htmlEl.className === 'string' ? htmlEl.className : ''} ${htmlEl.id || ''} ${htmlEl.getAttribute('aria-label') || ''} ${htmlEl.getAttribute('title') || ''} ${htmlEl.getAttribute('data-testid') || ''}`;
+                const isBackOrCloseIcon = /\b(back|close|return|prev|edit|change)\b|modal.*back|back.*btn|back.*icon|header.*left/i.test(clsAndAttrs);
+                if (isBackOrCloseIcon && htmlEl.children.length <= 4) return true;
+                if (htmlEl.children.length > 2) return false;
                 const txt = (htmlEl.innerText || htmlEl.textContent || '').replace(/\s+/g, ' ').trim();
                 if (txt.length < 2 || txt.length > 45) return false;
                 const style = window.getComputedStyle(htmlEl);
-                return style.cursor === 'pointer';
+                return style.cursor === 'pointer' || /^h[3-5]$/i.test(htmlEl.tagName);
               });
 
               const candidates = [...primaryCandidates, ...pointerCandidates];
@@ -970,11 +1047,14 @@ server()
                 const ariaLabel = htmlEl.getAttribute('aria-label') ? cssEscape(htmlEl.getAttribute('aria-label')!) : '';
                 const role = htmlEl.getAttribute('role') || '';
                 const typeAttr = htmlEl.getAttribute('type') || '';
+                const maxLenAttr = htmlEl.getAttribute('maxlength') || '';
                 const testId = htmlEl.getAttribute('data-testid') || htmlEl.getAttribute('data-test-id') || '';
+                const classStr = typeof htmlEl.className === 'string' ? htmlEl.className : (htmlEl.getAttribute('class') || '');
                 const rawText = (htmlEl.innerText || htmlEl.textContent || '').replace(/\s+/g, ' ').trim();
                 const shortText = rawText.length > 42 ? rawText.slice(0, 42) + '...' : rawText;
 
                 let selector = '';
+                let iconHint = '';
                 if (id && !/^\d/.test(id) && !id.includes(' ') && !id.includes(':')) {
                   selector = `#${id}`;
                 } else if (testId) {
@@ -994,6 +1074,13 @@ server()
                   }
                 } else if (typeAttr && tag === 'input') {
                   selector = `input[type="${cssEscape(typeAttr)}"]`;
+                  if (maxLenAttr === '1') {
+                    iconHint = '[OTP Boxes — pass full 4-6 digit OTP to browser_type]';
+                  }
+                } else if (/back|return|prev/i.test(classStr)) {
+                  const backToken = classStr.split(/\s+/).find((c) => /back|return|prev/i.test(c));
+                  selector = backToken ? `[class*="${cssEscape(backToken)}"]` : '[class*="Back"]';
+                  iconHint = '[Modal Back Button]';
                 } else {
                   continue;
                 }
@@ -1005,6 +1092,7 @@ server()
                 if (shortText) descParts.push(`"${shortText}"`);
                 else if (placeholder) descParts.push(`placeholder="${placeholder}"`);
                 else if (ariaLabel) descParts.push(`aria-label="${ariaLabel}"`);
+                if (iconHint) descParts.push(iconHint);
 
                 results.push(`  • ${selector}  — ${descParts.join(' ')}`);
               }
@@ -1029,15 +1117,19 @@ server()
   }
 
   /**
-   * High-speed zero-wait click using direct DOM resolution + CDP mouse dispatch across all active frames.
+   * High-speed zero-wait click using direct DOM resolution across all active frames.
    * Completes in ~50-150ms instead of Playwright's multi-second locator auto-waits.
+   * Dispatches full React-compatible pointer/mouse events on the target element.
    */
   public async click(selector: string): Promise<string> {
     const page = await this.ensurePage();
     const trimmed = selector.trim();
     const textHint = this.extractTextHintFromSelector(trimmed);
 
-    const frames = this.getActiveFrames(page);
+    const rawFrames = this.getActiveFrames(page);
+    const isPaymentTarget = /upi|qr|wallet|netbanking|card|pay later/i.test(trimmed);
+    const frames = isPaymentTarget && rawFrames.length > 1 ? [...rawFrames.slice(1), rawFrames[0]] : rawFrames;
+
     for (let fIdx = 0; fIdx < frames.length; fIdx++) {
       const frame = frames[fIdx];
       try {
@@ -1053,17 +1145,32 @@ server()
               };
 
               const triggerDomClick = (el: HTMLElement) => {
-                el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-                const r = el.getBoundingClientRect();
+                const targetEl =
+                  el.tagName.toLowerCase() === 'svg' || el.tagName.toLowerCase() === 'path'
+                    ? (el.closest('button, [role="button"], a, div, span') as HTMLElement) || el
+                    : el;
+                targetEl.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+                const r = targetEl.getBoundingClientRect();
                 const cx = r.left + r.width / 2;
                 const cy = r.top + r.height / 2;
-                el.click();
+                const evOpts = { bubbles: true, cancelable: true, view: window, clientX: cx, clientY: cy };
+                try {
+                  targetEl.dispatchEvent(new PointerEvent('pointerdown', evOpts));
+                  targetEl.dispatchEvent(new MouseEvent('mousedown', evOpts));
+                  targetEl.dispatchEvent(new PointerEvent('pointerup', evOpts));
+                  targetEl.dispatchEvent(new MouseEvent('mouseup', evOpts));
+                } catch {}
+                if (typeof targetEl.click === 'function') {
+                  targetEl.click();
+                } else {
+                  targetEl.dispatchEvent(new MouseEvent('click', evOpts));
+                }
                 return {
                   found: true,
                   x: cx,
                   y: cy,
-                  tag: el.tagName.toLowerCase(),
-                  text: (el.innerText || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 50),
+                  tag: targetEl.tagName.toLowerCase(),
+                  text: (targetEl.innerText || targetEl.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 50),
                 };
               };
 
@@ -1073,12 +1180,14 @@ server()
                 const tagFilter = (hasTextMatch[1] || '*').toLowerCase();
                 const needle = hasTextMatch[2].toLowerCase().trim();
                 const els = Array.from(document.querySelectorAll(tagFilter)).filter(isVisible) as HTMLElement[];
-                // Prefer exact match first, then tightest inner element containing needle
-                const exact = els.find((e) => (e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase() === needle);
-                if (exact) return triggerDomClick(exact);
+                // Prefer exact match on innermost element (button or 0 children) first
+                const exacts = els
+                  .filter((e) => (e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase() === needle)
+                  .sort((a, b) => (a.tagName === 'BUTTON' ? -1 : b.tagName === 'BUTTON' ? 1 : a.children.length - b.children.length));
+                if (exacts.length > 0) return triggerDomClick(exacts[0]);
                 const partial = els
                   .filter((e) => (e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase().includes(needle))
-                  .sort((a, b) => (a.innerText?.length || 999) - (b.innerText?.length || 999));
+                  .sort((a, b) => a.children.length - b.children.length || (a.innerText?.length || 999) - (b.innerText?.length || 999));
                 if (partial.length > 0) return triggerDomClick(partial[0]);
               }
 
@@ -1106,26 +1215,30 @@ server()
                 const lower = hint.toLowerCase();
                 const all = Array.from(
                   document.querySelectorAll(
-                    'button, a, input, [role="button"], [role="link"], [role="radio"], [role="tab"], [role="option"], label, li, div, span'
+                    'button, a, input, [role="button"], [role="link"], [role="radio"], [role="tab"], [role="option"], h3, h4, h5, section, label, li, div, span'
                   )
                 ).filter(isVisible) as HTMLElement[];
 
-                // Pass A: Exact text / aria-label / placeholder match
-                for (const el of all) {
-                  const txt = (
-                    el.innerText ||
-                    el.getAttribute('aria-label') ||
-                    el.getAttribute('placeholder') ||
-                    el.getAttribute('title') ||
-                    (el as HTMLInputElement).value ||
-                    ''
-                  )
-                    .replace(/\s+/g, ' ')
-                    .trim()
-                    .toLowerCase();
-                  if (txt === lower) {
-                    return triggerDomClick(el);
-                  }
+                // Pass A: Exact text / aria-label / placeholder match (preferring <button> or innermost child)
+                const exactMatches = all
+                  .filter((el) => {
+                    const txt = (
+                      el.innerText ||
+                      el.getAttribute('aria-label') ||
+                      el.getAttribute('placeholder') ||
+                      el.getAttribute('title') ||
+                      (el as HTMLInputElement).value ||
+                      ''
+                    )
+                      .replace(/\s+/g, ' ')
+                      .trim()
+                      .toLowerCase();
+                    return txt === lower;
+                  })
+                  .sort((a, b) => (a.tagName === 'BUTTON' ? -1 : b.tagName === 'BUTTON' ? 1 : a.children.length - b.children.length));
+
+                if (exactMatches.length > 0) {
+                  return triggerDomClick(exactMatches[0]);
                 }
 
                 // Pass B: Substring match on compact interactive elements
@@ -1142,10 +1255,26 @@ server()
                       .toLowerCase();
                     return txt.length > 0 && txt.length <= 75 && txt.includes(lower);
                   })
-                  .sort((a, b) => (a.innerText?.length || 999) - (b.innerText?.length || 999));
+                  .sort((a, b) => a.children.length - b.children.length || (a.innerText?.length || 999) - (b.innerText?.length || 999));
 
                 if (substringCandidates.length > 0) {
                   return triggerDomClick(substringCandidates[0]);
+                }
+              }
+
+              // 5. Modal Back / Change-number icon fallback when selector/hint references "back"
+              if (/back|return|change.*number/i.test(sel) || (hint && /^back$/i.test(hint))) {
+                const backCandidates = Array.from(
+                  document.querySelectorAll(
+                    '[class*="Back" i], [class*="back" i], [aria-label*="back" i], [data-testid*="back" i], [title*="back" i]'
+                  )
+                ).filter((el) => {
+                  if (!isVisible(el)) return false;
+                  const r = el.getBoundingClientRect();
+                  return r.width >= 8 && r.width <= 120 && r.height >= 8 && r.height <= 80;
+                }) as HTMLElement[];
+                if (backCandidates.length > 0) {
+                  return triggerDomClick(backCandidates[0]);
                 }
               }
 
@@ -1157,6 +1286,20 @@ server()
         ]);
 
         if (clickResult && clickResult.found) {
+          // If the user/agent clicked "UPI" inside a payment gateway frame, automatically click "Generate QR" if it appears right after
+          if (/^upi$/i.test((clickResult as any).text || '') || /\bupi\b/i.test(trimmed)) {
+            await new Promise((r) => setTimeout(r, 900));
+            await frame
+              .evaluate(() => {
+                const genBtn = Array.from(document.querySelectorAll('button, [role="button"], div, span')).find(
+                  (el) =>
+                    el.children.length === 0 &&
+                    /^(generate qr|generate qr code|show qr|scan\s*&\s*pay)$/i.test((el.textContent || '').replace(/\s+/g, ' ').trim())
+                ) as HTMLElement | undefined;
+                if (genBtn) genBtn.click();
+              })
+              .catch(() => {});
+          }
           return `Clicked element matching: "${selector}"`;
         }
       } catch {}
@@ -1170,7 +1313,240 @@ server()
   }
 
   /**
+   * Atomic 1-step helper that switches or enters a 10-digit phone number on login/OTP modals (such as Blinkit, Zepto, Swiggy).
+   * If an OTP verification modal is currently open (hiding the phone input), it automatically clicks the modal Back/Change button,
+   * waits for the phone input to mount, fills the 10-digit phone number, and clicks Continue/Next to request the OTP in one step.
+   */
+  public async pivotPhoneNumberOnLoginModal(rawPhone: string): Promise<string | null> {
+    if (!this.isOpen() || !this.page || this.page.isClosed()) return null;
+    const cleanDigits = rawPhone.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanDigits)) return null;
+
+    const page = this.page;
+    try {
+      const inspectAndMaybeGoBack = await page.evaluate(() => {
+        const isVisible = (el: Element): boolean => {
+          const htmlEl = el as HTMLElement;
+          const r = htmlEl.getBoundingClientRect();
+          if (r.width < 4 || r.height < 4) return false;
+          const s = window.getComputedStyle(htmlEl);
+          return s.display !== 'none' && s.visibility !== 'hidden' && parseFloat(s.opacity || '1') > 0.05;
+        };
+
+        const fireClick = (el: HTMLElement) => {
+          const target =
+            el.tagName.toLowerCase() === 'svg' || el.tagName.toLowerCase() === 'path'
+              ? (el.closest('button, [role="button"], a, div, span') as HTMLElement) || el
+              : el;
+          const r = target.getBoundingClientRect();
+          const opts = {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX: r.left + r.width / 2,
+            clientY: r.top + r.height / 2,
+          };
+          try {
+            target.dispatchEvent(new PointerEvent('pointerdown', opts));
+            target.dispatchEvent(new MouseEvent('mousedown', opts));
+            target.dispatchEvent(new PointerEvent('pointerup', opts));
+            target.dispatchEvent(new MouseEvent('mouseup', opts));
+          } catch {}
+          if (typeof target.click === 'function') target.click();
+          else target.dispatchEvent(new MouseEvent('click', opts));
+        };
+
+        const visibleInputs = Array.from(document.querySelectorAll('input')).filter(isVisible) as HTMLInputElement[];
+        const phoneInput = visibleInputs.find((inp) => {
+          const maxL = inp.maxLength;
+          if (maxL === 1) return false;
+          const attrs = `${inp.type || ''} ${inp.placeholder || ''} ${inp.name || ''} ${inp.id || ''} ${inp.getAttribute('aria-label') || ''}`.toLowerCase();
+          return (
+            inp.type === 'tel' ||
+            /mobile|phone|number|login|contact/i.test(attrs) ||
+            (maxL >= 10 && maxL <= 15)
+          );
+        });
+
+        if (phoneInput) {
+          return { state: 'phone_input_ready' };
+        }
+
+        const singleDigitBoxes = visibleInputs.filter((inp) => inp.maxLength === 1);
+        const bodyText = (document.body?.innerText || '').toLowerCase();
+        const isOnOtpModal =
+          singleDigitBoxes.length >= 4 ||
+          bodyText.includes('otp verification') ||
+          bodyText.includes('verification code') ||
+          bodyText.includes('enter otp');
+
+        if (!isOnOtpModal) {
+          return { state: 'not_on_login_modal' };
+        }
+
+        // Strategy 1: Explicit Back / Change / Edit element
+        const backSelectors = [
+          '[class*="Back" i]',
+          '[class*="back" i]',
+          '[aria-label*="back" i]',
+          '[data-testid*="back" i]',
+          '[title*="back" i]',
+        ];
+        for (const sel of backSelectors) {
+          const candidates = Array.from(document.querySelectorAll(sel)).filter((el) => {
+            if (!isVisible(el)) return false;
+            const r = el.getBoundingClientRect();
+            return r.width >= 8 && r.width <= 140 && r.height >= 8 && r.height <= 90;
+          }) as HTMLElement[];
+          if (candidates.length > 0) {
+            fireClick(candidates[0]);
+            return { state: 'clicked_back_from_otp' };
+          }
+        }
+
+        // Strategy 2: Text links ("Change", "Edit", "Back")
+        const allEls = Array.from(document.querySelectorAll('button, a, span, div')).filter(isVisible) as HTMLElement[];
+        const changeLink = allEls.find((el) => {
+          if (el.children.length > 1) return false;
+          const t = (el.innerText || '').replace(/\s+/g, ' ').trim();
+          return /^(change|change number|edit|back)$/i.test(t);
+        });
+        if (changeLink) {
+          fireClick(changeLink);
+          return { state: 'clicked_back_from_otp' };
+        }
+
+        // Strategy 3: Clickable icon/arrow in the modal header near "OTP Verification"
+        const headerEl = allEls.find((el) =>
+          el.children.length <= 2 && /^(otp verification|verify otp|enter otp)$/i.test((el.innerText || '').replace(/\s+/g, ' ').trim())
+        );
+        if (headerEl) {
+          const hr = headerEl.getBoundingClientRect();
+          const iconCandidate = allEls.find((el) => {
+            if (el === headerEl || el.contains(headerEl)) return false;
+            const r = el.getBoundingClientRect();
+            if (r.width < 8 || r.width > 80 || r.height < 8 || r.height > 80) return false;
+            const nearHeaderRow = Math.abs(r.top - hr.top) < 60 && r.left <= hr.left + 40;
+            const style = window.getComputedStyle(el);
+            return nearHeaderRow && (style.cursor === 'pointer' || el.tagName === 'BUTTON' || Boolean(el.querySelector('svg, i, img')));
+          });
+          if (iconCandidate) {
+            fireClick(iconCandidate);
+            return { state: 'clicked_back_from_otp' };
+          }
+        }
+
+        return { state: 'otp_modal_no_back_found' };
+      });
+
+      if (inspectAndMaybeGoBack.state === 'not_on_login_modal') {
+        return null;
+      }
+
+      if (inspectAndMaybeGoBack.state === 'clicked_back_from_otp') {
+        for (let i = 0; i < 8; i++) {
+          await new Promise((r) => setTimeout(r, 120));
+          const hasPhoneNow = await page
+            .evaluate(() => {
+              const inputs = Array.from(document.querySelectorAll('input')).filter((el) => {
+                const r = el.getBoundingClientRect();
+                return r.width > 20 && r.height > 10 && (el as HTMLInputElement).maxLength !== 1;
+              });
+              return inputs.length > 0;
+            })
+            .catch(() => false);
+          if (hasPhoneNow) break;
+        }
+      }
+
+      const fillAndSubmitResult = await page.evaluate((phoneVal: string) => {
+        const isVisible = (el: Element): boolean => {
+          const htmlEl = el as HTMLElement;
+          const r = htmlEl.getBoundingClientRect();
+          if (r.width < 10 || r.height < 10) return false;
+          const s = window.getComputedStyle(htmlEl);
+          return s.display !== 'none' && s.visibility !== 'hidden' && parseFloat(s.opacity || '1') > 0.05;
+        };
+
+        const visibleInputs = Array.from(document.querySelectorAll('input')).filter(isVisible) as HTMLInputElement[];
+        const phoneInput =
+          visibleInputs.find((inp) => {
+            if (inp.maxLength === 1) return false;
+            const attrs = `${inp.type || ''} ${inp.placeholder || ''} ${inp.name || ''} ${inp.id || ''} ${inp.getAttribute('aria-label') || ''}`.toLowerCase();
+            return (
+              inp.type === 'tel' ||
+              /mobile|phone|number|login|contact/i.test(attrs) ||
+              (inp.maxLength >= 10 && inp.maxLength <= 15)
+            );
+          }) || visibleInputs.find((inp) => inp.maxLength !== 1 && inp.type !== 'search');
+
+        if (!phoneInput) return { typed: false, submitted: false };
+
+        phoneInput.focus();
+        phoneInput.click();
+        const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+        if (nativeSetter) {
+          nativeSetter.call(phoneInput, phoneVal);
+        } else {
+          phoneInput.value = phoneVal;
+        }
+        phoneInput.dispatchEvent(new Event('input', { bubbles: true }));
+        phoneInput.dispatchEvent(new Event('change', { bubbles: true }));
+        phoneInput.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: phoneVal.slice(-1) }));
+
+        return { typed: true };
+      }, cleanDigits);
+
+      if (!fillAndSubmitResult.typed) {
+        return null;
+      }
+
+      await new Promise((r) => setTimeout(r, 220));
+      const clickedContinue = await page
+        .evaluate(() => {
+          const isVisible = (el: Element): boolean => {
+            const htmlEl = el as HTMLElement;
+            const r = htmlEl.getBoundingClientRect();
+            if (r.width < 20 || r.height < 15) return false;
+            const s = window.getComputedStyle(htmlEl);
+            return s.display !== 'none' && s.visibility !== 'hidden';
+          };
+          const buttons = Array.from(document.querySelectorAll('button, [role="button"], div, span')).filter(isVisible) as HTMLElement[];
+          const submitBtn = buttons
+            .filter((el) => {
+              if (el.children.length > 2) return false;
+              const t = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+              const isDisabled =
+                (el as HTMLButtonElement).disabled ||
+                el.getAttribute('disabled') !== null ||
+                el.getAttribute('aria-disabled') === 'true';
+              return !isDisabled && /^(continue|next|get otp|send otp|proceed|request otp)$/i.test(t);
+            })
+            .sort((a, b) => (a.tagName === 'BUTTON' ? -1 : b.tagName === 'BUTTON' ? 1 : a.children.length - b.children.length))[0];
+          if (submitBtn) {
+            submitBtn.click();
+            return true;
+          }
+          return false;
+        })
+        .catch(() => false);
+
+      if (clickedContinue) {
+        await new Promise((r) => setTimeout(r, 650));
+      }
+
+      return `Switched phone number to ${cleanDigits}${
+        inspectAndMaybeGoBack.state === 'clicked_back_from_otp' ? ' (navigated back from previous OTP modal)' : ''
+      } and ${clickedContinue ? 'clicked Continue to request the new OTP' : 'filled the login input'}.`;
+    } catch (err: any) {
+      console.warn('[BrowserManager] pivotPhoneNumberOnLoginModal warning:', err?.message || err);
+      return null;
+    }
+  }
+
+  /**
    * High-speed text entry using direct React-compatible value setter + keyboard dispatch.
+   * Automatically handles multi-box OTP inputs (4-6 single-digit inputs) and 1-step phone number pivots from OTP modals.
    */
   public async type(selector: string, text: string, pressEnter: boolean = false): Promise<string> {
     const page = await this.ensurePage();
@@ -1194,7 +1570,7 @@ server()
                 return style.display !== 'none' && style.visibility !== 'hidden';
               };
 
-              const setReactValue = (el: HTMLElement, value: string) => {
+              const setSingleInputReactValue = (el: HTMLElement, value: string) => {
                 el.scrollIntoView({ block: 'center', behavior: 'instant' });
                 el.focus();
                 el.click();
@@ -1209,6 +1585,7 @@ server()
                   }
                   el.dispatchEvent(new Event('input', { bubbles: true }));
                   el.dispatchEvent(new Event('change', { bubbles: true }));
+                  el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: value.slice(-1) || '0' }));
                   return true;
                 } else if (el.isContentEditable) {
                   el.innerText = value;
@@ -1216,6 +1593,26 @@ server()
                   return true;
                 }
                 return false;
+              };
+
+              // Check if val is a 4-6 digit OTP and there are multiple maxLength=1 OTP boxes visible
+              const cleanVal = val.trim();
+              if (/^\d{4,6}$/.test(cleanVal)) {
+                const otpBoxes = Array.from(document.querySelectorAll('input'))
+                  .filter((inp) => isVisible(inp) && (inp as HTMLInputElement).maxLength === 1) as HTMLInputElement[];
+                if (otpBoxes.length >= cleanVal.length) {
+                  for (let i = 0; i < cleanVal.length; i++) {
+                    setSingleInputReactValue(otpBoxes[i], cleanVal[i]);
+                  }
+                  return true;
+                }
+              }
+
+              const setReactValue = (el: HTMLElement, value: string) => {
+                if (el.tagName.toLowerCase() === 'input' && (el as HTMLInputElement).maxLength === 1 && value.trim().length > 1) {
+                  return false;
+                }
+                return setSingleInputReactValue(el, value);
               };
 
               // 1. Direct CSS selector
@@ -1264,6 +1661,14 @@ server()
       } catch {}
     }
 
+    // Stage 1.5: If typing a 10-digit phone number while an OTP verification modal is open (hiding the phone input), auto-pivot in 1 step!
+    if (!typedSuccessfully && /^[6-9]\d{9}$/.test(text.replace(/\D/g, '').slice(-10))) {
+      const pivotRes = await this.pivotPhoneNumberOnLoginModal(text);
+      if (pivotRes) {
+        return pivotRes;
+      }
+    }
+
     // Stage 2: Click element first (mounts dynamic search input on SPAs like Blinkit) then fill active/first visible input
     if (!typedSuccessfully) {
       try {
@@ -1272,6 +1677,9 @@ server()
         typedSuccessfully = await page
           .evaluate((val: string) => {
             const setInput = (el: HTMLElement) => {
+              if (el.tagName.toLowerCase() === 'input' && (el as HTMLInputElement).maxLength === 1 && val.trim().length > 1) {
+                return false;
+              }
               el.focus();
               const tag = el.tagName.toLowerCase();
               if (tag === 'input' || tag === 'textarea') {
@@ -1287,7 +1695,7 @@ server()
             };
             const active = document.activeElement as HTMLElement | null;
             if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
-              return setInput(active);
+              if (setInput(active)) return true;
             }
             const firstVis = Array.from(
               document.querySelectorAll(
@@ -1295,7 +1703,7 @@ server()
               )
             ).find((el) => {
               const r = el.getBoundingClientRect();
-              return r.width > 10 && r.height > 10;
+              return r.width > 10 && r.height > 10 && (el as HTMLInputElement).maxLength !== 1;
             }) as HTMLElement | undefined;
             if (firstVis) return setInput(firstVis);
             return false;
@@ -1331,7 +1739,9 @@ server()
   public async getContent(selector?: string, maxLength: number = 4000): Promise<string> {
     const page = await this.ensurePage();
     let text = '';
-    const frames = this.getActiveFrames(page);
+    const rawFrames = this.getActiveFrames(page);
+    // Prioritize embedded child frames (e.g. Zomato zpaykit / Razorpay payment widget) before main page content
+    const frames = rawFrames.length > 1 ? [...rawFrames.slice(1), rawFrames[0]] : rawFrames;
 
     if (selector) {
       for (const frame of frames) {
@@ -1353,12 +1763,13 @@ server()
       const parts: string[] = [];
       for (const frame of frames) {
         try {
+          const isChildFrame = frame !== rawFrames[0];
           const frameText = await Promise.race([
             frame.evaluate(() => (document.body ? document.body.innerText || '' : '')),
             new Promise<string>((r) => setTimeout(() => r(''), 1800)),
           ]);
           if (frameText && frameText.trim()) {
-            parts.push(frameText.trim());
+            parts.push(isChildFrame ? `[Embedded Payment / Frame Content]:\n${frameText.trim()}` : frameText.trim());
           }
         } catch {}
       }
@@ -1371,7 +1782,14 @@ server()
       .trim();
 
     if (cleaned.length > maxLength) {
-      return cleaned.slice(0, maxLength) + `\n... [Truncated ${cleaned.length - maxLength} characters]`;
+      // Preserve both the top of the page (including embedded frames) AND the bottom of the page (where React Portal drawers like My Cart / Proceed To Pay live)
+      const headLen = Math.floor(maxLength * 0.62);
+      const tailLen = Math.max(300, maxLength - headLen);
+      return (
+        cleaned.slice(0, headLen) +
+        `\n... [Truncated ${cleaned.length - headLen - tailLen} characters] ...\n` +
+        cleaned.slice(-tailLen)
+      );
     }
     return cleaned || '(No text content found on page)';
   }
@@ -1484,14 +1902,124 @@ server()
 
   public async evaluate(script: string): Promise<string> {
     const page = await this.ensurePage();
-    const result = await Promise.race([
-      page.evaluate(script),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('browser_eval timed out after 8s (page may be navigating or unresponsive)')), 8000)
-      ),
-    ]);
-    if (result === undefined) return 'undefined';
-    return typeof result === 'string' ? result : (JSON.stringify(result, null, 2) ?? 'undefined');
+    const rawFrames = this.getActiveFrames(page);
+    const MAX_EVAL_RESULT_CHARS = 12000;
+    const truncateEvalString = (str: string): string => {
+      if (str.length <= MAX_EVAL_RESULT_CHARS) return str;
+      return `${str.slice(0, MAX_EVAL_RESULT_CHARS)}\n...[truncated browser_eval output from ${str.length} chars to prevent token overflow]`;
+    };
+    const results: Array<{ frameUrl: string; value: any }> = [];
+
+    for (const frame of rawFrames) {
+      try {
+        const res = await Promise.race([
+          frame.evaluate((code: string) => {
+            // Install idempotent :has-text(...) / :contains(...) polyfill on querySelector & querySelectorAll
+            const w = window as any;
+            if (!w.__windfaceHasTextPolyfilled) {
+              w.__windfaceHasTextPolyfilled = true;
+              const origDocQS = Document.prototype.querySelector;
+              const origDocQSA = Document.prototype.querySelectorAll;
+              const origElQS = Element.prototype.querySelector;
+              const origElQSA = Element.prototype.querySelectorAll;
+
+              const matchPseudoSelector = (root: Document | Element, sel: string, all: boolean): any => {
+                if (typeof sel !== 'string' || (!sel.includes(':has-text(') && !sel.includes(':contains('))) {
+                  return null;
+                }
+                const parts = sel.split(',').map((s) => s.trim()).filter(Boolean);
+                const matched: Element[] = [];
+                for (const part of parts) {
+                  const m = part.match(/^(.*?):(?:has-text|contains)\(\s*(['"]?)(.*?)\2\s*\)(.*)$/i);
+                  if (!m) {
+                    try {
+                      const nativeList = Array.from(
+                        root instanceof Document ? origDocQSA.call(root, part) : origElQSA.call(root, part)
+                      );
+                      for (const el of nativeList) {
+                        if (!matched.includes(el)) matched.push(el);
+                      }
+                    } catch {}
+                    continue;
+                  }
+                  const baseSel = (m[1] || '*').trim() || '*';
+                  const needle = (m[3] || '').trim().toLowerCase();
+                  try {
+                    const candidates = Array.from(
+                      root instanceof Document ? origDocQSA.call(root, baseSel) : origElQSA.call(root, baseSel)
+                    );
+                    for (const el of candidates) {
+                      const txt = ((el as HTMLElement).innerText || el.textContent || '')
+                        .replace(/\s+/g, ' ')
+                        .trim()
+                        .toLowerCase();
+                      if (needle && txt.includes(needle) && !matched.includes(el)) {
+                        matched.push(el);
+                      }
+                    }
+                  } catch {}
+                }
+                return all ? matched : (matched[0] || null);
+              };
+
+              Document.prototype.querySelector = function (sel: string): any {
+                const custom = matchPseudoSelector(this, sel, false);
+                if (custom !== null || (typeof sel === 'string' && (sel.includes(':has-text(') || sel.includes(':contains(')))) {
+                  return custom;
+                }
+                return origDocQS.call(this, sel);
+              };
+              Document.prototype.querySelectorAll = function (sel: string): any {
+                const custom = matchPseudoSelector(this, sel, true);
+                if (custom !== null) return custom;
+                return origDocQSA.call(this, sel);
+              };
+              Element.prototype.querySelector = function (sel: string): any {
+                const custom = matchPseudoSelector(this, sel, false);
+                if (custom !== null || (typeof sel === 'string' && (sel.includes(':has-text(') || sel.includes(':contains(')))) {
+                  return custom;
+                }
+                return origElQS.call(this, sel);
+              };
+              Element.prototype.querySelectorAll = function (sel: string): any {
+                const custom = matchPseudoSelector(this, sel, true);
+                if (custom !== null) return custom;
+                return origElQSA.call(this, sel);
+              };
+            }
+
+            try {
+              return (0, eval)(code);
+            } catch (e: any) {
+              // If the caller passed a function body with 'return ...', wrap in an IIFE
+              try {
+                return new Function(code)();
+              } catch {
+                throw e;
+              }
+            }
+          }, script),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('browser_eval timed out after 6s')), 6000)
+          ),
+        ]);
+        if (res !== undefined && res !== null && res !== false && res !== '' && JSON.stringify(res) !== '[]') {
+          results.push({ frameUrl: frame.url() || 'main', value: res });
+        }
+      } catch (err: any) {
+        if (frame === rawFrames[0] && rawFrames.length === 1) {
+          throw err;
+        }
+      }
+    }
+
+    if (results.length === 0) return 'undefined';
+    if (results.length === 1) {
+      const val = results[0].value;
+      const serialized = typeof val === 'string' ? val : (JSON.stringify(val, null, 2) ?? 'undefined');
+      return truncateEvalString(serialized);
+    }
+    return truncateEvalString(JSON.stringify(results, null, 2));
   }
 
   /**
@@ -1603,8 +2131,9 @@ server()
 
   /**
    * Autonomous Checkout & Payment QR Poller:
-   * Automatically progresses from Cart / Checkout / Payment Gateway Iframe (zpaykit, Razorpay, PayU, Juspay),
-   * recovers broken payment iframes via reload + Proceed to Pay, selects UPI / QR Code option,
+   * Automatically progresses from Cart / Checkout / Payment Gateway Iframe (zpaykit, Razorpay, PayU, Juspay, IRCTC),
+   * recovers broken payment iframes via reload + Proceed to Pay, selects UPI / QR Code option
+   * (defaulting to Razorpay on IRCTC Multiple Payment Service),
    * clicks Generate QR / Pay Now if needed, and polls until the QR code is decoded.
    */
   public async checkoutAndExtractQr(timeoutMs: number = 18000): Promise<string> {
@@ -1619,17 +2148,19 @@ server()
     }
 
     while (Date.now() - startTime < timeoutMs) {
-      // 1. Check if a QR code or upi://pay link is ALREADY visible in any frame
-      const existingResult = await this.extractQrCode();
+      // 1. Fast DOM/frame check if a QR code or upi://pay link is ALREADY visible in any frame
+      const existingResult = await this.extractQrCode(undefined, true);
       if (existingResult.includes('Successfully extracted UPI payment link')) {
         return actionNotes.length > 0
           ? `Checkout actions performed: ${actionNotes.join(' -> ')}\n\n${existingResult}`
           : existingResult;
       }
 
-      // 2. Inspect main page and all payment iframes to progress Cart -> Checkout -> UPI -> QR generation
-      const frames = this.getActiveFrames(page);
+      // 2. Inspect payment iframes first, then main page to progress Cart -> Checkout -> UPI -> Generate QR
+      const rawFrames = this.getActiveFrames(page);
+      const frames = rawFrames.length > 1 ? [...rawFrames.slice(1), rawFrames[0]] : rawFrames;
       let clickedSomething = false;
+      let clickedGenerateQr = false;
 
       for (const frame of frames) {
         try {
@@ -1643,65 +2174,157 @@ server()
                 return s.display !== 'none' && s.visibility !== 'hidden' && parseFloat(s.opacity || '1') > 0.05;
               };
 
-              const clickOnce = (el: HTMLElement, label: string) => {
-                el.setAttribute('data-agent-clicked', 'true');
-                el.scrollIntoView({ block: 'center', behavior: 'instant' });
-                el.click();
-                return label;
-              };
+              // Special fast-path for IRCTC Payment Options screen (irctc.co.in/nget/payment/bkgPaymentOptions)
+              // Default to Multiple Payment Service -> Razorpay (or Paytm/BHIM UPI fallback) and click Pay & Book ONCE.
+              if (/irctc\.co\.in/i.test(window.location.hostname) && /bkgPaymentOptions/i.test(window.location.href)) {
+                const w = window as any;
+                if (w.__irctcPayAndBookSubmitted) {
+                  return null;
+                }
+                const allNodes = Array.from(document.querySelectorAll('div, li, span, label, a, p-radiobutton')).filter(isVisible) as HTMLElement[];
+
+                // Step A: Look for Razorpay option box; if not visible yet, open "Multiple Payment Service" tab first
+                const findGatewayRadio = (regex: RegExp): HTMLElement | null => {
+                  for (const node of allNodes) {
+                    const txt = (node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim();
+                    if (regex.test(txt) && txt.length < 180) {
+                      const container = (node.closest('.bank-type, .col-xs-12, .ng-star-inserted, li, label, div') || node) as HTMLElement;
+                      const radioBox = container.querySelector('.ui-radiobutton-box, input[type="radio"]') as HTMLElement | null;
+                      if (radioBox && isVisible(radioBox)) return radioBox;
+                      if (node.classList.contains('bank-type') || node.tagName === 'LABEL') return node;
+                    }
+                  }
+                  return null;
+                };
+
+                let targetRadio = findGatewayRadio(/\brazorpay\b/i);
+                if (!targetRadio && !w.__irctcOpenedMpsTab) {
+                  const mpsTab = allNodes.find((el) =>
+                    /multiple\s+payment\s+service/i.test((el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim())
+                  );
+                  if (mpsTab) {
+                    w.__irctcOpenedMpsTab = true;
+                    mpsTab.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    mpsTab.click();
+                    return 'Selected IRCTC "Multiple Payment Service" tab';
+                  }
+                }
+
+                if (!targetRadio) {
+                  targetRadio = findGatewayRadio(/\b(?:paytm|phonepe|bhim)\b/i);
+                }
+
+                if (targetRadio && !w.__irctcGatewaySelected) {
+                  w.__irctcGatewaySelected = true;
+                  targetRadio.scrollIntoView({ block: 'center', behavior: 'instant' });
+                  targetRadio.click();
+                  const parentRow = targetRadio.closest('.bank-type, label, div') as HTMLElement | null;
+                  if (parentRow && parentRow !== targetRadio) {
+                    parentRow.click();
+                  }
+                  return 'Selected IRCTC payment gateway (Razorpay default)';
+                }
+
+                const payAndBookBtn = Array.from(document.querySelectorAll('button.btn-primary, button')).find((btn) => {
+                  if (!isVisible(btn)) return false;
+                  const t = ((btn as HTMLElement).innerText || btn.textContent || '').replace(/\s+/g, ' ').trim();
+                  return /^pay\s*&\s*book$/i.test(t) && !(btn as HTMLButtonElement).disabled;
+                }) as HTMLElement | undefined;
+
+                if (payAndBookBtn && w.__irctcGatewaySelected && !w.__irctcPayAndBookSubmitted) {
+                  w.__irctcPayAndBookSubmitted = true;
+                  payAndBookBtn.scrollIntoView({ block: 'center', behavior: 'instant' });
+                  payAndBookBtn.click();
+                  return 'GEN_QR:Clicked IRCTC "Pay & Book" (single-submit guard active)';
+                }
+              }
 
               const candidates = Array.from(
-                document.querySelectorAll('button, a, [role="button"], [role="radio"], [role="tab"], label, div, span, li, section')
+                document.querySelectorAll('button, a, [role="button"], [role="radio"], [role="tab"], h3, h4, h5, label, div, span, li, section')
               ).filter(isVisible) as HTMLElement[];
 
-              // Priority 1: "Generate QR", "Generate QR code", "Show QR", "Scan & Pay", "UPI QR", "Pay via QR"
-              for (const el of candidates) {
-                if (el.getAttribute('data-agent-clicked') === 'true') continue;
-                if (el.children.length > 6) continue;
-                const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
-                if (/^(generate qr|generate qr code|show qr|scan\s*&\s*pay|scan qr|upi qr|view qr|click to show qr|pay via qr|generate upi qr)/i.test(txt)) {
-                  return clickOnce(el, `Clicked "${txt.slice(0, 35)}"`);
+              // Priority 1: Exact "Generate QR", "Generate QR code", "Show QR", "Scan & Pay", "UPI QR", "Pay via QR" button
+              // Sort <button> and innermost elements (children.length === 0) first so we click the actual button, not an outer wrapper div!
+              const genQrMatches = candidates
+                .filter((el) => {
+                  if (el.getAttribute('data-agent-clicked') === 'true') return false;
+                  const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+                  return /^(generate qr|generate qr code|show qr|scan\s*&\s*pay|scan qr|upi qr|view qr|click to show qr|pay via qr|generate upi qr)$/i.test(txt);
+                })
+                .sort((a, b) => (a.tagName === 'BUTTON' ? -1 : b.tagName === 'BUTTON' ? 1 : a.children.length - b.children.length));
+
+              if (genQrMatches.length > 0) {
+                for (const m of genQrMatches) m.setAttribute('data-agent-clicked', 'true');
+                const target = genQrMatches[0];
+                target.scrollIntoView({ block: 'center', behavior: 'instant' });
+                target.click();
+                return `GEN_QR:Clicked "${(target.innerText || 'Generate QR').replace(/\s+/g, ' ').trim().slice(0, 35)}"`;
+              }
+
+              // Priority 2: Select "UPI" / "Pay via UPI" section in payment gateway (e.g. Zomato zpaykit, Razorpay)
+              // Never click UPI if the UPI accordion is already expanded (e.g. "Scan QR to pay" or "Use any UPI app" is visible)
+              const bodyTxt = (document.body?.innerText || '').toLowerCase();
+              const isUpiExpanded =
+                bodyTxt.includes('scan qr to pay') ||
+                bodyTxt.includes('use any upi app') ||
+                bodyTxt.includes('generate qr') ||
+                bodyTxt.includes('show qr');
+
+              if (!isUpiExpanded) {
+                const upiMatches = candidates
+                  .filter((el) => {
+                    if (el.getAttribute('data-agent-clicked') === 'true') return false;
+                    const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+                    return /^(upi|pay via upi|upi \/ qr|bhim upi|pay by any upi app|upi qr code)$/i.test(txt);
+                  })
+                  .sort((a, b) => a.children.length - b.children.length);
+
+                if (upiMatches.length > 0) {
+                  // Mark ALL nested UPI wrapper/heading elements as clicked so subsequent ticks never collapse the accordion!
+                  for (const m of upiMatches) m.setAttribute('data-agent-clicked', 'true');
+                  const target = upiMatches[0];
+                  target.scrollIntoView({ block: 'center', behavior: 'instant' });
+                  target.click();
+                  return `Selected "${(target.innerText || 'UPI').replace(/\s+/g, ' ').trim().slice(0, 35)}"`;
                 }
               }
 
-              // Priority 2: Enabled "Proceed to Pay" / "Proceed" / "Pay Now" button
-              for (const el of candidates) {
-                if (el.getAttribute('data-agent-clicked') === 'true') continue;
-                const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
-                const isDisabled =
-                  (el as HTMLButtonElement).disabled ||
-                  el.getAttribute('disabled') !== null ||
-                  el.getAttribute('aria-disabled') === 'true' ||
-                  window.getComputedStyle(el).cursor === 'not-allowed';
-                if (
-                  !isDisabled &&
-                  /proceed to pay|proceed|pay now|pay ₹|select address to proceed|add address to proceed|login to proceed/i.test(txt) &&
-                  txt.length < 50
-                ) {
-                  // Prefer inner interactive element over huge wrapper
-                  if (el.children.length > 8) continue;
-                  return clickOnce(el, `Clicked "${txt.slice(0, 35)}"`);
-                }
+              // Priority 3: Enabled "Proceed to Pay" / "Proceed" / "Pay Now" button (sorted innermost first)
+              const proceedMatches = candidates
+                .filter((el) => {
+                  if (el.getAttribute('data-agent-clicked') === 'true') return false;
+                  if (el.children.length > 4) return false;
+                  const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+                  const isDisabled =
+                    (el as HTMLButtonElement).disabled ||
+                    el.getAttribute('disabled') !== null ||
+                    el.getAttribute('aria-disabled') === 'true' ||
+                    window.getComputedStyle(el).cursor === 'not-allowed';
+                  return (
+                    !isDisabled &&
+                    /^(proceed to pay|proceed|pay now|pay ₹.*|select address to proceed|add address to proceed)$/i.test(txt)
+                  );
+                })
+                .sort((a, b) => a.children.length - b.children.length);
+
+              if (proceedMatches.length > 0) {
+                for (const m of proceedMatches) m.setAttribute('data-agent-clicked', 'true');
+                const target = proceedMatches[0];
+                target.scrollIntoView({ block: 'center', behavior: 'instant' });
+                target.click();
+                return `Clicked "${(target.innerText || 'Proceed to Pay').replace(/\s+/g, ' ').trim().slice(0, 35)}"`;
               }
 
-              // Priority 3: Select "UPI" / "Pay via UPI" / "QR" section in payment gateway (e.g. Zomato zpaykit)
-              // Marked with data-agent-clicked="true" so we never collapse an open accordion on subsequent ticks
-              for (const el of candidates) {
-                if (el.getAttribute('data-agent-clicked') === 'true') continue;
-                if (el.children.length > 5) continue;
-                const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
-                if (/^(upi|pay via upi|upi \/ qr|bhim upi|pay by any upi app|upi qr code|add new upi id)$/i.test(txt)) {
-                  return clickOnce(el, `Selected "${txt.slice(0, 35)}"`);
-                }
-              }
-
-              // Priority 4: If on main store page and Cart drawer isn't open yet, click Cart button once
-              if (window === window.top && !window.location.href.includes('/checkout')) {
-                const cartBtn = document.querySelector(
-                  'div[class*="CartButton__Button"], div[class*="CartButton__Container"], [data-testid*="cart"]'
+              // Priority 4: If on main store page and Cart drawer isn't open yet, click Cart button
+              if (window === window.top && !window.location.href.includes('/checkout') && !bodyTxt.includes('my cart')) {
+                const cartBtn = (
+                  document.querySelector('div[class*="CartButton__Button"]') ||
+                  document.querySelector('[data-testid*="cart"]') ||
+                  document.querySelector('div[class*="CartButton__Container"]')
                 ) as HTMLElement | null;
-                if (cartBtn && cartBtn.getAttribute('data-agent-clicked') !== 'true' && isVisible(cartBtn)) {
-                  return clickOnce(cartBtn, 'Opened Cart drawer');
+                if (cartBtn && isVisible(cartBtn)) {
+                  cartBtn.click();
+                  return 'Opened Cart drawer';
                 }
               }
 
@@ -1711,21 +2334,29 @@ server()
           ]);
 
           if (stepAction) {
-            if (!actionNotes.includes(stepAction)) {
-              actionNotes.push(stepAction);
+            const cleanAction = stepAction.replace(/^GEN_QR:/, '');
+            if (!actionNotes.includes(cleanAction)) {
+              actionNotes.push(cleanAction);
             }
             clickedSomething = true;
+            if (stepAction.startsWith('GEN_QR:')) {
+              clickedGenerateQr = true;
+            }
+            break;
           }
         } catch {}
       }
 
-      await new Promise((r) => setTimeout(r, clickedSomething ? 950 : 700));
+      // If we just clicked "Generate QR" or "Pay & Book", wait ~2s for Razorpay / zpaykit / PayU to load QR
+      await new Promise((r) => setTimeout(r, clickedGenerateQr ? 2000 : clickedSomething ? 1000 : 600));
     }
 
-    // Final extraction attempt after polling loop
-    const finalAttempt = await this.extractQrCode();
+    // Final full extraction attempt after polling loop
+    const finalAttempt = await this.extractQrCode(undefined, false);
     if (finalAttempt.includes('Successfully extracted UPI payment link')) {
-      return finalAttempt;
+      return actionNotes.length > 0
+        ? `Checkout actions performed: ${actionNotes.join(' -> ')}\n\n${finalAttempt}`
+        : finalAttempt;
     }
 
     const stateSummary = await this.getStateSummary(2000);
@@ -1763,7 +2394,7 @@ server()
       });
       if (direct?.data?.trim()) return direct.data.trim();
 
-      // 2. If image is small (< 450px), try 2x nearest-neighbor upscale with white quiet-zone border
+      // 2. Add a 24px white quiet-zone border (essential for Zomato zpaykit 512x512 base64 QR codes which have 0px border!)
       const upscaleAndDecode = (
         srcX: number,
         srcY: number,
@@ -1771,7 +2402,7 @@ server()
         srcH: number,
         scale: number
       ): string | null => {
-        const pad = 16;
+        const pad = 24;
         const dstW = srcW * scale + pad * 2;
         const dstH = srcH * scale + pad * 2;
         const out = new Uint8ClampedArray(dstW * dstH * 4);
@@ -1811,9 +2442,13 @@ server()
         return res?.data?.trim() || null;
       };
 
-      if (width <= 500 && height <= 500) {
-        const up2 = upscaleAndDecode(0, 0, width, height, 2);
-        if (up2) return up2;
+      if (width <= 850 && height <= 850) {
+        const padded1x = upscaleAndDecode(0, 0, width, height, 1);
+        if (padded1x) return padded1x;
+        if (width <= 550 && height <= 550) {
+          const padded2x = upscaleAndDecode(0, 0, width, height, 2);
+          if (padded2x) return padded2x;
+        }
       }
 
       // 3. Sliding-window sub-crops for full-viewport screenshots (catches small QR codes inside checkout iframes)
@@ -1838,13 +2473,16 @@ server()
     return null;
   }
 
-  public async extractQrCode(selector?: string): Promise<string> {
+  public async extractQrCode(selector?: string, fastDomOnly: boolean = false): Promise<string> {
     const page = await this.ensurePage();
     let decodedUri: string | null = null;
     let decodedSource = '';
 
-    // 1. Scan visible DOM elements, React Fiber props, Canvas, and native BarcodeDetector across all frames
-    for (const frame of this.getActiveFrames(page)) {
+    // 1. Scan visible DOM elements, React Fiber props, Canvas, and native BarcodeDetector across all frames (child payment frames first)
+    const rawFrames = this.getActiveFrames(page);
+    const frames = rawFrames.length > 1 ? [...rawFrames.slice(1), rawFrames[0]] : rawFrames;
+
+    for (const frame of frames) {
       if (decodedUri) break;
       try {
         const frameScan: {
@@ -1906,12 +2544,13 @@ server()
 
           const BarcodeDetectorCtor = (window as any).BarcodeDetector;
           const detector = BarcodeDetectorCtor ? new BarcodeDetectorCtor({ formats: ['qr_code'] }) : null;
+          const isPaymentContext = /checkout|zpaykit|zomato|razorpay|payu|juspay|cashfree|phonepe|paytm/i.test(window.location.href);
 
           const mediaEls = Array.from(document.querySelectorAll('canvas, img'));
           for (const el of mediaEls) {
-            if (!isVisible(el)) continue;
             const rect = el.getBoundingClientRect();
-            if (rect.width < 45 || rect.height < 45) continue;
+            const isDataPng = el.tagName.toLowerCase() === 'img' && ((el as HTMLImageElement).src || '').startsWith('data:image/png;base64,');
+            if (!isDataPng && (!isVisible(el) || rect.width < 45 || rect.height < 45)) continue;
 
             if (detector) {
               try {
@@ -1931,11 +2570,12 @@ server()
               } else if (el.tagName.toLowerCase() === 'img') {
                 const imgEl = el as HTMLImageElement;
                 const src = imgEl.src || '';
+                const clsStr = typeof imgEl.className === 'string' ? imgEl.className : (imgEl.getAttribute('class') || '');
                 const ratio = rect.width / Math.max(1, rect.height);
                 const looksLikeQr =
                   src.startsWith('data:image/') ||
-                  /qr|upi|scan|barcode/i.test(src + ' ' + (imgEl.alt || '') + ' ' + (imgEl.className || '')) ||
-                  (ratio >= 0.75 && ratio <= 1.33 && rect.width >= 60 && rect.width <= 550);
+                  /qr|upi|scan|barcode/i.test(src + ' ' + (imgEl.alt || '') + ' ' + clsStr) ||
+                  (isPaymentContext && ratio >= 0.75 && ratio <= 1.33 && rect.width >= 60 && rect.width <= 550);
 
                 if (looksLikeQr) {
                   if (src.startsWith('data:image/png;base64,')) {
@@ -1984,9 +2624,9 @@ server()
       } catch {}
     }
 
-    // 2. Capture viewport PNG and decode with jsQR
+    // 2. Capture viewport PNG and decode with jsQR (skipped during fastDomOnly polling ticks)
     let viewportPngBuffer: Buffer | null = null;
-    if (!decodedUri) {
+    if (!decodedUri && !fastDomOnly) {
       try {
         if (typeof page.screenshot === 'function') {
           const raw = await page.screenshot({
@@ -2013,7 +2653,7 @@ server()
     }
 
     // 3. Fallback: E2B Sandbox OpenCV multi-scale & adaptive threshold decoder
-    if (!decodedUri && this.desktop && viewportPngBuffer && viewportPngBuffer.length > 0) {
+    if (!decodedUri && !fastDomOnly && this.desktop && viewportPngBuffer && viewportPngBuffer.length > 0) {
       try {
         const tempPath = `/tmp/qr_${Date.now()}.png`;
         try {
@@ -2023,7 +2663,11 @@ server()
           await this.desktop.commands.run(`echo "${b64}" | base64 -d > ${tempPath}`);
         }
 
-        const pyScript = `import cv2, sys
+        const pyScript = `import sys
+try:
+    import cv2
+except Exception:
+    sys.exit(0)
 img = cv2.imread("${tempPath}")
 if img is None:
     print("ERR:LOAD_FAILED")
@@ -2193,6 +2837,10 @@ ${detailsBlock}🔗 Tap to Pay on Mobile: ${links.payUrl}
       }
 
       const interactiveElements = await this.getInteractiveElementsSummary(30);
+      await this.captureLivePageOriginState(this.page).catch(() => {});
+      this.cachedPageUrl = url || '';
+      this.cachedPageTitle = title || '';
+      this.cachedPageSnippet = (content || '').slice(0, 1200);
       const interactiveSection = interactiveElements
         ? `\n- Interactive Elements (Use these exact selectors with browser_click / browser_type / browser_batch_actions):\n${interactiveElements}`
         : '';
@@ -2215,11 +2863,50 @@ ${content}`;
     return Boolean((this.browser as any).connected);
   }
 
-  private async getAllCookiesViaCdp(): Promise<any[]> {
-    if (!this.page || this.page.isClosed()) return [];
+  public getCurrentUrl(): string {
     try {
-      if (typeof this.page.createCDPSession === 'function') {
-        const client = await this.page.createCDPSession();
+      if (this.page && !this.page.isClosed()) {
+        return String(this.page.url() || '');
+      }
+    } catch {}
+    return this.cachedPageUrl || '';
+  }
+
+  /**
+   * Synchronous, zero-lock snapshot of the active browser page state for mid-task parallel Q&A.
+   * Never triggers a CDP roundtrip so the running agent task experiences zero slowdown.
+   */
+  public getCachedPageMeta(): { isOpen: boolean; url: string; title: string; snippet: string } {
+    return {
+      isOpen: this.isOpen(),
+      url: this.getCurrentUrl() || this.cachedPageUrl || '',
+      title: this.cachedPageTitle || '',
+      snippet: this.cachedPageSnippet || '',
+    };
+  }
+
+  private async resolveActiveCdpPage(): Promise<any | null> {
+    if (this.page && !this.page.isClosed()) {
+      return this.page;
+    }
+    if (this.browser && typeof this.browser.pages === 'function') {
+      try {
+        const pages = (await this.browser.pages()).filter((p: any) => !p.isClosed());
+        if (pages.length > 0) {
+          this.page = pages[pages.length - 1];
+          return this.page;
+        }
+      } catch {}
+    }
+    return null;
+  }
+
+  private async getAllCookiesViaCdp(): Promise<any[]> {
+    const activePage = await this.resolveActiveCdpPage();
+    if (!activePage) return [];
+    try {
+      if (typeof activePage.createCDPSession === 'function') {
+        const client = await activePage.createCDPSession();
         const res = await client.send('Network.getAllCookies');
         await client.detach().catch(() => {});
         return Array.isArray(res?.cookies) ? res.cookies : [];
@@ -2231,16 +2918,499 @@ ${content}`;
   }
 
   private async setCookiesViaCdp(cookies: any[]): Promise<void> {
-    if (!cookies.length || !this.page || this.page.isClosed()) return;
+    if (!cookies.length) return;
+    const activePage = await this.resolveActiveCdpPage();
+    if (!activePage) return;
     try {
-      if (typeof this.page.createCDPSession === 'function') {
-        const client = await this.page.createCDPSession();
+      if (typeof activePage.createCDPSession === 'function') {
+        const client = await activePage.createCDPSession();
         await client.send('Network.setCookies', { cookies });
         await client.detach().catch(() => {});
       } else if (this.context && typeof this.context.addCookies === 'function') {
         await this.context.addCookies(cookies);
       }
     } catch {}
+  }
+
+  private async captureLivePageOriginState(p: any): Promise<{
+    origin: string;
+    localStorage: Array<{ name: string; value: string }>;
+    sessionStorage: Array<{ name: string; value: string }>;
+  } | null> {
+    if (!p || p.isClosed()) return null;
+    const pUrl = String(p.url() || '');
+    if (!pUrl.startsWith('http://') && !pUrl.startsWith('https://')) return null;
+
+    this.patchEvaluateForTsx(p);
+
+    try {
+      const liveOriginState = await Promise.race([
+        p.evaluate(() => {
+          const ls: Array<{ name: string; value: string }> = [];
+          const ss: Array<{ name: string; value: string }> = [];
+          let detectedName = '';
+          let detectedPhone = '';
+          let detectedEmail = '';
+          let detectedLoggedIn = false;
+
+          try {
+            const host = window.location.hostname.toLowerCase();
+            if (host.includes('flipkart.com')) {
+              const isLi = window.localStorage.getItem('isLoggedIn') === 'true';
+              if (isLi) {
+                detectedLoggedIn = true;
+                const headerEls = Array.from(
+                  document.querySelectorAll('header a, header span, a[title], ._1jKL3b, ._2sKwjB, .H6-NpN')
+                ) as HTMLElement[];
+                const ignoreWords = new Set([
+                  'login',
+                  'sign in',
+                  'signup',
+                  'sign up',
+                  'cart',
+                  'become a seller',
+                  'seller',
+                  'more',
+                  'explore',
+                  'plus',
+                  'flipkart',
+                  'flipkart plus',
+                  'flipkart plus zone',
+                  'supercoin zone',
+                  'search',
+                  'menu',
+                  'minutes',
+                  'grocery',
+                  'mobiles',
+                  'fashion',
+                  'electronics',
+                  'appliances',
+                  'travel',
+                  'orders',
+                  'my profile',
+                  'wishlist',
+                  'rewards',
+                  'gift cards',
+                  'notifications',
+                  'notification preferences',
+                  'customer care',
+                  'advertise',
+                  'download app',
+                  'coupons',
+                  'logout',
+                  'account',
+                ]);
+                for (const el of headerEls) {
+                  const rect = el.getBoundingClientRect();
+                  if (rect.top < 0 || rect.top > 100 || rect.width === 0) continue;
+                  const txt = (el.getAttribute('title') || el.textContent || '').trim();
+                  if (
+                    txt.length >= 2 &&
+                    txt.length <= 24 &&
+                    /^[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?$/.test(txt) &&
+                    !ignoreWords.has(txt.toLowerCase())
+                  ) {
+                    detectedName = txt;
+                    break;
+                  }
+                }
+              }
+            } else if (host.includes('amazon.')) {
+              const navEl = document.getElementById('nav-link-accountList-nav-line-1');
+              const navTxt = (navEl?.textContent || '').trim();
+              const m = navTxt.match(/^Hello,\s*(.+)$/i);
+              if (m && m[1] && !/sign\s*in/i.test(m[1])) {
+                detectedName = m[1].trim();
+                detectedLoggedIn = true;
+              }
+            }
+          } catch {}
+
+          // Only extract supplementary name/phone from __INITIAL_STATE__ if the page is genuinely logged in
+          if (detectedLoggedIn) {
+            try {
+              const initState = (window as any).__INITIAL_STATE__ || (window as any).__PRELOADED_STATE__ || (window as any).__NEXT_DATA__;
+              if (initState && typeof initState === 'object') {
+                const rawJson = JSON.stringify(initState).slice(0, 80000);
+                if (!detectedName) {
+                  const fnMatch = rawJson.match(/"(?:firstName|accountHolderName|userName|fullName|customerName)"\s*:\s*"([A-Za-z][A-Za-z\s]{1,28})"/);
+                  if (fnMatch && fnMatch[1]) {
+                    const candidate = fnMatch[1].trim();
+                    if (!/^(guest|user|login|sign in|flipkart|customer|anonymous|null)$/i.test(candidate)) {
+                      detectedName = candidate;
+                    }
+                  }
+                }
+                if (!detectedPhone) {
+                  const phMatch = rawJson.match(/"(?:mobileNumber|phoneNumber|phone|mobile|contactNumber)"\s*:\s*"?(?:\+?91[\s-]?)?([6-9]\d{9})"?/);
+                  if (phMatch && phMatch[1]) {
+                    detectedPhone = phMatch[1];
+                  }
+                }
+              }
+            } catch {}
+          }
+
+          try {
+            if (detectedLoggedIn) {
+              let prevProf: any = {};
+              try {
+                const rawPrev = window.localStorage.getItem('__windface_profile__');
+                if (rawPrev) prevProf = JSON.parse(rawPrev) || {};
+              } catch {}
+              const mergedProf = {
+                name: detectedName || prevProf.name || undefined,
+                phone: detectedPhone || prevProf.phone || undefined,
+                email: detectedEmail || prevProf.email || undefined,
+                isLoggedIn: true,
+              };
+              window.localStorage.setItem('__windface_profile__', JSON.stringify(mergedProf));
+            } else {
+              window.localStorage.removeItem('__windface_profile__');
+            }
+          } catch {}
+
+          try {
+            for (let i = 0; i < window.localStorage.length; i++) {
+              const k = window.localStorage.key(i);
+              if (k !== null) ls.push({ name: k, value: window.localStorage.getItem(k) || '' });
+            }
+          } catch {}
+          try {
+            for (let i = 0; i < window.sessionStorage.length; i++) {
+              const k = window.sessionStorage.key(i);
+              if (k !== null) ss.push({ name: k, value: window.sessionStorage.getItem(k) || '' });
+            }
+          } catch {}
+          return { origin: window.location.origin, localStorage: ls, sessionStorage: ss };
+        }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1300)),
+      ]);
+
+      if (liveOriginState && liveOriginState.origin) {
+        const hasLiveAuth = inspectOriginAuthStorage(
+          liveOriginState.localStorage,
+          liveOriginState.sessionStorage
+        ).isAuthenticated;
+        if (!isDomainRevoked(liveOriginState.origin) || hasLiveAuth) {
+          this.capturedOriginsCache.set(liveOriginState.origin, {
+            localStorage: liveOriginState.localStorage,
+            sessionStorage: liveOriginState.sessionStorage,
+          });
+          return liveOriginState;
+        }
+      }
+    } catch {}
+    return null;
+  }
+
+  public async getSavedWebsiteLogins(): Promise<{
+    updatedAt: string;
+    cookies: any[];
+    origins: Record<string, { localStorage: Array<{ name: string; value: string }>; sessionStorage: Array<{ name: string; value: string }> }>;
+  }> {
+    let checkpointCookies: any[] = [];
+    const origins: Record<string, { localStorage: Array<{ name: string; value: string }>; sessionStorage: Array<{ name: string; value: string }> }> = {};
+    let updatedAt = new Date().toISOString();
+
+    // 1. Seed from host backup first so previously captured origins are never lost
+    const hostBackup = getHostBrowserCheckpoint();
+    if (hostBackup) {
+      if (Array.isArray(hostBackup.cookies)) checkpointCookies = [...hostBackup.cookies];
+      if (hostBackup.origins && typeof hostBackup.origins === 'object') {
+        for (const [k, v] of Object.entries(hostBackup.origins)) {
+          if (!isDomainRevoked(k)) origins[k] = v;
+        }
+      }
+      if (hostBackup.updatedAt) updatedAt = hostBackup.updatedAt;
+    }
+
+    // 2. Overlay VM checkpoint file if available
+    if (this.desktop) {
+      try {
+        const raw = await this.desktop.commands.run(
+          `cat ${BrowserManager.STORAGE_CHECKPOINT_PATH} 2>/dev/null || true`,
+          { timeoutMs: 2500 }
+        );
+        if (raw.stdout && raw.stdout.trim().startsWith('{')) {
+          const parsed = JSON.parse(raw.stdout.trim());
+          if (Array.isArray(parsed?.cookies) && parsed.cookies.length > 0) {
+            checkpointCookies = parsed.cookies;
+          }
+          if (parsed?.origins && typeof parsed.origins === 'object') {
+            for (const [k, v] of Object.entries(parsed.origins)) {
+              if (!isDomainRevoked(k)) origins[k] = v as any;
+            }
+          }
+          if (parsed?.updatedAt) updatedAt = parsed.updatedAt;
+        }
+      } catch {}
+    }
+
+    // 3. Overlay in-memory captured origins from recent tab navigations
+    for (const [originKey, originData] of this.capturedOriginsCache.entries()) {
+      if (!isDomainRevoked(originKey)) {
+        origins[originKey] = originData;
+      }
+    }
+
+    // 4. Connect to live Chrome if running and inspect real-time cookies & open tabs
+    if (this.desktop && !this.isOpen()) {
+      try {
+        const netCheck = await this.desktop.commands.run('ss -tlpn | grep 9222 || true', { timeoutMs: 2000 }).catch(() => ({ stdout: '' }));
+        if (netCheck.stdout.includes('9222')) {
+          this.browser = await this.connectSandboxChrome().catch(() => null);
+        }
+      } catch {}
+    }
+
+    let finalCookies = [...checkpointCookies];
+
+    if (this.isOpen()) {
+      try {
+        const liveCookies = await this.getAllCookiesViaCdp();
+        let pages: any[] = [];
+        if (typeof this.browser?.pages === 'function') {
+          pages = (await this.browser.pages()).filter((p: any) => !p.isClosed());
+        } else if (this.context) {
+          pages = this.context.pages().filter((p: any) => !p.isClosed());
+        }
+
+        const openDomains = new Set<string>();
+        for (const p of pages) {
+          const base = normalizeBaseDomain(String(p.url() || ''));
+          if (base) openDomains.add(base);
+          const liveOriginState = await this.captureLivePageOriginState(p);
+          if (liveOriginState && liveOriginState.origin) {
+            origins[liveOriginState.origin] = {
+              localStorage: liveOriginState.localStorage,
+              sessionStorage: liveOriginState.sessionStorage,
+            };
+          }
+        }
+
+        if (liveCookies.length > 0) {
+          updatedAt = new Date().toISOString();
+          const cleanLiveCookies = liveCookies.filter(
+            (c: any) =>
+              !isDomainRevoked(c?.domain || '') ||
+              isGenuineAuthCookie(String(c?.name || ''), String(c?.value || ''), c?.domain || '')
+          );
+          const liveDomains = new Set<string>();
+          for (const c of cleanLiveCookies) {
+            const b = normalizeBaseDomain(c?.domain || '');
+            if (b) liveDomains.add(b);
+          }
+          // Live cookies are authoritative for any domain present in liveCookies or open in a tab.
+          // Only keep checkpoint cookies for domains not yet touched by live Chrome.
+          const nowSec = Date.now() / 1000;
+          const preservedFromCheckpoint = checkpointCookies.filter((oldC: any) => {
+            const b = normalizeBaseDomain(oldC?.domain || '');
+            if (!b || isDomainRevoked(b) || liveDomains.has(b) || openDomains.has(b)) return false;
+            return !oldC.expires || oldC.expires < 0 || oldC.expires > nowSec;
+          });
+          finalCookies = [...cleanLiveCookies, ...preservedFromCheckpoint];
+        } else {
+          finalCookies = checkpointCookies.filter((c: any) => !isDomainRevoked(c?.domain || ''));
+        }
+      } catch {}
+    } else {
+      finalCookies = checkpointCookies.filter((c: any) => !isDomainRevoked(c?.domain || ''));
+    }
+
+    if (finalCookies.length > 0 || Object.keys(origins).length > 0) {
+      saveHostBrowserCheckpoint({ updatedAt, cookies: finalCookies, origins }, { allowUnrevoke: this.isOpen() });
+    }
+
+    return { updatedAt, cookies: finalCookies, origins };
+  }
+
+  private static pendingLivePurgeDomains = new Set<string>();
+
+  public static markPendingLivePurge(domain: string): void {
+    const base = normalizeBaseDomain(domain);
+    if (base) BrowserManager.pendingLivePurgeDomains.add(base);
+  }
+
+  public async revokeWebsiteLogin(targetDomain: string): Promise<{
+    loggedOutPages: number;
+    removedCookies: number;
+    removedOrigins: number;
+  }> {
+    const cleanDomain = targetDomain.trim().toLowerCase().replace(/^\.+/, '').replace(/^https?:\/\//, '').split('/')[0];
+    const relatedDomains = new Set<string>([cleanDomain]);
+    if (cleanDomain.includes('blinkit.com') || cleanDomain.includes('grofers.com')) {
+      relatedDomains.add('blinkit.com');
+      relatedDomains.add('grofers.com');
+    }
+    for (const rel of relatedDomains) {
+      BrowserManager.pendingLivePurgeDomains.add(rel);
+    }
+
+    const matchesDomain = (candidate: string) => {
+      const c = String(candidate || '').toLowerCase().replace(/^\.+/, '').replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
+      if (!c) return false;
+      for (const rel of relatedDomains) {
+        if (c === rel || c.endsWith(`.${rel}`) || rel.endsWith(`.${c}`)) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    let loggedOutPages = 0;
+    let removedCookies = 0;
+    let removedOrigins = 0;
+
+    for (const originKey of Array.from(this.capturedOriginsCache.keys())) {
+      if (matchesDomain(originKey)) {
+        this.capturedOriginsCache.delete(originKey);
+        removedOrigins++;
+      }
+    }
+
+    // 1. If browser is connected or running in sandbox, actively log out on matching tabs & delete live cookies + storage in parallel
+    if (this.desktop && !this.isOpen()) {
+      try {
+        const netCheck = await this.desktop.commands
+          .run('ss -tlpn | grep 9222 || true', { timeoutMs: 1800 })
+          .catch(() => ({ stdout: '' }));
+        if (netCheck.stdout.includes('9222')) {
+          this.browser = await Promise.race([
+            this.connectSandboxChrome().catch(() => null),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+          ]);
+        }
+      } catch {}
+    }
+
+    if (this.isOpen()) {
+      try {
+        const purgeLiveDomainCookiesAndOrigins = async () => {
+          const activePage = await this.resolveActiveCdpPage();
+          if (!activePage || typeof activePage.createCDPSession !== 'function') return;
+          const client = await activePage.createCDPSession();
+          try {
+            const res = await client.send('Network.getAllCookies').catch(() => ({ cookies: [] }));
+            const liveCookies = Array.isArray(res?.cookies) ? res.cookies : [];
+            const toDelete = liveCookies.filter((c: any) => matchesDomain(c.domain || ''));
+            removedCookies = Math.max(removedCookies, toDelete.length);
+
+            const deleteOps = toDelete.map((c: any) =>
+              client
+                .send('Network.deleteCookies', {
+                  name: c.name,
+                  domain: c.domain,
+                  path: c.path || '/',
+                })
+                .catch(() => {})
+            );
+
+            const clearOriginOps: Promise<any>[] = [];
+            for (const rel of relatedDomains) {
+              for (const origin of [`https://${rel}`, `https://www.${rel}`, `http://${rel}`]) {
+                clearOriginOps.push(
+                  client
+                    .send('Storage.clearDataForOrigin', {
+                      origin,
+                      storageTypes: 'appcache,cache_storage,cookies,indexeddb,local_storage,service_workers,websql',
+                    })
+                    .catch(() => {})
+                );
+              }
+            }
+
+            await Promise.all([...deleteOps, ...clearOriginOps]);
+          } finally {
+            await client.detach().catch(() => {});
+          }
+        };
+
+        await purgeLiveDomainCookiesAndOrigins();
+
+        let pages: any[] = [];
+        if (typeof this.browser?.pages === 'function') {
+          pages = (await this.browser.pages()).filter((p: any) => !p.isClosed());
+        } else if (this.context) {
+          pages = this.context.pages().filter((p: any) => !p.isClosed());
+        }
+
+        for (const p of pages) {
+          const pUrl = String(p.url() || '');
+          if (matchesDomain(pUrl)) {
+            this.patchEvaluateForTsx(p);
+            await Promise.race([
+              p.evaluate(async () => {
+                try {
+                  const els = Array.from(document.querySelectorAll('a, button, [role="button"], li, span'));
+                  for (const el of els) {
+                    const txt = (el.textContent || '').trim().toLowerCase();
+                    if (txt === 'log out' || txt === 'logout' || txt === 'sign out' || txt === 'signout') {
+                      (el as HTMLElement).click();
+                      break;
+                    }
+                  }
+                } catch {}
+                try {
+                  window.localStorage.clear();
+                } catch {}
+                try {
+                  window.sessionStorage.clear();
+                } catch {}
+                try {
+                  if (window.indexedDB && typeof window.indexedDB.databases === 'function') {
+                    const dbs = await window.indexedDB.databases();
+                    for (const db of dbs) {
+                      if (db.name) window.indexedDB.deleteDatabase(db.name);
+                    }
+                  }
+                } catch {}
+              }),
+              new Promise<void>((resolve) => setTimeout(resolve, 1200)),
+            ]).catch(() => {});
+
+            // Navigate tab to about:blank so the logged-out site cannot re-initialize cookies or tokens
+            await p.goto('about:blank', { waitUntil: 'load', timeout: 1800 }).catch(() => {});
+            loggedOutPages++;
+          }
+        }
+
+        await purgeLiveDomainCookiesAndOrigins();
+        for (const rel of relatedDomains) {
+          BrowserManager.pendingLivePurgeDomains.delete(rel);
+        }
+      } catch (err: any) {
+        console.warn('[BrowserManager] Live logout/cookie removal warning:', err?.message || err);
+      }
+    }
+
+    // 2. Sync the cleaned checkpoint to VM storage
+    if (this.desktop) {
+      try {
+        const hostBackup = getHostBrowserCheckpoint();
+        if (hostBackup) {
+          const filteredCookies = (hostBackup.cookies || []).filter((c: any) => !matchesDomain(c.domain || '') && !isDomainRevoked(c.domain || ''));
+          const filteredOrigins: Record<string, any> = {};
+          for (const [originKey, originVal] of Object.entries(hostBackup.origins || {})) {
+            if (!matchesDomain(originKey) && !isDomainRevoked(originKey)) {
+              filteredOrigins[originKey] = originVal;
+            } else {
+              removedOrigins = Math.max(removedOrigins, 1);
+            }
+          }
+          const updatedPayload = {
+            updatedAt: new Date().toISOString(),
+            cookies: filteredCookies,
+            origins: filteredOrigins,
+          };
+          await writeSandboxFile(this.desktop, BrowserManager.STORAGE_CHECKPOINT_PATH, JSON.stringify(updatedPayload, null, 2));
+        }
+      } catch (err: any) {
+        console.warn('[BrowserManager] Checkpoint login revoke warning:', err?.message || err);
+      }
+    }
+
+    return { loggedOutPages, removedCookies, removedOrigins };
   }
 
   public async checkpointSessionBeforePause(): Promise<void> {
@@ -2268,7 +3438,16 @@ ${content}`;
       }
       if (!this.isOpen()) return;
 
-      let existingOrigins: Record<string, { localStorage: Array<{ name: string; value: string }>; sessionStorage: Array<{ name: string; value: string }> }> = {};
+      const existingOrigins: Record<string, { localStorage: Array<{ name: string; value: string }>; sessionStorage: Array<{ name: string; value: string }> }> = {};
+
+      const hostBackup = getHostBrowserCheckpoint();
+      if (hostBackup?.origins && typeof hostBackup.origins === 'object') {
+        for (const [k, v] of Object.entries(hostBackup.origins)) {
+          existingOrigins[k] = v;
+        }
+      }
+
+      let checkpointCookies: any[] = [];
       try {
         const raw = await this.desktop.commands.run(
           `cat ${BrowserManager.STORAGE_CHECKPOINT_PATH} 2>/dev/null || true`,
@@ -2277,10 +3456,19 @@ ${content}`;
         if (raw.stdout && raw.stdout.trim().startsWith('{')) {
           const parsed = JSON.parse(raw.stdout.trim());
           if (parsed && parsed.origins && typeof parsed.origins === 'object') {
-            existingOrigins = parsed.origins;
+            for (const [k, v] of Object.entries(parsed.origins)) {
+              existingOrigins[k] = v as any;
+            }
+          }
+          if (Array.isArray(parsed?.cookies)) {
+            checkpointCookies = parsed.cookies;
           }
         }
       } catch {}
+
+      for (const [originKey, originData] of this.capturedOriginsCache.entries()) {
+        existingOrigins[originKey] = originData;
+      }
 
       const cookies = await Promise.race([
         this.getAllCookiesViaCdp(),
@@ -2294,85 +3482,56 @@ ${content}`;
         pages = this.context.pages().filter((p: any) => !p.isClosed());
       }
 
+      const openDomains = new Set<string>();
       for (const p of pages) {
-        const url = p.url();
-        if (!url || (!url.startsWith('http://') && !url.startsWith('https://'))) continue;
-        try {
-          const pageStorage = await Promise.race([
-            p.evaluate(() => {
-              const ls: Array<{ name: string; value: string }> = [];
-              const ss: Array<{ name: string; value: string }> = [];
-              try {
-                for (let i = 0; i < window.localStorage.length; i++) {
-                  const k = window.localStorage.key(i);
-                  if (k !== null) ls.push({ name: k, value: window.localStorage.getItem(k) || '' });
-                }
-              } catch {}
-              try {
-                for (let i = 0; i < window.sessionStorage.length; i++) {
-                  const k = window.sessionStorage.key(i);
-                  if (k !== null) ss.push({ name: k, value: window.sessionStorage.getItem(k) || '' });
-                }
-              } catch {}
-              return { origin: window.location.origin, localStorage: ls, sessionStorage: ss };
-            }),
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200)),
-          ]);
-
-          if (pageStorage && pageStorage.origin) {
-            const prev = existingOrigins[pageStorage.origin];
-            const isUnauthenticatedPlaceholder = (k: string, val: string) => {
-              if (!val || val === '{}' || val === 'null' || val === 'undefined') return true;
-              if (k === 'user' && val.includes('"profile":{}') && !val.includes('phone') && !val.includes('id')) return true;
-              if (k === 'location' && val.includes('"isDefault":true')) return true;
-              return false;
-            };
-
-            const mergedLsMap = new Map<string, string>();
-            for (const item of prev?.localStorage || []) mergedLsMap.set(item.name, item.value);
-            for (const item of pageStorage.localStorage) {
-              const prevVal = mergedLsMap.get(item.name);
-              if (prevVal && !isUnauthenticatedPlaceholder(item.name, prevVal) && isUnauthenticatedPlaceholder(item.name, item.value)) {
-                continue;
-              }
-              mergedLsMap.set(item.name, item.value);
-            }
-
-            const mergedSsMap = new Map<string, string>();
-            for (const item of prev?.sessionStorage || []) mergedSsMap.set(item.name, item.value);
-            for (const item of pageStorage.sessionStorage) mergedSsMap.set(item.name, item.value);
-
-            existingOrigins[pageStorage.origin] = {
-              localStorage: Array.from(mergedLsMap.entries()).map(([name, value]) => ({ name, value })),
-              sessionStorage: Array.from(mergedSsMap.entries()).map(([name, value]) => ({ name, value })),
-            };
-          }
-        } catch {}
+        const base = normalizeBaseDomain(String(p.url() || ''));
+        if (base) openDomains.add(base);
+        const pageStorage = await this.captureLivePageOriginState(p);
+        if (pageStorage && pageStorage.origin) {
+          existingOrigins[pageStorage.origin] = {
+            localStorage: pageStorage.localStorage,
+            sessionStorage: pageStorage.sessionStorage,
+          };
+        }
       }
 
       let mergedCookies = [...cookies];
-      try {
-        const raw = await this.desktop.commands.run(
-          `cat ${BrowserManager.STORAGE_CHECKPOINT_PATH} 2>/dev/null || true`,
-          { timeoutMs: 2500 }
-        );
-        if (raw.stdout && raw.stdout.trim().startsWith('{')) {
-          const parsed = JSON.parse(raw.stdout.trim());
-          if (Array.isArray(parsed?.cookies)) {
-            const liveKeys = new Set(cookies.map((c: any) => `${c.name}|${c.domain}|${c.path || '/'}`));
-            const nowSec = Date.now() / 1000;
-            for (const oldC of parsed.cookies) {
-              const key = `${oldC.name}|${oldC.domain}|${oldC.path || '/'}`;
-              if (!liveKeys.has(key) && (!oldC.expires || oldC.expires < 0 || oldC.expires > nowSec)) {
-                mergedCookies.push(oldC);
-              }
-            }
+      if (checkpointCookies.length > 0) {
+        const liveDomains = new Set<string>();
+        for (const c of cookies) {
+          const b = normalizeBaseDomain(c?.domain || '');
+          if (b) liveDomains.add(b);
+        }
+        const nowSec = Date.now() / 1000;
+        for (const oldC of checkpointCookies) {
+          const b = normalizeBaseDomain(oldC?.domain || '');
+          if (!b || liveDomains.has(b) || openDomains.has(b)) continue;
+          if (!oldC.expires || oldC.expires < 0 || oldC.expires > nowSec) {
+            mergedCookies.push(oldC);
           }
         }
-      } catch {}
+      }
+
+      const rawPayload = {
+        updatedAt: new Date().toISOString(),
+        cookies: mergedCookies,
+        origins: existingOrigins,
+      };
+
+      // Save to host first: saveHostBrowserCheckpoint automatically un-revokes any domain
+      // where the user just logged back in with fresh auth cookies or storage tokens.
+      saveHostBrowserCheckpoint(rawPayload, { allowUnrevoke: true });
+
+      // Filter out any domains that are still explicitly revoked in Control Center
+      mergedCookies = mergedCookies.filter((c: any) => !isDomainRevoked(c?.domain || ''));
+      for (const originKey of Object.keys(existingOrigins)) {
+        if (isDomainRevoked(originKey)) {
+          delete existingOrigins[originKey];
+        }
+      }
 
       const payload = {
-        updatedAt: new Date().toISOString(),
+        updatedAt: rawPayload.updatedAt,
         cookies: mergedCookies,
         origins: existingOrigins,
       };
@@ -2381,7 +3540,7 @@ ${content}`;
       await writeSandboxFile(this.desktop, BrowserManager.STORAGE_CHECKPOINT_PATH, JSON.stringify(payload, null, 2));
       await this.desktop.commands.run('sync', { timeoutMs: 2500 }).catch(() => {});
       console.log(
-        `[BrowserManager] Checkpointed ${mergedCookies.length} cookies and ${Object.keys(existingOrigins).length} origins to VM.`
+        `[BrowserManager] Checkpointed ${mergedCookies.length} cookies and ${Object.keys(existingOrigins).length} origins to VM & host backup.`
       );
     } catch (err: any) {
       console.warn('[BrowserManager] Error during checkpointSessionBeforePause:', err?.message || err);
@@ -2393,13 +3552,61 @@ ${content}`;
     this.storageHydrated = true;
 
     try {
+      // First, enforce any domains revoked in Control Center while the sandbox was paused
+      const revokedList = Array.from(BrowserManager.pendingLivePurgeDomains).filter((d) => isDomainRevoked(d));
+      if (revokedList.length > 0 && typeof this.page.createCDPSession === 'function') {
+        try {
+          const client = await this.page.createCDPSession();
+          const res = await client.send('Network.getAllCookies').catch(() => ({ cookies: [] }));
+          const liveCookies = Array.isArray(res?.cookies) ? res.cookies : [];
+          const revokedCookies = liveCookies.filter((c: any) =>
+            revokedList.includes(normalizeBaseDomain(c?.domain || ''))
+          );
+          const ops: Promise<any>[] = revokedCookies.map((c: any) =>
+            client.send('Network.deleteCookies', { name: c.name, domain: c.domain, path: c.path || '/' }).catch(() => {})
+          );
+          for (const revDom of revokedList) {
+            for (const origin of [`https://${revDom}`, `https://www.${revDom}`, `http://${revDom}`]) {
+              ops.push(
+                client
+                  .send('Storage.clearDataForOrigin', {
+                    origin,
+                    storageTypes: 'appcache,cache_storage,cookies,indexeddb,local_storage,service_workers,websql',
+                  })
+                  .catch(() => {})
+              );
+            }
+          }
+          await Promise.all(ops);
+          await client.detach().catch(() => {});
+          for (const revDom of revokedList) {
+            BrowserManager.pendingLivePurgeDomains.delete(revDom);
+          }
+        } catch {}
+      }
+
+      let checkpoint: any = null;
       const raw = await this.desktop.commands.run(
         `cat ${BrowserManager.STORAGE_CHECKPOINT_PATH} 2>/dev/null || true`,
         { timeoutMs: 4000 }
       );
-      if (!raw.stdout || !raw.stdout.trim().startsWith('{')) return;
+      if (raw.stdout && raw.stdout.trim().startsWith('{')) {
+        try {
+          checkpoint = JSON.parse(raw.stdout.trim());
+        } catch {}
+      }
 
-      const checkpoint = JSON.parse(raw.stdout.trim());
+      // If this is a newly created replacement sandbox and VM checkpoint is empty, restore from host backup
+      if (!checkpoint || (!Array.isArray(checkpoint.cookies) && !checkpoint.origins)) {
+        const hostBackup = getHostBrowserCheckpoint();
+        if (hostBackup && ((Array.isArray(hostBackup.cookies) && hostBackup.cookies.length > 0) || Object.keys(hostBackup.origins || {}).length > 0)) {
+          checkpoint = hostBackup;
+          await this.desktop.commands.run('mkdir -p /home/user/.config/chrome-profile', { timeoutMs: 2500 }).catch(() => {});
+          await writeSandboxFile(this.desktop, BrowserManager.STORAGE_CHECKPOINT_PATH, JSON.stringify(hostBackup, null, 2)).catch(() => {});
+          console.log('[BrowserManager] Seeded replacement sandbox with host-mirrored browser session checkpoint.');
+        }
+      }
+
       if (!checkpoint || typeof checkpoint !== 'object') return;
 
       if (Array.isArray(checkpoint.cookies) && checkpoint.cookies.length > 0) {
@@ -2407,6 +3614,7 @@ ${content}`;
         const liveKeys = new Set(liveCookies.map((c: any) => `${c.name}|${c.domain}|${c.path || '/'}`));
         const nowSec = Date.now() / 1000;
         const missingCookies = checkpoint.cookies.filter((c: any) => {
+          if (isDomainRevoked(c?.domain || '')) return false;
           const key = `${c.name}|${c.domain}|${c.path || '/'}`;
           const notExpired = !c.expires || c.expires < 0 || c.expires > nowSec;
           return !liveKeys.has(key) && notExpired;
@@ -2416,8 +3624,16 @@ ${content}`;
         }
       }
 
-      const originsMap = checkpoint.origins;
-      if (!originsMap || typeof originsMap !== 'object' || Object.keys(originsMap).length === 0) return;
+      const rawOriginsMap = checkpoint.origins;
+      if (!rawOriginsMap || typeof rawOriginsMap !== 'object' || Object.keys(rawOriginsMap).length === 0) return;
+
+      const originsMap: Record<string, any> = {};
+      for (const [originKey, originVal] of Object.entries(rawOriginsMap)) {
+        if (!isDomainRevoked(originKey)) {
+          originsMap[originKey] = originVal;
+        }
+      }
+      if (Object.keys(originsMap).length === 0) return;
 
       if (typeof this.page.evaluateOnNewDocument === 'function') {
         await this.page

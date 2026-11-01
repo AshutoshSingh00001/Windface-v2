@@ -8,7 +8,8 @@ export { calculatePngLuminance } from '../png';
 export function getComputerTools(
   desktop: Sandbox,
   onSendImage?: (buffer: Buffer, caption?: string) => Promise<void> | void,
-  options?: { allowDelivery?: boolean }
+  options?: { allowDelivery?: boolean },
+  onSendFile?: (buffer: Buffer, fileName: string, mimeType?: string, caption?: string) => Promise<void> | void
 ): any {
   return {
     mouse_move: tool({
@@ -111,10 +112,49 @@ Please fix the Blender script lighting and camera, re-render, and resend.`;
         }
       }
     }),
-    finish: tool({
-      description: 'Call this when the task is fully complete.',
+    send_sandbox_file: tool({
+      description: 'Send ANY file format (.pdf, audio, video, document, zip, spreadsheet, csv, etc.) created or downloaded in the sandbox directly to the user in Chat and Telegram! Always use this when the user requests a report, PDF, audio note, video render, data export, or downloaded document.',
       inputSchema: z.object({
-        summary: z.string().describe('A summary of what was accomplished.')
+        filePath: z.string().describe('Absolute file path in sandbox, e.g. /home/user/document.pdf or /home/user/recording.mp3'),
+        fileName: z.string().optional().describe('Optional custom display filename (e.g. "Report.pdf", "Output.mp4")'),
+        caption: z.string().optional().describe('Optional message caption or description for the file')
+      }),
+      execute: async ({ filePath, fileName, caption }: { filePath: string; fileName?: string; caption?: string }) => {
+        try {
+          const raw = await desktop.files.read(filePath, { format: 'bytes' });
+          const buf = Buffer.from(raw);
+          if (buf.length === 0) {
+            return `Error: File "${filePath}" is empty (0 bytes). Ensure file generation or download completed before sending.`;
+          }
+          const actualName = fileName || filePath.split('/').pop() || 'document.dat';
+          const ext = actualName.split('.').pop()?.toLowerCase() || '';
+          let mime = 'application/octet-stream';
+          if (ext === 'pdf') mime = 'application/pdf';
+          else if (['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'].includes(ext)) mime = `audio/${ext === 'mp3' ? 'mpeg' : ext}`;
+          else if (['mp4', 'webm', 'mov', 'mkv'].includes(ext)) mime = `video/${ext === 'mov' ? 'quicktime' : ext}`;
+          else if (['csv', 'txt', 'log'].includes(ext)) mime = `text/${ext === 'csv' ? 'csv' : 'plain'}`;
+          else if (['zip', 'gz', 'tar', 'rar', '7z'].includes(ext)) mime = 'application/zip';
+          else if (['json', 'geojson'].includes(ext)) mime = 'application/json';
+
+          if (onSendFile) {
+            await onSendFile(buf, actualName, mime, caption);
+            return `Successfully delivered file "${actualName}" (${buf.length} bytes, ${mime}) to the user in chat and Telegram.`;
+          }
+          return `Error: Read file "${actualName}" (${buf.length} bytes), but no file delivery handler was configured.`;
+        } catch (err: any) {
+          return `Failed to send file "${filePath}": ${err.message || err}`;
+        }
+      }
+    }),
+    finish: tool({
+      description:
+        'Call this when the task is fully complete. CRITICAL: The "summary" string is displayed directly to the user as your final chat response! Always include the actual results, fetched items, headlines, links, or briefing details directly inside "summary" — NEVER write a vague meta-statement like "delivered the brief" without including the brief itself.',
+      inputSchema: z.object({
+        summary: z
+          .string()
+          .describe(
+            'The complete, user-facing response detailing what was accomplished AND containing any fetched information, headlines, links, or results requested by the user.'
+          )
       }),
       execute: async ({ summary }: { summary: string }) => {
         return summary || 'Task completed';
@@ -165,7 +205,7 @@ Please fix the Blender script lighting and camera, re-render, and resend.`;
           const deliver = (options?.allowDelivery !== false) && !isSuppressed;
           if (deliver) {
             if (onSendImage) {
-              await onSendImage(buf, caption || '📸 Desktop Screenshot');
+              await onSendImage(buf, caption);
             }
             return `Screenshot captured and delivered to the user successfully (${buf.length} bytes).`;
           } else {

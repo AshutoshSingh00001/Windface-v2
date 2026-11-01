@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { tool } from 'ai';
 import { BrowserManager, type BatchActionStep } from '../browser';
+import {
+  registerAgentWebsiteLogin,
+  lookupWebsiteCredentialsForDomain,
+} from '../dashboard_store';
 
 export function getBrowserTools(browserManager: BrowserManager, options?: { allowDelivery?: boolean }) {
   return {
@@ -187,6 +191,133 @@ export function getBrowserTools(browserManager: BrowserManager, options?: { allo
           return `Error extracting QR code: ${err.message}`;
         }
       }
+    }),
+
+    register_website_login: tool({
+      description:
+        'Register and persist a confirmed website login and its fixed login credentials into Supabase & the Control Center ("Website Logins & Browser Sessions"). Call this tool IMMEDIATELY after you successfully log into any website (government portals, e-commerce, utilities, SaaS). Pass fixed credentials (`username`, `email`, `phone`, and `password` for password-based sites) so Windface can automatically recall them from Supabase if the website logs out later. STRICT RULE: NEVER store or pass an OTP, SMS code, or email verification code in `password`! For OTP-based sites, set `authMethod: "otp_only"` and only store `phone`, `email`, or `username`.',
+      inputSchema: z.object({
+        domain: z
+          .string()
+          .describe('The website domain or URL where login succeeded (e.g. "incometax.gov.in", "epfindia.gov.in", "flipkart.com", "blinkit.com").'),
+        siteName: z
+          .string()
+          .optional()
+          .describe('Human-readable website name (e.g. "Income Tax Portal", "EPFO Member Portal", "Flipkart", "Blinkit").'),
+        authMethod: z
+          .enum(['password', 'otp_only', 'session'])
+          .optional()
+          .describe('Login method used: "password" (fixed password login — stores password for auto-relogin) or "otp_only" (OTP/verification code login — stores only fixed identifier like phone/email/username, NEVER stores the OTP).'),
+        username: z
+          .string()
+          .optional()
+          .describe('Fixed username, User ID, PAN, UAN, or login ID used to sign in, if applicable.'),
+        phone: z
+          .string()
+          .optional()
+          .describe('The phone number used to log in or associated with the account (e.g. "+91 8507979032" or "9263869060"), if known.'),
+        email: z
+          .string()
+          .optional()
+          .describe('The email address used to log in or associated with the account, if known.'),
+        password: z
+          .string()
+          .optional()
+          .describe('The fixed account password ONLY for password-based logins. NEVER pass a 4-8 digit OTP, SMS verification code, or email verification code here!'),
+        loginUrl: z
+          .string()
+          .optional()
+          .describe('Optional direct login page URL for faster auto-relogin when session expires.'),
+        accountName: z
+          .string()
+          .optional()
+          .describe('The account holder name or profile name shown on the website (e.g. "Rishi", "Ashutosh Singh"), if known.'),
+        userId: z
+          .string()
+          .optional()
+          .describe('Optional account ID or profile ID displayed on the page.'),
+        notes: z
+          .string()
+          .optional()
+          .describe('Optional login notes (e.g. "Uses PAN as User ID").')
+      }),
+      execute: async ({
+        domain,
+        siteName,
+        authMethod,
+        username,
+        phone,
+        email,
+        password,
+        loginUrl,
+        accountName,
+        userId,
+        notes
+      }: {
+        domain: string;
+        siteName?: string;
+        authMethod?: 'password' | 'otp_only' | 'session';
+        username?: string;
+        phone?: string;
+        email?: string;
+        password?: string;
+        loginUrl?: string;
+        accountName?: string;
+        userId?: string;
+        notes?: string;
+      }) => {
+        try {
+          const fallbackDomain = domain || browserManager.getCurrentUrl() || '';
+          const registered = registerAgentWebsiteLogin({
+            domainOrUrl: fallbackDomain,
+            siteName,
+            authMethod,
+            username,
+            phone,
+            email,
+            password,
+            loginUrl,
+            accountName,
+            userId,
+            notes
+          });
+          if (browserManager.isOpen()) {
+            await browserManager.getSavedWebsiteLogins().catch(() => null);
+            await browserManager.checkpointSessionBeforePause().catch(() => {});
+          }
+          if (!registered) {
+            return `Error: Could not normalize website domain from "${fallbackDomain}".`;
+          }
+          const credSummary = registered.hasPassword
+            ? 'Saved fixed identifier + password to Supabase for automatic re-login.'
+            : 'Saved fixed account identifier to Supabase (OTP excluded per security policy).';
+          return `Successfully registered active website login for ${registered.siteName} (${registered.domain}) in Control Center & Supabase: ${registered.accountHint}. ${credSummary}`;
+        } catch (err: any) {
+          return `Error registering website login: ${err.message}`;
+        }
+      }
+    }),
+
+    lookup_website_credentials: tool({
+      description:
+        'Look up saved website login credentials (username, email, phone, password, loginUrl) from Supabase for a specific domain or website when you encounter a logged-out page or sign-in screen.',
+      inputSchema: z.object({
+        domainOrQuery: z
+          .string()
+          .optional()
+          .describe('The website domain, URL, or name to look up (e.g. "incometax.gov.in", "epfindia.gov.in", "flipkart.com"). Leave empty to list all saved website credentials.')
+      }),
+      execute: async ({ domainOrQuery }: { domainOrQuery?: string }) => {
+        try {
+          const target = domainOrQuery || browserManager.getCurrentUrl() || '';
+          const res = lookupWebsiteCredentialsForDomain(target);
+          return res.formattedSummary;
+        } catch (err: any) {
+          return `Error looking up website credentials: ${err.message}`;
+        }
+      }
     })
   };
 }
+
+

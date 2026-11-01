@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "description": "Windface - E2B Desktop Agent",
   "scripts": {
-    "dev": "tsx e2b-agent/src/telegram_bot.ts",
+    "dev": "tsx e2b-agent/src/fast_boot.mjs",
     "build": "tsc --project e2b-agent/tsconfig.json --noEmit",
-    "start": "tsx e2b-agent/src/telegram_bot.ts",
+    "start": "tsx e2b-agent/src/fast_boot.mjs",
     "start:bot": "tsx e2b-agent/src/telegram_bot.ts",
     "test": "tsx e2b-agent/test_agent.ts"
   },

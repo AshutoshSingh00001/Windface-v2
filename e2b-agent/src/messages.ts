@@ -96,6 +96,11 @@ export function normalizeModelMessages(messages: any[]): ModelMessage[] {
     } else if (role === 'tool') {
       const rawParts = Array.isArray(raw.content) ? raw.content : [raw.content];
       const validResults: any[] = [];
+      const MAX_TOOL_RESULT_CHARS = 15000;
+      const clampText = (txt: string): string =>
+        txt.length > MAX_TOOL_RESULT_CHARS
+          ? `${txt.slice(0, MAX_TOOL_RESULT_CHARS)}\n...[truncated tool output from ${txt.length} chars]`
+          : txt;
 
       for (const p of rawParts) {
         if (!p || typeof p !== 'object') continue;
@@ -106,12 +111,29 @@ export function normalizeModelMessages(messages: any[]): ModelMessage[] {
         let output = p.output;
         if (!output || typeof output !== 'object' || !output.type) {
           const val = p.output !== undefined ? p.output : (p.result !== undefined ? p.result : (p.error !== undefined ? p.error : ''));
-          output = typeof val === 'string' ? { type: 'text', value: val } : { type: 'json', value: val !== undefined ? val : null };
+          if (typeof val === 'string') {
+            output = { type: 'text', value: clampText(val) };
+          } else {
+            const jsonStr = JSON.stringify(val !== undefined ? val : null);
+            output =
+              jsonStr && jsonStr.length > MAX_TOOL_RESULT_CHARS
+                ? { type: 'text', value: clampText(jsonStr) }
+                : { type: 'json', value: val !== undefined ? val : null };
+          }
         } else if (output.type === 'text') {
+          const rawStr = typeof output.value === 'string' ? output.value : String(output.value ?? '');
           output = {
             type: 'text',
-            value: typeof output.value === 'string' ? output.value : String(output.value ?? '')
+            value: clampText(rawStr)
           };
+        } else if (output.type === 'json') {
+          const jsonStr = JSON.stringify(output.value ?? null);
+          if (jsonStr && jsonStr.length > MAX_TOOL_RESULT_CHARS) {
+            output = {
+              type: 'text',
+              value: clampText(jsonStr)
+            };
+          }
         }
 
         validResults.push({
@@ -267,6 +289,30 @@ export function compactHistoryForAgent(messages: ModelMessage[], maxTurns = 8): 
           if (summary) {
             textParts.push(`Task Completed. Status: ${summary}`);
           }
+        }
+
+        const askUserCall = msg.content.find(
+          (c: any) => c && c.type === 'tool-call' && c.toolName === 'ask_user'
+        );
+        if (askUserCall) {
+          const askInput = (askUserCall as any).input || (askUserCall as any).args || {};
+          const qText = String(askInput.question || '').trim();
+          const opts = Array.isArray(askInput.options) && askInput.options.length > 0
+            ? ` (Options offered: ${askInput.options.join(' | ')})`
+            : '';
+          if (qText) {
+            textParts.push(`Asked user: ${qText}${opts}`);
+          }
+        }
+
+        const askPromptPart = msg.content.find(
+          (c: any) => c && c.type === 'ask_user_prompt' && c.question
+        );
+        if (askPromptPart && textParts.length === 0) {
+          const opts = Array.isArray((askPromptPart as any).options) && (askPromptPart as any).options.length > 0
+            ? ` (Options offered: ${(askPromptPart as any).options.join(' | ')})`
+            : '';
+          textParts.push(`Asked user: ${(askPromptPart as any).question}${opts}`);
         }
 
         if (textParts.length > 0 || reasoningParts.length > 0) {

@@ -1,9 +1,29 @@
+import QRCode from 'qrcode';
 import { WINDFACE_LOGO_DATA_URI } from './windface_logo';
 
 export interface UpiRenderParams {
   upiUri: string;
   appChoice?: string;
   autoRedirect?: boolean;
+}
+
+export function generateQrSvg(text: string): string {
+  try {
+    const qr = QRCode.create(text, { errorCorrectionLevel: 'M' });
+    const size = qr.modules.size;
+    let path = '';
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (qr.modules.get(r, c)) {
+          path += `M${c + 4} ${r + 4}h1v1h-1z `;
+        }
+      }
+    }
+    const total = size + 8;
+    return `<svg viewBox="0 0 ${total} ${total}" class="w-full h-full" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${path}" fill="#18181b"/></svg>`;
+  } catch {
+    return '';
+  }
 }
 
 function escapeHtml(s: string): string {
@@ -76,6 +96,7 @@ export function renderWindfaceUpiPageHtml({
   const displayAmount = escAmount ? `₹${escAmount}` : 'UPI Payment';
 
   const escUpi = escapeHtml(cleanUri);
+  const qrSvg = generateQrSvg(cleanUri);
 
   return `<!DOCTYPE html>
 <html lang="en" class="scroll-smooth">
@@ -215,18 +236,81 @@ export function renderWindfaceUpiPageHtml({
         }
       </div>
 
-      <!-- Single Pink CTA Button: "Pay via UPI" -->
+      <!-- Choose UPI App (4 Buttons with Logos) -->
+      <div class="mb-5">
+        <div class="text-xs font-semibold text-zinc-500 mb-2.5">Select your payment app</div>
+        <div class="grid grid-cols-2 gap-2">
+          <!-- Google Pay -->
+          <a
+            href="${gpayUri}"
+            onclick="return handleAppLaunch(event, '${intentGpay}')"
+            class="flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-200/90 hover:border-pink-300 bg-white hover:bg-zinc-50 shadow-2xs transition-all duration-150 group"
+          >
+            <div class="w-7 h-7 rounded-lg bg-white border border-zinc-200/80 shadow-2xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <svg viewBox="0 0 24 24" class="w-4 h-4"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-zinc-900 group-hover:text-pink-600 transition-colors">Google Pay</span>
+          </a>
+
+          <!-- PhonePe -->
+          <a
+            href="${phonepeUri}"
+            onclick="return handleAppLaunch(event, '${intentPhonepe}')"
+            class="flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-200/90 hover:border-pink-300 bg-white hover:bg-zinc-50 shadow-2xs transition-all duration-150 group"
+          >
+            <div class="w-7 h-7 rounded-lg bg-white border border-zinc-200/80 shadow-2xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <svg viewBox="0 0 24 24" class="w-4.5 h-4.5 shrink-0" fill="#5f259f"><path d="M10.206 9.941h2.949v4.692c-.402.201-.938.268-1.34.268-1.072 0-1.609-.536-1.609-1.743V9.941zm13.47 4.816c-1.523 6.449-7.985 10.442-14.433 8.919C2.794 22.154-1.199 15.691.324 9.243 1.847 2.794 8.309-1.199 14.757.324c6.449 1.523 10.442 7.985 8.919 14.433zm-6.231-5.888a.887.887 0 0 0-.871-.871h-1.609l-3.686-4.222c-.335-.402-.871-.536-1.407-.402l-1.274.401c-.201.067-.268.335-.134.469l4.021 3.82H6.386c-.201 0-.335.134-.335.335v.67c0 .469.402.871.871.871h.938v3.217c0 2.413 1.273 3.82 3.418 3.82.67 0 1.206-.067 1.877-.335v2.145c0 .603.469 1.072 1.072 1.072h.938a.432.432 0 0 0 .402-.402V9.874h1.542c.201 0 .335-.134.335-.335v-.67z"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-zinc-900 group-hover:text-pink-600 transition-colors">PhonePe</span>
+          </a>
+
+          <!-- Paytm -->
+          <a
+            href="${paytmUri}"
+            onclick="return handleAppLaunch(event, '${intentPaytm}')"
+            class="flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-200/90 hover:border-pink-300 bg-white hover:bg-zinc-50 shadow-2xs transition-all duration-150 group"
+          >
+            <div class="w-7 h-7 rounded-lg bg-[#002970] shadow-2xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <svg viewBox="0 0 32 32" class="w-5 h-5"><text x="3" y="19" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="10" fill="#FFFFFF">Pay</text><text x="19" y="19" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="10" fill="#00BAF2">tm</text></svg>
+            </div>
+            <span class="text-xs font-semibold text-zinc-900 group-hover:text-pink-600 transition-colors">Paytm</span>
+          </a>
+
+          <!-- BHIM / Any UPI -->
+          <a
+            href="${escUpi}"
+            onclick="return handleUpiLaunch(event)"
+            class="flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-200/90 hover:border-pink-300 bg-white hover:bg-zinc-50 shadow-2xs transition-all duration-150 group"
+          >
+            <div class="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200/80 shadow-2xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <svg viewBox="0 0 32 32" class="w-4 h-4" fill="none"><path d="M15 7l7 9-7 9" stroke="#009746" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 7l7 9-7 9" stroke="#F47920" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-zinc-900 group-hover:text-pink-600 transition-colors">Any UPI App</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- QR Code Section for Camera Scanner -->
+      <div class="p-4 mb-6 rounded-2xl bg-zinc-50 border border-pink-100/90 flex flex-col items-center justify-center text-center">
+        <div class="w-44 h-44 bg-white p-2.5 rounded-xl border border-zinc-200/90 shadow-2xs">
+          ${qrSvg}
+        </div>
+        <div class="mt-2.5 text-xs font-semibold text-zinc-700">Scan QR with any UPI App</div>
+        <div class="text-[11px] text-zinc-400">Open GPay, PhonePe, Paytm, or Camera to scan</div>
+      </div>
+
+      <!-- Primary Pink CTA Button: "Pay via UPI" -->
       <div id="pay-action">
         <a
           href="${escUpi}"
           onclick="return handleUpiLaunch(event)"
           class="w-full min-h-[52px] py-3.5 px-6 rounded-2xl bg-pink-600 hover:bg-pink-500 active:bg-pink-700 active:scale-[0.99] text-white font-semibold text-base shadow-lg shadow-pink-600/25 transition-all duration-150 flex items-center justify-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 focus-visible:ring-offset-2"
         >
-          <span>Pay via UPI</span>
+          <span>Pay via Installed UPI App</span>
           <span aria-hidden="true" class="text-lg leading-none">→</span>
         </a>
         <p id="upi-status-text" class="mt-3 text-center text-xs text-zinc-500">
-          Tap the pink button above to open your UPI payment app.
+          Tap the pink button above to launch your UPI app, or scan the QR code.
         </p>
       </div>
     </section>
@@ -241,6 +325,23 @@ export function renderWindfaceUpiPageHtml({
   <script>
     var SCHEME_URI = ${JSON.stringify(targetScheme)};
     var INTENT_URI = ${JSON.stringify(targetIntent)};
+
+    function handleAppLaunch(evt, intentUri) {
+      var statusEl = document.getElementById('upi-status-text');
+      if (statusEl) {
+        statusEl.textContent = 'Opening selected app for payment...';
+        statusEl.className = 'mt-3 text-center text-xs font-medium text-pink-600';
+      }
+      var isAndroid = /Android/i.test(navigator.userAgent || '');
+      if (isAndroid && intentUri) {
+        setTimeout(function() {
+          if (!document.hidden) {
+            window.location.href = intentUri;
+          }
+        }, 450);
+      }
+      return true;
+    }
 
     function handleUpiLaunch(evt) {
       var statusEl = document.getElementById('upi-status-text');
@@ -285,7 +386,7 @@ export function renderWindfaceUpiPageHtml({
 }
 
 export function buildE2bUpiGatewayPy(): string {
-  return `# UPI_GATEWAY_V5
+  return `# UPI_GATEWAY_V6
 import http.server, socketserver, urllib.parse, base64, html, json
 
 PORT = 8090

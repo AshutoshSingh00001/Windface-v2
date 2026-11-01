@@ -1,103 +1,64 @@
-# Blinkit & Zomato Payments (`zpaykit/init`) Gateway Connectivity & Auto-Recovery Plan
+# Implementation Plan: IRCTC Booking & Browser Agent Reliability Fixes
 
-This plan resolves the network connection failure where Blinkit's embedded Zomato Payments iframe (`https://www.zomato.com/zpaykit/init`) fails to load on `https://blinkit.com/checkout`, preventing UPI QR code and payment link extraction.
+## 1. Root Cause Summary & Objectives
+Based on the Telegram bot log analysis (`telegram_messages` for chat `8871070243` on `2026-10-29`) and your preferences, we will resolve all five root causes that disrupted the IRCTC train booking flow:
 
----
+1. **IRCTC Payment Gateway Session Timeout & PrimeNG Gateway Selection (`browser.ts`, `rules.md`, `agent.ts`)**:
+   - **No Extra Pause on IRCTC Payment Screen**: Once the user has requested a train ticket booking or UPI payment, do not pause with `ask_user` on `https://www.irctc.co.in/nget/payment/bkgPaymentOptions` (since IRCTC's `nget` Angular app drops the transaction if the payment screen sits idle).
+   - **Default to Razorpay (under Multiple Payment Service) for UPI QR**: On IRCTC's payment page, check `Multiple Payment Service` first and select **Razorpay** (clicking the actual PrimeNG `.ui-radiobutton-box` / `input[type="radio"]` inside the Razorpay option container and verifying `.ui-state-active` before clicking `Pay & Book` once). If Razorpay is unavailable, fall back to **Paytm** or **BHIM/UPI**.
+   - **Single-Submission Guard on `Pay & Book`**: Never click `Pay & Book` repeatedly on the same IRCTC `txnId` once payment initiation has started, preventing `"Invalid Request. Transaction Dropped"`.
 
-## User Review & Critical Decisions
+2. **Prevent `1,048,576` Input Token Limit Crash (`browser.ts`, `messages.ts`, `supabase.ts`)**:
+   - **Cap `browser_eval` Return Payloads**: In `BrowserManager.evaluate()` (`/e2b-agent/src/browser.ts`), cap serialized return strings at `12,000` characters so accidental `outerHTML` / `innerText` dumps on SSR pages (like Juspay's 2.18 MB `window.ssr_payload`) never enter the conversation history.
+   - **Historical Tool-Result Truncation Guard**: In `normalizeModelMessages()` (`/e2b-agent/src/messages.ts`) and `saveMessage()` (`/e2b-agent/src/supabase.ts`), automatically truncate any `tool-result` text/JSON value exceeding `15,000` characters.
+   - **Clean Up Existing 2.1 MB Rows in `telegram_messages`**: Sanitize the two oversized `browser_eval` tool-result rows in Supabase for chat `8871070243` so historical queries never trigger HTTP 400 token overflows.
 
-> [!IMPORTANT]
-> The following architectural decisions have been confirmed based on your preferences:
+3. **Support `:has-text(...)` & `:contains(...)` Inside `browser_eval` (`browser.ts`)**:
+   - Inject an idempotent `Document.prototype.querySelector` / `Element.prototype.querySelector` / `querySelectorAll` wrapper inside `BrowserManager.evaluate()` that intercepts `:has-text("...")` and `:contains("...")` pseudo-selectors and resolves them via text matching instead of throwing `SyntaxError: '...:has-text(...)' is not a valid selector`.
 
-- **Confirmed Decision 1 — Nationwide India Proxy Routing with Direct Fallback**: Route payment gateway connections (`zomato.com`, `razorpay.com`, `juspay.in`, `payu.in`, `paytm.com`, `phonepe.com`) through fast nationwide India residential peers (`-cc-in` without strict city locking) with a tight 4-second connect timeout, and automatically fall back to a **direct TCP tunnel** (`socket.create_connection`) if the upstream proxy returns `403`/`407`/`502`/`522` or times out—eliminating `ERR_TUNNEL_CONNECTION_FAILED` inside payment iframes.
-- **Confirmed Decision 2 — Auto-Reload Checkout & Re-Submit "Proceed to Pay"**: Because `https://www.zomato.com/zpaykit/init` is initialized via a one-time form `POST` into `iframe[name="payment_widget"]`, a failed iframe (`chrome-error://chromewebdata/` or empty body) cannot recover passively. The browser engine will automatically detect dead/blank payment iframes, reload `/checkout` to re-trigger the `zpaykit/init` POST handshake, and if needed re-open the Cart drawer and click **Proceed to Pay** to initialize a fresh payment session.
+4. **Purge Stale `"Stop all actions on IRCTC"` Memory Directive & Harden Memory Extraction (`dashboard_store.ts`, `telegram_bot.ts`, `soul.md`)**:
+   - Remove the poisoned directive `"- Immediately stop all actions on IRCTC and halt the current booking task."` from `agentMemory` in `.windface-dashboard-store.json`, Supabase (`chat_id = 999998`), and `soul.md`.
+   - Add a filter in `appendAgentMemoryFact()` / `updateSoulLiveDirective()` and the mid-task steering classifier so temporary task-cancellation commands (*"stop"*, *"ruk jao"*, *"mat karo"*, *"cancel"*, *"halt"*) only stop the active task and are **never** saved as permanent cross-task rules.
 
----
-
-## 1. Overview & Core Concept
-
-- **What It Does**: Ensures 100% reliable loading and interaction with embedded cross-origin payment gateways (specifically Blinkit's Zomato Payments `zpaykit/init` widget) inside the E2B sandbox browser so the agent can select UPI, generate the QR code, and deliver the standalone scannable QR card + one-tap payment deep links in Telegram.
-- **Target Audience / Persona**: Users completing end-to-end quick-commerce and e-commerce checkouts via Telegram who require instant, dependable UPI QR and payment link generation without proxy tunnel drops.
-- **Key Value**: Eliminates blank payment widgets and `zomato.com` connection failures by combining resilient multi-path proxy tunneling (City Peer → Nationwide India Peer → Direct Socket Fallback) with self-healing checkout iframe recovery.
-
----
-
-## 2. User Experience & Visual Design
-
-- **Key User Flows**:
-  1. **Checkout & Gateway Initialization**: When the agent reaches `https://blinkit.com/checkout` (with confirmed items and delivery address), the local proxy bridge routes `www.zomato.com` traffic through the fastest available nationwide Indian peer or direct fallback so `zpaykit/init` renders immediately.
-  2. **Automatic Dead-Iframe Recovery**: If the sandbox browser tab was previously stuck on a checkout page with a crashed `payment_widget` iframe (`chrome-error://chromewebdata/`), the agent automatically reloads the checkout flow and re-triggers **Proceed to Pay** without manual user intervention.
-  3. **UPI QR Extraction & Delivery**: Once `zpaykit/init` renders payment options, the autonomous poller selects **UPI / Generate QR**, decodes the QR code, and sends the high-contrast standalone QR image and clickable payment links (`Tap to Pay`, `Google Pay`, `PhonePe`, `Paytm`) to Telegram.
-
-- **Visual Identity & Theme**:
-  - *Aesthetic Direction*: High-trust fintech payment card presentation in Telegram paired with clean, real-time step telemetry.
-  - *Color Palette & Mood*: Deep slate backgrounds (`--background: #0f172a`, `--card: #1e293b`), emerald confirmation accents (`--primary: #10b981`), and pure white QR quiet zones (`#ffffff`) for instant camera recognition.
-  - *Typography & Hierarchy*: Clean sans-serif labels (`Inter`) paired with monospace (`JetBrains Mono`) for rupee amounts (`₹263`), merchant VPAs, and UPI reference IDs.
-  - *Interactive Feedback & Motion*: Concise Telegram progress updates (`🔄 Recovering Zomato payment gateway iframe...`, `🔍 Extracting UPI QR code & payment link...`) followed by immediate photo + deep-link button delivery.
+5. **Official IRCTC Default & Strict Current-Request Passenger Details (`rules.md`, `agent.ts`)**:
+   - Always use the official IRCTC portal (`https://www.irctc.co.in/nget/train-search`) for Indian Railways bookings unless the user explicitly asks for another site (like ConfirmTkt), avoiding unexpected third-party OTA convenience fees (`₹419` vs `₹305.85`).
+   - Strictly bind passenger name, age, gender, and contact phone number from the **current booking prompt** (e.g., `Gyanvi Singh`, `8507979032`) rather than overwriting them with the account holder's default profile name/phone.
 
 ---
 
-## 3. Key Product Decisions & Trade-Offs
+## 2. Planned File & Database Changes
 
-- **Decision 1: True Multi-Tier Tunnel Fallback in Proxy Bridge (`V7`)**
-  - *Chosen Approach*: Upgrade the in-sandbox Python proxy bridge (`127.0.0.1:8888`) so that:
-    1. Payment gateway and checkout domains (`zomato.com`, `razorpay.com`, `juspay.in`, `payu.in`, `billdesk.com`) bypass slow city-locked residential peers (`-city-patna`) and immediately use low-latency nationwide India peers (`-cc-in`) with a 4-second connect timeout.
-    2. If Oxylabs returns any non-200 response (`403`, `407`, `502`, `522`) or times out on `CONNECT host:port`, the proxy bridge immediately establishes a **direct TCP connection** (`socket.create_connection((target_host, target_port))`) and returns `HTTP/1.1 200 Connection Established` to Chrome instead of returning `502 Bad Gateway`.
-  - *Why*: Previously, when the Patna residential peer dropped or Oxylabs rejected `www.zomato.com:443`, the proxy bridge returned `502 Bad Gateway`, causing Chrome to abort the `zpaykit/init` iframe with `ERR_TUNNEL_CONNECTION_FAILED`.
-  - *Alternatives Considered*: Strict proxy-only mode without direct fallback leaves checkout permanently broken whenever a residential exit node drops TLS connections to `zomato.com`.
+### A. `/e2b-agent/src/browser.ts`
+- **`BrowserManager.evaluate(script)`**:
+  - Inject a lightweight helper before evaluating `script` that patches `querySelector` and `querySelectorAll` when a selector contains `:has-text(` or `:contains(`, matching visible/DOM elements whose normalized text includes the target string.
+  - Truncate the returned string result to a maximum of `12,000` characters with a clear suffix `...[truncated browser_eval output from N chars]`.
+- **`BrowserManager.checkoutAndExtractQr(timeoutMs)`**:
+  - Add first-class support for IRCTC (`irctc.co.in/nget/payment/bkgPaymentOptions`) and Razorpay modal/redirect frames:
+    - If on IRCTC's payment options screen, automatically select `Multiple Payment Service`, click the PrimeNG radio button (`.ui-radiobutton-box`) for **Razorpay** (or Paytm/BHIM UPI if Razorpay is not present), wait `400ms` for `.ui-state-active`, and click the enabled `Pay & Book` button **once**.
+    - Once inside the Razorpay checkout modal/page, select **UPI / QR** (`Show QR` / `UPI QR`) and extract the standalone UPI QR code and deep links.
 
-- **Decision 2: Self-Healing POST Iframe Recovery on `/checkout`**
-  - *Chosen Approach*: Add automatic health inspection for `iframe[name="payment_widget"]` and `iframe[src*="zpaykit"]`. If the iframe URL is `chrome-error://chromewebdata/`, `about:blank`, or its DOM body remains empty / displays an error message (`connection failed`, `something went wrong`, `retry`), automatically reload `/checkout` and, if needed, re-click the Cart button and **Proceed to Pay** button to re-post the payment initialization payload.
-  - *Why*: Blinkit's checkout widget submits an authenticated POST request to `https://www.zomato.com/zpaykit/init`. Simply waiting on a page whose iframe already failed will never re-send the POST payload unless `/checkout` or **Proceed to Pay** is re-triggered.
-  - *Alternatives Considered*: Opening `https://www.zomato.com/zpaykit/init` directly in a new tab via `GET` fails because `zpaykit/init` requires the signed POST payload from Blinkit's parent checkout page.
+### B. `/e2b-agent/src/messages.ts` & `/e2b-agent/src/supabase.ts`
+- **`normalizeModelMessages()` & `saveMessage()`**:
+  - Enforce a `MAX_TOOL_RESULT_CHARS = 15000` cap on `tool-result` outputs both when saving to Supabase and when normalizing loaded messages for the LLM.
+
+### C. `/e2b-agent/src/dashboard_store.ts`, `/e2b-agent/src/agent.ts`, & `/e2b-agent/soul.md`
+- **`appendAgentMemoryFact()` & `updateSoulLiveDirective()`**:
+  - Reject ephemeral stop/halt/abort directives (e.g. matching `/\b(?:stop\s+all\s+actions|halt\s+the\s+current|immediately\s+stop|ruk\s+jao|mat\s+karo|cancel\s+current)\b/i`) from being persisted into permanent `agentMemory` or `soul.md`.
+  - Automatically strip any existing lines matching that stale IRCTC stop directive from stored memory on load/sync.
+
+### D. `/e2b-agent/rules.md` & `/e2b-agent/src/agent.ts`
+- Add **Section 11: Indian Railways (IRCTC) Booking & Razorpay UPI Fast-Path Rules**:
+  - Always use official `irctc.co.in` unless another platform is explicitly requested by the user.
+  - Always use the exact passenger name(s), age, gender, berth preference, and mobile number specified in the current booking request.
+  - Do **not** pause with `ask_user` on the IRCTC payment gateway screen (`bkgPaymentOptions`)—immediately select `Multiple Payment Service` -> **Razorpay** (via its `.ui-radiobutton-box`), click `Pay & Book` once, and extract the UPI QR code & payment links before IRCTC's transaction timer expires.
+
+### E. Supabase Data Cleanup (`telegram_messages` & `agent_memory`)
+- Truncate the two `>2.1 MB` `browser_eval` tool-result rows in `telegram_messages` for `chat_id = 8871070243`.
+- Clean the stale `"Immediately stop all actions on IRCTC"` line from `agent_memory` in Supabase (`chat_id = 999998`) and `.windface-dashboard-store.json`.
 
 ---
 
-## 4. Technical Architecture & Data Strategy
-
-### Architecture & Component Diagram
-
-```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                   Blinkit Checkout Page (/checkout)                        │
-│   Parent Frame (blinkit.com)  ───(Signed Form POST)──►  iframe[name=       │
-│                                                         "payment_widget"]  │
-│                                                         (zomato.com/       │
-│                                                          zpaykit/init)     │
-└──────────────────┬─────────────────────────────────────────────┬───────────┘
-                   │                                             │
-                   ▼                                             ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│            Self-Healing Checkout & Iframe Recovery (BrowserManager)        │
-│  ┌────────────────────────────────────┐  ┌───────────────────────────────┐ │
-│  │ Broken Iframe Detector             │  │ Zomato Payment Widget Driver  │ │
-│  │ • Detects chrome-error:// or blank │  │ • Expands UPI / QR section    │ │
-│  │ • Auto-reloads /checkout           │  │ • Clicks Generate QR / Pay    │ │
-│  │ • Re-submits Cart → Proceed to Pay │  │ • Decodes Canvas/Img/DOM URI  │ │
-│  └────────────────────────────────────┘  └───────────────────────────────┘ │
-└──────────────────────────────────────┬─────────────────────────────────────┘
-                                       │
-                                       ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│            In-Sandbox Smart Proxy Bridge V7 (127.0.0.1:8888)               │
-│  ┌─────────────────────────┐   ┌───────────────────────┐   ┌─────────────┐ │
-│  │ Tier 1: City Peer       │──►│ Tier 2: Nationwide IN │──►│ Tier 3:     │ │
-│  │ (-cc-in-city-patna)     │   │ (-cc-in Fast Pool)    │   │ Direct TCP  │ │
-│  │ (Skipped for zomato.com)│   │ (Primary for Gateways)│   │ Fallback    │ │
-│  └─────────────────────────┘   └───────────────────────┘   └─────────────┘ │
-└────────────────────────────────────────────────────────────────────────────┘
-```
-
-### Data Model & State
-
-- **Gateway Domain Classification**: Set of payment/checkout host suffixes (`zomato.com`, `zpaykit`, `razorpay.com`, `juspay.in`, `payu.in`, `paytm.com`, `phonepe.com`, `billdesk.com`) that prioritize low-latency nationwide Indian routing (`-cc-in`) followed by direct TCP socket fallback.
-- **Payment Iframe Health State**: Tracks whether `<iframe name="payment_widget">` on `blinkit.com/checkout` is in `healthy` (loaded `zomato.com/zpaykit` with interactive payment options), `loading` (spinner active), or `failed` (`chrome-error://chromewebdata/`, empty body after timeout, or error banner).
-
-### Interactive Component & State Mapping
-
-- **Smart Proxy Bridge (`generatePythonProxyScript` V7)**:
-  - *State Mutation*: Parses the target `host:port` from the incoming `CONNECT` or HTTP request line. If the host matches a payment gateway domain (`zomato.com`, etc.), skips single-city peer locking to avoid Patna peer bottlenecks, attempts nationwide India (`-cc-in`) with a 4s timeout, and if upstream fails for any reason, connects directly to `(target_host, target_port)` and sends `HTTP/1.1 200 Connection Established` so the browser tunnel never breaks.
-- **Checkout Iframe Auto-Recovery (`recoverBrokenCheckoutIframe`)**:
-  - *State Mutation*: Invoked automatically inside `checkoutAndExtractQr`, `navigate`, and `getStateSummary` when on `/checkout`. Inspects `iframe[name="payment_widget"]` and child frames. If `chrome-error://` or blank DOM is detected, refreshes the proxy bridge, reloads `/checkout`, waits for the POST iframe to populate, and if still unpopulated, clicks the Cart button (`div[class*="CartButton"]`) and clicks **Proceed to Pay** to initiate a fresh payment session.
-- **Zomato Payment Widget (`zpaykit`) UPI QR Selector**:
-  - *State Mutation*: Once `zpaykit/init` loads inside the iframe, automatically clicks any collapsed **UPI** / **Pay via UPI** / **Generate QR** / **Scan & Pay** option, waits for the QR `<canvas>` or `<img>` or `upi://pay` URI to appear, and triggers standalone QR PNG + deep-link delivery to Telegram.
+## 3. Verification Plan
+1. Run a one-shot cleanup script to sanitize the two 2.1 MB rows in `telegram_messages` and remove the stale IRCTC halt rule from `agentMemory` in Supabase and `.windface-dashboard-store.json`.
+2. Verify TypeScript compilation (`compile_applet`) and restart the service on port 3000.
+3. Send a summary notification of the completed IRCTC and browser agent fixes to Telegram chat `8871070243`.

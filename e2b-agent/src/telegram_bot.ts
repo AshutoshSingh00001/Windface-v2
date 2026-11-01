@@ -5,7 +5,24 @@ dotenv.config({ path: path.resolve(process.cwd(), '../.env') });
 dotenv.config({ path: path.resolve(process.cwd(), 'e2b-agent/.env') });
 process.env.AI_SDK_LOG_WARNINGS = 'false';
 import TelegramBot from 'node-telegram-bot-api';
-import { runAgentStep } from './agent';
+import {
+  runAgentStep,
+  getSoulPrompt,
+  isSandboxUnavailableError,
+  enqueueMidTaskSteering,
+  clearMidTaskSteering,
+  updateSoulLiveDirective,
+  clearSoulLiveDirectives,
+  beginMidTaskEvaluation,
+  setPreSuppliedOtp,
+  consumePreSuppliedOtp,
+  setPreSuppliedPhone,
+  consumePreSuppliedPhone,
+  extractUserSuppliedPhone,
+  extractUserSuppliedOtp,
+  type IncomingChatImage,
+} from './agent';
+import { type AskUserMeta } from './tools/ask_user_tool';
 import { Sandbox } from '@e2b/desktop';
 import {
   BrowserManager,
@@ -16,9 +33,83 @@ import {
   parseUpiDetails,
   type ScreenshotMeta,
 } from './browser';
-import { getSession, createSession, resetSession, saveMessage, getMessages } from './supabase';
+import {
+  getSession,
+  createSession,
+  resetSession,
+  saveMessage,
+  getMessages,
+  getPrimaryChatId,
+  getSupabaseContextSnapshot,
+  clearChatHistoryFromSupabase,
+} from './supabase';
 import { normalizeModelMessages } from './messages';
 import { renderWindfaceUpiPageHtml } from './upi_page';
+import { renderWindfaceDashboardHtml } from './dashboard_page';
+import { renderWindfaceHomepageHtml } from './homepage_page';
+import {
+  getVaultDocuments,
+  syncVaultWithSupabase,
+  upsertVaultDocument,
+  updateVaultPermission,
+  deleteVaultDocument,
+  buildVaultSystemPromptContext,
+  getAgentMemory,
+  syncAgentMemoryWithSupabase,
+  setAgentMemory,
+  clearAgentMemory,
+  appendAgentMemoryFact,
+  buildAgentMemorySystemPromptContext,
+  isSinglePhoneOrLightweightFactCard,
+  getOAuthIntegrations,
+  connectOAuthIntegration,
+  disconnectOAuthIntegration,
+  buildWebsiteLoginItems,
+  syncWebsiteLoginsWithSupabase,
+  upsertSavedWebsiteCredentials,
+  markDomainRevoked,
+  dismissRevokedDomain,
+  getHostBrowserCheckpoint,
+  addWebChatRichEvent,
+  getWebChatRichEvents,
+  clearWebChatRichEvents,
+  setLatestUserSharedImage,
+  getActiveWebChatId,
+  setActiveWebChatId,
+  syncConversationsWithSupabase,
+  syncChatThreadWithMessages,
+  setAiGeneratedChatThreadTitle,
+  getSortedChatThreads,
+  createNewChatThread,
+  renameChatThread,
+  togglePinChatThread,
+  deleteChatThreadMetadata,
+  getAgentNudges,
+  syncNudgesWithSupabase,
+  upsertAgentNudge,
+  toggleAgentNudgeStatus,
+  recordAgentNudgeRun,
+  deleteAgentNudge,
+  getProactiveConfig,
+  updateProactiveConfig,
+  recordProactiveCheckIn,
+  markProactiveSlotEvaluated,
+  buildNudgesSystemPromptContext,
+  parseNaturalNudgeSchedule,
+  formatWeeklyDaysLabel,
+  formatFixedScheduleLabel,
+} from './dashboard_store';
+import {
+  syncComposioConnectedAccounts,
+  checkComposioSingleAppStatus,
+  getEnrichedIntegrationsList,
+  initiateComposioAppConnection,
+  disconnectComposioApp,
+  getComposioActionsForApp,
+  executeComposioAction,
+  renderComposioPopupAuthorizeHtml,
+  getComposioApiKey,
+} from './composio_service';
 import { generateText, type ModelMessage } from 'ai';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import http from 'node:http';
@@ -129,12 +220,17 @@ if (!isTest) {
   process.env.PROXY_CITY = (process.env.PROXY_CITY || 'patna').trim();
   process.env.PROXY_SESSION_ID = (process.env.PROXY_SESSION_ID || '7510343863').trim();
   process.env.PROXY_SESSTIME = (process.env.PROXY_SESSTIME || '30').trim();
+  process.env.COMPOSIO_API_KEY = (process.env.COMPOSIO_API_KEY || 'ck_p0q46BYQ9AsZThnBCEij').trim();
 }
 let token = (process.env.TELEGRAM_BOT_TOKEN || (isTest ? 'test-bot-token' : '')).trim();
 
+const lastOutboundTextByChat = new Map<number, { text: string; replyTo: number; sentAt: number }>();
+const lastOutboundPhotoByChat = new Map<number, { sig: string; sentAt: number }>();
+
 /**
  * Safe Telegram sendMessage wrapper that truncates text to 3,950 characters
- * (enforcing Telegram's character limits) and guards against rejected promises.
+ * (enforcing Telegram's character limits), deduplicates rapid identical outbound
+ * messages per chat, and guards against rejected promises.
  */
 export async function safeSendMessage(
   botInstance: TelegramBot,
@@ -144,11 +240,29 @@ export async function safeSendMessage(
 ): Promise<TelegramBot.Message | null> {
   try {
     const rawText = String(text ?? '');
-    if (!rawText.trim()) {
+    const trimmed = rawText.trim();
+    if (!trimmed) {
       return null;
     }
     // Enforce Telegram character limit: truncate text to 3,950 characters
     const safeText = rawText.length > 3950 ? rawText.slice(0, 3947) + '...' : rawText;
+    const replyTo = Number(options?.reply_to_message_id || 0);
+    const now = Date.now();
+    const prev = lastOutboundTextByChat.get(chatId);
+    if (
+      !isTest &&
+      prev &&
+      now - prev.sentAt < 6500 &&
+      (prev.text === trimmed || (replyTo > 0 && prev.replyTo === replyTo))
+    ) {
+      console.log(
+        `[Telegram] Suppressed duplicate outbound message to chatId ${chatId} (${
+          replyTo > 0 && prev.replyTo === replyTo ? `already replied to msg ${replyTo}` : 'identical text'
+        }).`
+      );
+      return null;
+    }
+    lastOutboundTextByChat.set(chatId, { text: trimmed, replyTo, sentAt: now });
     return await botInstance.sendMessage(chatId, safeText, options);
   } catch (err: any) {
     console.error(`[Telegram] safeSendMessage error (chatId: ${chatId}):`, err?.message || err);
@@ -157,8 +271,8 @@ export async function safeSendMessage(
 }
 
 /**
- * Safe Telegram sendPhoto wrapper that truncates photo captions to 1,000 characters
- * and guards against rejected promises.
+ * Safe Telegram sendPhoto wrapper that truncates photo captions to 1,000 characters,
+ * deduplicates rapid identical photo deliveries per chat, and guards against rejected promises.
  */
 export async function safeSendPhoto(
   botInstance: TelegramBot,
@@ -180,6 +294,28 @@ export async function safeSendPhoto(
       const rawCaption = String(safeOptions.caption);
       // Enforce Telegram photo caption limit: truncate captions to 1,000 characters
       safeOptions.caption = rawCaption.length > 1000 ? rawCaption.slice(0, 997) + '...' : rawCaption;
+    }
+
+    if (!isTest && isBufferOrTypedArray) {
+      const buf = Buffer.isBuffer(photo) ? photo : Buffer.from(photo as Uint8Array);
+      const midOffset = Math.max(0, Math.floor(buf.length / 2) - 24);
+      const photoSig = `${buf.length}:${buf.subarray(0, 24).toString('hex')}:${buf
+        .subarray(midOffset, midOffset + 24)
+        .toString('hex')}:${String(safeOptions.caption || '').trim()}`;
+      const now = Date.now();
+      const prevPhoto = lastOutboundPhotoByChat.get(chatId);
+      if (prevPhoto && prevPhoto.sig === photoSig && now - prevPhoto.sentAt < 8500) {
+        console.log(`[Telegram] Suppressed duplicate outbound photo to chatId ${chatId}.`);
+        return null;
+      }
+      lastOutboundPhotoByChat.set(chatId, { sig: photoSig, sentAt: now });
+      if (safeOptions.caption) {
+        lastOutboundTextByChat.set(chatId, {
+          text: String(safeOptions.caption).trim(),
+          replyTo: Number(safeOptions.reply_to_message_id || 0),
+          sentAt: now,
+        });
+      }
     }
 
     const isPng =
@@ -214,6 +350,28 @@ export async function safeSendPhoto(
   }
 }
 
+export async function safeSendDocument(
+  botInstance: TelegramBot,
+  chatId: number,
+  doc: string | Buffer | NodeJS.ReadableStream,
+  options?: TelegramBot.SendDocumentOptions,
+  fileOptions?: TelegramBot.FileOptions
+): Promise<TelegramBot.Message | null> {
+  try {
+    if (!doc || (typeof doc === 'string' && !doc.trim()) || ((Buffer.isBuffer(doc) || doc instanceof Uint8Array) && (doc as any).length === 0)) {
+      return null;
+    }
+    const safeOptions: TelegramBot.SendDocumentOptions = { ...options };
+    if (safeOptions.caption) {
+      safeOptions.caption = String(safeOptions.caption).slice(0, 1000);
+    }
+    return await (botInstance as any).sendDocument(chatId, doc, safeOptions, fileOptions);
+  } catch (err: any) {
+    console.error(`[Telegram] safeSendDocument error (chatId: ${chatId}):`, err?.message || err);
+    return null;
+  }
+}
+
 export function extractFirstUpiUri(text?: string | null): string | null {
   if (!text) return null;
   const m = String(text).match(/(upi:\/\/pay\?[^\s"'>)\]`]+)/i);
@@ -233,6 +391,39 @@ export async function sendStandaloneUpiQrCard(
     const gatewayBaseUrl = gatewayBaseUrlOverride || (await ensureE2bUpiGateway(desktop));
     const qrBuffer = await generateStandaloneQrPng(cleanUri);
     const caption = captionOverride || formatUpiPhotoCaption(cleanUri, gatewayBaseUrl);
+    const details = parseUpiDetails(cleanUri);
+    const links = buildUpiDeepLinkUrls(cleanUri, gatewayBaseUrl);
+
+    const qrDataUrl = `data:image/png;base64,${qrBuffer.toString('base64')}`;
+    addWebChatRichEvent({
+      chatId,
+      type: 'upi_qr',
+      imageDataUrl: qrDataUrl,
+      caption,
+      upiUri: cleanUri,
+      payUrl: links.payUrl,
+      gpayUrl: links.gpayUrl,
+      phonepeUrl: links.phonepeUrl,
+      paytmUrl: links.paytmUrl,
+      payeeName: details.payeeName,
+      payeeVpa: details.payeeVpa,
+      amount: details.amount,
+    });
+    await saveMessage(chatId, 'assistant', [
+      {
+        type: 'assistant_upi_qr',
+        imageDataUrl: qrDataUrl,
+        caption,
+        upiUri: cleanUri,
+        payUrl: links.payUrl,
+        gpayUrl: links.gpayUrl,
+        phonepeUrl: links.phonepeUrl,
+        paytmUrl: links.paytmUrl,
+        payeeName: details.payeeName,
+        payeeVpa: details.payeeVpa,
+        amount: details.amount,
+      },
+    ]);
 
     return await safeSendPhoto(botInstance, chatId, qrBuffer, {
       caption,
@@ -245,127 +436,143 @@ export async function sendStandaloneUpiQrCard(
 
 const isBotStopped = process.env.BOT_STOPPED === 'true';
 
-// Create a bot that uses fast, resilient polling to fetch new updates when token is configured
+/**
+ * Cleanly abort any existing singleton polling loop before starting a new one.
+ * NOTE: In `node-telegram-bot-api`, `TelegramBotPolling.prototype.stop({ cancel: true })`
+ * has a known bug where it cancels `_lastRequest` WITHOUT setting `this._abort = true`,
+ * causing `.finally()` to schedule a duplicate `_polling()` loop if `startPolling({ restart: true })`
+ * is called! Therefore, we NEVER call `startPolling({ restart: true })` on `polling_error`
+ * (since `_polling()` already retries automatically in `.finally()`), and when shutting down
+ * we explicitly set `_polling._abort = true` and clear `_pollingTimeout`.
+ */
+function forcefullyAbortPollingInstance(botInst: any): void {
+  try {
+    if (!botInst) return;
+    if (botInst._polling) {
+      botInst._polling._abort = true;
+      if (botInst._polling._pollingTimeout) {
+        clearTimeout(botInst._polling._pollingTimeout);
+        botInst._polling._pollingTimeout = null;
+      }
+    }
+    botInst.stopPolling({ cancel: true }).catch(() => {});
+  } catch {}
+}
+
+if ((globalThis as any).__windfaceBotInstance) {
+  forcefullyAbortPollingInstance((globalThis as any).__windfaceBotInstance);
+}
+
 export const bot = new TelegramBot(token || '000000000:unconfigured-token', {
   polling:
-    !isTest && Boolean(token) && !isBotStopped
+    !isTest && !isBotStopped && Boolean(token)
       ? {
-          interval: 300,
-          autoStart: true,
+          interval: 500,
+          autoStart: false,
           params: { timeout: 10 },
         }
       : false,
 });
-let isPollingActive = !isTest && Boolean(token) && !isBotStopped;
-let lastUpdateReceivedAt = Date.now();
-let isRestartingPolling = false;
+(globalThis as any).__windfaceBotInstance = bot;
+let isPollingActive = false;
 
-async function restartBotPolling(reason: string): Promise<void> {
-  if (isTest || !token || isRestartingPolling || process.env.BOT_STOPPED === 'true') return;
-  isRestartingPolling = true;
-  try {
-    console.log(`[Telegram Watchdog] Restarting polling (${reason})...`);
-    await bot.stopPolling().catch(() => {});
-    await new Promise((r) => setTimeout(r, 2500));
-    if (process.env.BOT_STOPPED === 'true') return;
-    if (!bot.isPolling()) {
-      await bot.startPolling();
+if (!isTest && !isBotStopped && token) {
+  (async () => {
+    try {
+      await bot.deleteWebHook().catch(() => {});
+      if (!bot.isPolling()) {
+        await bot.startPolling();
+      }
+      isPollingActive = true;
+      console.log('Telegram Bot is running with E2B Desktop and Supabase!');
+    } catch (err: any) {
+      console.error('[Telegram Polling Startup Error]:', err?.message || err);
     }
-    isPollingActive = true;
-    lastUpdateReceivedAt = Date.now();
-    console.log('[Telegram Watchdog] Polling restarted successfully.');
-  } catch (err: any) {
-    console.error('[Telegram Watchdog] Failed to restart polling:', err?.message || err);
-  } finally {
-    isRestartingPolling = false;
+  })();
+
+  const handleGracefulShutdown = () => {
+    forcefullyAbortPollingInstance(bot);
+  };
+  process.once('SIGINT', handleGracefulShutdown);
+  process.once('SIGTERM', handleGracefulShutdown);
+}
+
+let lastPollingErrorLogAt = 0;
+bot.on('polling_error', (err: any) => {
+  const msg = String(err?.message || err);
+  const now = Date.now();
+  // Throttle noisy polling error logs; node-telegram-bot-api's built-in _polling() loop
+  // automatically schedules the next poll in its .finally() block without needing startPolling({ restart: true }).
+  if (now - lastPollingErrorLogAt > 5000) {
+    lastPollingErrorLogAt = now;
+    console.error('[Telegram Polling Error]:', msg);
   }
+});
+
+function readJsonBody(req: http.IncomingMessage): Promise<any> {
+  return new Promise((resolve) => {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk.toString();
+    });
+    req.on('end', () => {
+      try {
+        resolve(body ? JSON.parse(body) : {});
+      } catch {
+        resolve({});
+      }
+    });
+    req.on('error', () => resolve({}));
+  });
+}
+
+function sendJson(res: http.ServerResponse, status: number, payload: any): void {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(JSON.stringify(payload));
 }
 
 if (!isTest) {
-  bot.on('polling_error', (err: any) => {
-    if (process.env.BOT_STOPPED === 'true') return;
-    const code = String(err?.code || '');
-    const msg = String(err?.message || err || '');
-    console.error('[Telegram Polling Error]:', code, msg);
-    if (msg.includes('409 Conflict')) {
-      // Back off cleanly so any stale request settles instead of spawning overlapping pollers
-      return;
-    }
-    if (code === 'EFATAL' || msg.includes('ETIMEDOUT') || msg.includes('ECONNRESET')) {
-      setTimeout(() => {
-        if (!bot.isPolling()) {
-          restartBotPolling(`polling_error: ${code || msg.slice(0, 60)}`).catch(() => {});
-        }
-      }, 3000);
-    }
-  });
-
-  // Self-healing watchdog: verify polling stays active if it ever drops
-  const watchdogInterval = setInterval(async () => {
-    if (!token || !isPollingActive || isRestartingPolling || process.env.BOT_STOPPED === 'true') return;
-    try {
-      if (!bot.isPolling()) {
-        await restartBotPolling('bot.isPolling() returned false');
-      }
-    } catch {}
-  }, 15000);
-  if (watchdogInterval.unref) watchdogInterval.unref();
-
-  if (isBotStopped) {
-    console.log('[Telegram Bot] BOT_STOPPED is true — Telegram bot polling is STOPPED.');
-  } else if (token) {
-    console.log('Telegram Bot is running and polling for updates...');
-  } else {
-    console.error('[Telegram Startup] Missing TELEGRAM_BOT_TOKEN in .env — waiting for TELEGRAM_BOT_TOKEN and E2B_API_KEY...');
-  }
-
-  // Watch for .env changes so proxy credentials & bot stop/start state hot-reload automatically
-  const envWatchInterval = setInterval(async () => {
-    reloadEnvFiles();
-    if (process.env.BOT_STOPPED === 'true') {
-      if (isPollingActive) {
-        isPollingActive = false;
-        await bot.stopPolling().catch(() => {});
-        console.log('[Telegram Bot] BOT_STOPPED=true detected — stopped Telegram polling.');
-      }
-      return;
-    }
-    if (isPollingActive) return;
-    const freshToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
-    if (freshToken) {
-      token = freshToken;
-      (bot as any).token = freshToken;
-      isPollingActive = true;
-      console.log('TELEGRAM_BOT_TOKEN detected! Starting Telegram Bot polling...');
-      try {
-        if (!bot.isPolling()) {
-          await bot.startPolling();
-        }
-        console.log('Telegram Bot is running and polling for updates...');
-      } catch (err: any) {
-        isPollingActive = false;
-        console.error('[Telegram] Failed to start polling:', err?.message || err);
-      }
-    }
-  }, 3000);
-  if (envWatchInterval.unref) envWatchInterval.unref();
-
+  reloadEnvFiles();
   const appPort = Number(process.env.DEFAULT_APP_PORT || 3000);
-  const healthServer = http.createServer((req, res) => {
+  const requestListener = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     try {
       const reqUrl = new URL(req.url || '/', 'http://localhost');
-      const acceptHeader = String(req.headers?.accept || '');
-      if (reqUrl.pathname === '/pay' || (reqUrl.pathname === '/' && acceptHeader.includes('text/html'))) {
-        const encodedUpi = reqUrl.searchParams.get('u') || '';
+      const pathname = reqUrl.pathname;
+
+      // 1. Serve static assets from /public/assets/...
+      if (pathname.startsWith('/assets/')) {
+        const safeRel = path.normalize(pathname).replace(/^(\.\.(\/|\\|$))+/, '');
+        const assetPath = path.resolve(process.cwd(), 'public', '.' + safeRel);
+        if (fs.existsSync(assetPath) && fs.statSync(assetPath).isFile()) {
+          const ext = path.extname(assetPath).toLowerCase();
+          const mime =
+            ext === '.png'
+              ? 'image/png'
+              : ext === '.jpg' || ext === '.jpeg'
+              ? 'image/jpeg'
+              : ext === '.svg'
+              ? 'image/svg+xml'
+              : ext === '.webp'
+              ? 'image/webp'
+              : 'application/octet-stream';
+          res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=3600' });
+          fs.createReadStream(assetPath).pipe(res);
+          return;
+        }
+      }
+
+      // 2. Serve UPI Deep-Link Gateway on /pay (or /?u=...)
+      const encodedUpi = reqUrl.searchParams.get('u') || '';
+      if (pathname === '/pay' || (pathname === '/' && encodedUpi)) {
         const appChoice = (reqUrl.searchParams.get('app') || 'upi').toLowerCase();
         let upiUri = '';
         if (encodedUpi) {
           try {
             upiUri = Buffer.from(encodedUpi, 'base64url').toString('utf-8').trim();
           } catch {}
-        } else if (reqUrl.pathname === '/') {
-          upiUri =
-            'upi://pay?pa=blinkit.payu@hdfcbank&pn=Blink%20Commerce%20Private%20Limited&tr=31400926414&tid=PPPL314009264142010262026086ad78108&am=74.00&cu=INR&tn=UPIIntent';
         }
 
         if (!upiUri || !upiUri.toLowerCase().startsWith('upi://')) {
@@ -379,12 +586,1125 @@ if (!isTest) {
           renderWindfaceUpiPageHtml({
             upiUri,
             appChoice,
-            autoRedirect: reqUrl.pathname === '/pay',
+            autoRedirect: pathname === '/pay',
           })
         );
         return;
       }
-    } catch {}
+
+      // 3. Dashboard API Endpoints
+      if (pathname === '/api/dashboard/chat' && req.method === 'GET') {
+        const primaryChatId = await getPrimaryChatId();
+        void syncConversationsWithSupabase();
+        const requestedChatId = Number(reqUrl.searchParams.get('chatId') || 0);
+        const chatId =
+          requestedChatId > 0
+            ? requestedChatId
+            : getActiveWebChatId(primaryChatId);
+
+        const snap = await getSupabaseContextSnapshot(chatId);
+        // Ensure primary chat is also indexed in threads on initial boot if threads list is empty
+        if (getSortedChatThreads().length === 0 && chatId !== primaryChatId) {
+          const primarySnap = await getSupabaseContextSnapshot(primaryChatId);
+          syncChatThreadWithMessages(primaryChatId, primarySnap.messages, primaryChatId);
+        }
+        const rawThreads = syncChatThreadWithMessages(chatId, snap.messages, primaryChatId);
+        const currentThreadMeta = rawThreads.find((t) => Number(t.chatId) === Number(chatId));
+        // STRICT TITLE GENERATION RULE:
+        // A chat thread is named ONLY ONCE based on its very FIRST user message.
+        // Once a title has been generated or set, never re-generate or overwrite it!
+        const needsInitialTitle =
+          currentThreadMeta &&
+          !currentThreadMeta.customTitle &&
+          !currentThreadMeta.aiGeneratedTitle &&
+          (!currentThreadMeta.title || currentThreadMeta.title === 'New Conversation') &&
+          snap.messages.some((m) => m.role === 'user');
+        if (needsInitialTitle) {
+          const userMsgs = snap.messages
+            .filter((m) => m.role === 'user')
+            .map((m) =>
+              typeof m?.content === 'string'
+                ? m.content
+                : Array.isArray(m?.content)
+                ? m.content
+                    .map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
+                    .filter(Boolean)
+                    .join(' ')
+                : ''
+            )
+            .map((t) => t.trim())
+            .filter((t) => t.length > 2 && !/^(?:hi|hey|hello|yo|ok|okay)$/i.test(t));
+          const firstUserMsg = userMsgs[0] || '';
+          if (firstUserMsg) {
+            void generateAndPersistAiConversationTitle(chatId, firstUserMsg, false);
+          }
+        }
+        const threads = rawThreads.map((t) => ({
+          ...t,
+          isRunning: activeUsers.has(Number(t.chatId)),
+          hasPendingQuestion: Boolean(pendingQuestionTextByChat.get(Number(t.chatId))),
+        }));
+
+        const activeUser =
+          snap.users.find((u) => Number(u.chat_id) === Number(chatId)) ||
+          snap.users.find((u) => u.sandbox_id);
+        const anyWarmSandboxId = Array.from(activeDesktops.values())[0]?.sandboxId;
+        const sandboxId =
+          activeDesktops.get(chatId)?.sandboxId ||
+          anyWarmSandboxId ||
+          activeUser?.sandbox_id ||
+          null;
+        const isRunning = activeUsers.has(chatId);
+        const latestStatus = latestStatusByChat.get(chatId) || '';
+        const pendingQuestion = pendingQuestionTextByChat.get(chatId) || '';
+        const pendingAskUser = pendingAskUserByChat.get(chatId) || null;
+        const liveUrl =
+          liveVncUrlByChat.get(chatId) ||
+          Array.from(liveVncUrlByChat.values())[0] ||
+          '';
+        const pendingUserMessage = pendingUserMessageByChat.get(chatId) || null;
+        const liveStepLogs = liveStepLogsByChat.get(chatId) || [];
+        const activeTask = activeTaskByChat.get(chatId) || '';
+        const queuedTasks = (messageQueues.get(chatId) || []).slice();
+        const messageReactions = messageReactionsByChat.get(chatId) || {};
+        sendJson(res, 200, {
+          chatId,
+          primaryChatId,
+          sandboxId,
+          isRunning,
+          activeTask,
+          queuedTasks,
+          messageReactions,
+          latestStatus,
+          pendingQuestion,
+          pendingAskUser,
+          liveUrl,
+          pendingUserMessage,
+          liveStepLogs,
+          messages: snap.messages,
+          richEvents: getWebChatRichEvents(chatId),
+          threads,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/chat/new' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const primaryChatId = await getPrimaryChatId();
+        if (getSortedChatThreads().length === 0) {
+          const primarySnap = await getSupabaseContextSnapshot(primaryChatId);
+          syncChatThreadWithMessages(primaryChatId, primarySnap.messages, primaryChatId);
+        }
+        const created = createNewChatThread(body?.title);
+        const threads = getSortedChatThreads().map((t) => ({
+          ...t,
+          isRunning: activeUsers.has(Number(t.chatId)),
+          hasPendingQuestion: Boolean(pendingQuestionTextByChat.get(Number(t.chatId))),
+        }));
+        sendJson(res, 200, {
+          ok: true,
+          chatId: created.chatId,
+          thread: created,
+          threads,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/chat/switch' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const targetChatId = Number(body?.chatId || 0);
+        if (!targetChatId || targetChatId <= 0) {
+          sendJson(res, 400, { error: 'Valid chatId is required.' });
+          return;
+        }
+        const activeChatId = setActiveWebChatId(targetChatId);
+        const threads = getSortedChatThreads().map((t) => ({
+          ...t,
+          isRunning: activeUsers.has(Number(t.chatId)),
+          hasPendingQuestion: Boolean(pendingQuestionTextByChat.get(Number(t.chatId))),
+        }));
+        sendJson(res, 200, {
+          ok: true,
+          chatId: activeChatId,
+          threads,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/chat/rename' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const targetChatId = Number(body?.chatId || 0);
+        const title = String(body?.title || '').trim();
+        if (!targetChatId || !title) {
+          sendJson(res, 400, { error: 'chatId and title are required.' });
+          return;
+        }
+        const updated = renameChatThread(targetChatId, title);
+        const threads = getSortedChatThreads().map((t) => ({
+          ...t,
+          isRunning: activeUsers.has(Number(t.chatId)),
+          hasPendingQuestion: Boolean(pendingQuestionTextByChat.get(Number(t.chatId))),
+        }));
+        sendJson(res, 200, {
+          ok: true,
+          thread: updated,
+          threads,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/chat/pin' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const targetChatId = Number(body?.chatId || 0);
+        if (!targetChatId) {
+          sendJson(res, 400, { error: 'chatId is required.' });
+          return;
+        }
+        const updated = togglePinChatThread(targetChatId);
+        const threads = getSortedChatThreads().map((t) => ({
+          ...t,
+          isRunning: activeUsers.has(Number(t.chatId)),
+          hasPendingQuestion: Boolean(pendingQuestionTextByChat.get(Number(t.chatId))),
+        }));
+        sendJson(res, 200, {
+          ok: true,
+          thread: updated,
+          threads,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/chat/delete' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const targetChatId = Number(body?.chatId || 0);
+        if (!targetChatId) {
+          sendJson(res, 400, { error: 'chatId is required.' });
+          return;
+        }
+        const primaryChatId = await getPrimaryChatId();
+        await clearChatHistoryFromSupabase(targetChatId).catch(() => {});
+        const result = deleteChatThreadMetadata(targetChatId, primaryChatId);
+        const threads = result.threads.map((t) => ({
+          ...t,
+          isRunning: activeUsers.has(Number(t.chatId)),
+          hasPendingQuestion: Boolean(pendingQuestionTextByChat.get(Number(t.chatId))),
+        }));
+        sendJson(res, 200, {
+          ok: true,
+          activeChatId: result.activeChatId,
+          threads,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/chat/send' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const rawText = String(body?.text || '').trim();
+        const isSlashNudge = /^\/(?:nudge|kairos)(?:\s+|$)/i.test(rawText);
+        const isSlashKairos = /^\/kairos(?:\s+|$)/i.test(rawText);
+        const isNudgeMode = Boolean(body?.nudgeMode) || isSlashNudge;
+        const incomingImage = parseIncomingImagePayload(
+          body?.imageDataUrl || body?.imageBase64,
+          body?.imageMimeType,
+          body?.imageName
+        );
+        const cleanedNudgeText = isSlashNudge
+          ? rawText.replace(/^\/(?:nudge|kairos)\s*/i, '').trim()
+          : rawText;
+        let text =
+          (isSlashNudge ? cleanedNudgeText : rawText) ||
+          (incomingImage
+            ? 'Please inspect this image I shared. Read all visible details, and if it is a document, ID card, address proof, or official record, save the details to my Vault.'
+            : '');
+        if (!text && !incomingImage) {
+          sendJson(res, 400, { error: 'Please type a task after /nudge.' });
+          return;
+        }
+        const primaryChatId = await getPrimaryChatId();
+        const chatId =
+          Number(body?.chatId) > 0
+            ? setActiveWebChatId(Number(body.chatId))
+            : getActiveWebChatId(primaryChatId);
+
+        let createdNudge: any = null;
+        let agentTaskDirective: string | undefined = undefined;
+        const displayUserText =
+          (isNudgeMode && cleanedNudgeText && !isSlashNudge
+            ? `/nudge ${cleanedNudgeText}`
+            : rawText) || text;
+        if (isNudgeMode && cleanedNudgeText && !cleanedNudgeText.startsWith('/')) {
+          await syncNudgesWithSupabase().catch(() => {});
+          const parsedSched = parseNaturalNudgeSchedule(cleanedNudgeText);
+          const isOneTime = isSlashKairos || parsedSched.nudgeType === 'one_time';
+          const shortTitle =
+            (parsedSched.cleanedTitleHint || cleanedNudgeText)
+              .replace(/^(?:every\s+day|daily|weekly|nudge\s*me\s*to|please|can\s+you)\s+/i, '')
+              .trim()
+              .slice(0, 64) || (isOneTime ? 'Nudge Schedule' : 'Repetitive Nudge Task');
+          createdNudge = upsertAgentNudge({
+            title: shortTitle.charAt(0).toUpperCase() + shortTitle.slice(1),
+            instruction: cleanedNudgeText,
+            nudgeType: isOneTime ? 'one_time' : 'recurring',
+            frequency: isOneTime ? 'once' : parsedSched.frequency,
+            daysOfWeek: parsedSched.daysOfWeek,
+            scheduledAt: isOneTime ? parsedSched.scheduledAt : undefined,
+            scheduledDateLabel: isOneTime ? parsedSched.scheduledDateLabel : undefined,
+            timesOfDay: parsedSched.timesOfDay,
+            category: isOneTime
+              ? 'Nudge Schedule'
+              : /irctc|train|flight|pnr|ticket/i.test(cleanedNudgeText)
+              ? 'Travel & IRCTC'
+              : /blinkit|zepto|swiggy|zomato|amazon|flipkart|order|milk|grocery|price/i.test(cleanedNudgeText)
+              ? 'Shopping & Price Watch'
+              : /gmail|email|calendar|slack|github|notion|youtube/i.test(cleanedNudgeText)
+              ? 'Workspace & Comms'
+              : parsedSched.frequency === 'weekly'
+              ? 'Weekly Routine'
+              : 'Daily Routine',
+            status: 'active',
+            createdBy: 'user',
+          });
+          const scheduleExplain = isOneTime
+            ? `Nudge Schedule for ${createdNudge.scheduledDateLabel || createdNudge.scheduledAt || createdNudge.timesOfDay.join(', ')} (expires and moves to Completed Nudge Schedules once done)`
+            : createdNudge.frequency === 'weekly'
+            ? `Weekly Nudge (${formatWeeklyDaysLabel(createdNudge.daysOfWeek)} at ${createdNudge.timesOfDay.join(', ')} IST)`
+            : `${createdNudge.frequency} Nudge at ${createdNudge.timesOfDay.join(', ')} IST`;
+          agentTaskDirective = `[NUDGES MODE — TASK REGISTERED (ID: ${createdNudge.id})]: ${cleanedNudgeText}\n\n(Note: "${createdNudge.title}" has been added to the user's Nudges page as a ${scheduleExplain}. If the title, schedule, or category should be refined, call \`nudge_create_repetitive_task\` with \`id: "${createdNudge.id}"\`. Confirm the exact schedule to the user${isOneTime ? ' (noting that it is a fixed-time Nudge Schedule for that appointed time and will move to Completed Nudge Schedules once completed)' : ', and execute the first check/run right now if applicable — making sure to include the actual fetched brief/results directly in your final response'}!)`;
+        }
+
+        const isStealthMode = Boolean(body?.stealthMode);
+
+        // Fire and process asynchronously just like incoming Telegram updates
+        processIncomingUserMessage(
+          chatId,
+          displayUserText,
+          undefined,
+          incomingImage,
+          false,
+          agentTaskDirective,
+          isStealthMode
+        ).catch((err) => {
+          console.error('[Dashboard Chat] Error processing message:', err);
+        });
+        sendJson(res, 200, {
+          ok: true,
+          chatId,
+          nudge: createdNudge,
+          message:
+            text === '/stop'
+              ? 'Stopping task and pausing sandbox...'
+              : text === '/reset'
+              ? 'Resetting session...'
+              : isNudgeMode
+              ? 'Nudge scheduled and sent to Windface agent.'
+              : incomingImage
+              ? 'Image sent to Windface agent for inspection.'
+              : 'Task sent to Windface agent.',
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/chat/screenshot' && (req.method === 'GET' || req.method === 'POST')) {
+        const primaryChatId = await getPrimaryChatId();
+        const requestedChatId = Number(reqUrl.searchParams.get('chatId') || 0);
+        const chatId = requestedChatId > 0 ? requestedChatId : getActiveWebChatId(primaryChatId);
+        const existingEvents = getWebChatRichEvents(chatId);
+        const latestPhoto = [...existingEvents].reverse().find((e) => e.type === 'photo' && e.imageDataUrl);
+        if (latestPhoto && reqUrl.searchParams.get('force') !== '1') {
+          sendJson(res, 200, { ok: true, imageDataUrl: latestPhoto.imageDataUrl, cached: true });
+          return;
+        }
+        try {
+          let desktop = activeDesktops.get(chatId) || activeDesktops.get(primaryChatId);
+          if (!desktop) {
+            const savedId = (await getSession(chatId)) || (await getSession(primaryChatId));
+            if (savedId) {
+              desktop = await Sandbox.connect(savedId, {
+                timeoutMs: 30 * 60 * 1000,
+                lifecycle: { onTimeout: 'pause', autoResume: true },
+              } as any);
+              activeDesktops.set(chatId, desktop);
+              startHeartbeat(chatId, desktop);
+            }
+          }
+          if (!desktop) {
+            sendJson(res, 200, { ok: false, error: 'No active sandbox available.' });
+            return;
+          }
+          let browser = activeBrowsers.get(chatId) || activeBrowsers.get(primaryChatId);
+          let buf: Buffer | null = null;
+          if (browser && browser.isOpen()) {
+            buf = await browser.takeScreenshot(false, undefined, false).catch(() => null);
+          }
+          if (!buf) {
+            const rawBytes = await desktop.screenshot('bytes');
+            buf = Buffer.from(rawBytes);
+          }
+          const isPng = buf.length >= 4 && buf[0] === 0x89 && buf[1] === 0x50;
+          const dataUrl = `data:${isPng ? 'image/png' : 'image/jpeg'};base64,${buf.toString('base64')}`;
+          addWebChatRichEvent({
+            chatId,
+            type: 'photo',
+            imageDataUrl: dataUrl,
+          });
+          if (!activeUsers.has(chatId)) {
+            startIdleTimeout(chatId);
+          }
+          sendJson(res, 200, { ok: true, imageDataUrl: dataUrl });
+        } catch (err: any) {
+          sendJson(res, 200, { ok: false, error: err?.message || 'Screenshot capture failed.' });
+        }
+        return;
+      }
+
+      if (pathname === '/api/dashboard/logins' && req.method === 'GET') {
+        const chatId = await getPrimaryChatId();
+        const isExplicitRefresh = reqUrl.searchParams.get('refresh') === '1';
+        let desktop = activeDesktops.get(chatId);
+        let browser = activeBrowsers.get(chatId);
+
+        if (desktop) {
+          try {
+            await desktop.setTimeout(30 * 60 * 1000, { requestTimeoutMs: 3000 });
+          } catch {
+            activeDesktops.delete(chatId);
+            desktop = undefined;
+            if (browser) {
+              await browser.disconnect().catch(() => {});
+              activeBrowsers.delete(chatId);
+              browser = undefined;
+            }
+          }
+        }
+
+        if (!desktop && isExplicitRefresh) {
+          try {
+            const savedSandboxId = await getSession(chatId);
+            if (savedSandboxId) {
+              desktop = await Sandbox.connect(savedSandboxId, {
+                timeoutMs: 30 * 60 * 1000,
+                lifecycle: { onTimeout: 'pause', autoResume: true },
+              } as any);
+              activeDesktops.set(chatId, desktop);
+              startHeartbeat(chatId, desktop);
+              if (!activeUsers.has(chatId)) {
+                startIdleTimeout(chatId);
+              }
+            }
+          } catch {}
+        }
+
+        if (!browser && desktop) {
+          browser = new BrowserManager({ desktop });
+          activeBrowsers.set(chatId, browser);
+        }
+
+        let rawBrowserData: any = undefined;
+        if (browser && desktop) {
+          try {
+            rawBrowserData = await browser.getSavedWebsiteLogins();
+          } catch {}
+        }
+        if (!rawBrowserData) {
+          rawBrowserData = getHostBrowserCheckpoint();
+        }
+        await syncWebsiteLoginsWithSupabase(isExplicitRefresh).catch(() => {});
+        const logins = buildWebsiteLoginItems(rawBrowserData);
+        sendJson(res, 200, {
+          logins,
+          syncedAt: rawBrowserData?.updatedAt || new Date().toISOString(),
+          liveConnected: Boolean(desktop && browser?.isOpen()),
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/logins/revoke' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const domain = String(body?.domain || '').trim();
+        if (!domain) {
+          sendJson(res, 400, { error: 'Domain is required.' });
+          return;
+        }
+
+        // 1. Immediately mark the domain as revoked and purge its cookies/origins from the host checkpoint
+        const hostRevoke = markDomainRevoked(domain);
+        BrowserManager.markPendingLivePurge(domain);
+        const chatId = await getPrimaryChatId();
+        let desktop = activeDesktops.get(chatId);
+        let liveRevokeResult = { loggedOutPages: 0, removedCookies: 0, removedOrigins: 0 };
+
+        if (desktop) {
+          try {
+            await desktop.setTimeout(30 * 60 * 1000, { requestTimeoutMs: 1800 });
+          } catch {
+            activeDesktops.delete(chatId);
+            desktop = undefined;
+          }
+        }
+
+        if (desktop) {
+          // Warm sandbox: execute parallel live browser cookie/tab purge with a strict 3.5s bound
+          let browser = activeBrowsers.get(chatId);
+          if (!browser) {
+            browser = new BrowserManager({ desktop });
+            activeBrowsers.set(chatId, browser);
+          } else {
+            browser.setDesktop(desktop);
+          }
+
+          const revokePromise = browser.revokeWebsiteLogin(domain).catch(() => ({
+            loggedOutPages: 0,
+            removedCookies: 0,
+            removedOrigins: 0,
+          }));
+
+          liveRevokeResult = await Promise.race([
+            revokePromise,
+            new Promise<{ loggedOutPages: number; removedCookies: number; removedOrigins: number }>((resolve) =>
+              setTimeout(() => resolve({ loggedOutPages: 0, removedCookies: 0, removedOrigins: 0 }), 3500)
+            ),
+          ]);
+
+          if (!activeUsers.has(chatId)) {
+            startIdleTimeout(chatId);
+          }
+        } else {
+          // Cold/paused sandbox: return fast to the UI and sync VM checkpoint in the background
+          (async () => {
+            try {
+              const savedSandboxId = await getSession(chatId);
+              if (!savedSandboxId) return;
+              const bgDesktop = await Sandbox.connect(savedSandboxId, {
+                timeoutMs: 30 * 60 * 1000,
+                lifecycle: { onTimeout: 'pause', autoResume: true },
+              } as any);
+              activeDesktops.set(chatId, bgDesktop);
+              startHeartbeat(chatId, bgDesktop);
+              let bgBrowser = activeBrowsers.get(chatId);
+              if (!bgBrowser) {
+                bgBrowser = new BrowserManager({ desktop: bgDesktop });
+                activeBrowsers.set(chatId, bgBrowser);
+              } else {
+                bgBrowser.setDesktop(bgDesktop);
+              }
+              await bgBrowser.revokeWebsiteLogin(domain).catch(() => {});
+              if (!activeUsers.has(chatId)) {
+                startIdleTimeout(chatId);
+              }
+            } catch {}
+          })();
+        }
+
+        const totalRemovedCookies = Math.max(hostRevoke.removedCookies, liveRevokeResult.removedCookies);
+        const logins = buildWebsiteLoginItems(getHostBrowserCheckpoint());
+        sendJson(res, 200, {
+          ok: true,
+          removedCookies: totalRemovedCookies,
+          loggedOutPages: liveRevokeResult.loggedOutPages,
+          message: `Logged out of ${domain} and revoked login access (${totalRemovedCookies} cookies & session storage cleared).`,
+          logins,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/logins/dismiss' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const domain = String(body?.domain || '').trim();
+        if (!domain) {
+          sendJson(res, 400, { error: 'Domain is required.' });
+          return;
+        }
+        dismissRevokedDomain(domain);
+        const logins = buildWebsiteLoginItems(getHostBrowserCheckpoint());
+        sendJson(res, 200, {
+          ok: true,
+          message: `Removed ${domain} from revoked list.`,
+          logins,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/logins/save' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const domain = String(body?.domain || '').trim();
+        if (!domain) {
+          sendJson(res, 400, { error: 'Website domain or URL is required.' });
+          return;
+        }
+        try {
+          const item = await upsertSavedWebsiteCredentials({
+            domainOrUrl: domain,
+            siteName: body?.siteName ? String(body.siteName).trim() : undefined,
+            category: body?.category ? String(body.category).trim() : undefined,
+            authMethod: body?.authMethod === 'otp_only' ? 'otp_only' : 'password',
+            username: body?.username !== undefined ? String(body.username).trim() : undefined,
+            email: body?.email !== undefined ? String(body.email).trim() : undefined,
+            phone: body?.phone !== undefined ? String(body.phone).trim() : undefined,
+            password: body?.password !== undefined ? String(body.password) : undefined,
+            accountName: body?.accountName !== undefined ? String(body.accountName).trim() : undefined,
+            userId: body?.userId !== undefined ? String(body.userId).trim() : undefined,
+            loginUrl: body?.loginUrl !== undefined ? String(body.loginUrl).trim() : undefined,
+            notes: body?.notes !== undefined ? String(body.notes).trim() : undefined,
+            autoRelogin: body?.autoRelogin !== undefined ? Boolean(body.autoRelogin) : true,
+          });
+          if (!item) {
+            sendJson(res, 400, { error: 'Invalid website domain.' });
+            return;
+          }
+          const logins = buildWebsiteLoginItems(getHostBrowserCheckpoint());
+          sendJson(res, 200, {
+            ok: true,
+            item,
+            logins,
+            message: `Saved login credentials for ${item.siteName} (${domain}) to Supabase.`,
+          });
+        } catch (err: any) {
+          sendJson(res, 400, { error: err?.message || 'Failed to save website credentials.' });
+        }
+        return;
+      }
+
+      if (pathname === '/api/dashboard/vault' && req.method === 'GET') {
+        const shouldSync =
+          reqUrl.searchParams.get('sync') === 'true' || getVaultDocuments().length === 0;
+        const vault = shouldSync ? await syncVaultWithSupabase() : getVaultDocuments();
+        sendJson(res, 200, { vault });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/vault' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const heading = String(body?.heading || body?.title || '').trim();
+        const docType = String(body?.docType || 'Official Record').trim();
+        if (!heading) {
+          sendJson(res, 400, { error: 'Card Heading is required.' });
+          return;
+        }
+        const saved = upsertVaultDocument({
+          ...body,
+          heading,
+          title: heading,
+          docType,
+          createdBy: body?.createdBy || 'user',
+        });
+        sendJson(res, 200, { ok: true, card: saved, vault: getVaultDocuments() });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/vault/permission' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (body?.id && body?.permission) {
+          updateVaultPermission(String(body.id), body.permission);
+        }
+        sendJson(res, 200, { ok: true, vault: getVaultDocuments() });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/vault/delete' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (body?.id) {
+          deleteVaultDocument(String(body.id));
+        }
+        sendJson(res, 200, { ok: true, vault: getVaultDocuments() });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/integrations' && req.method === 'GET') {
+        const shouldSync = reqUrl.searchParams.get('sync') === 'true';
+        const integrations = shouldSync
+          ? await syncComposioConnectedAccounts()
+          : getEnrichedIntegrationsList();
+        const totalActionsCount = integrations.reduce((acc, it) => acc + (it.actionCount || 0), 0);
+        sendJson(res, 200, {
+          integrations,
+          apiKeyConfigured: Boolean(getComposioApiKey()),
+          totalActionsCount,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/integrations/initiate' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const appId = String(body?.id || body?.appId || '').trim();
+        const accountHint = String(body?.account || 'ashutoshrishi844101@gmail.com').trim();
+        const forceNew = Boolean(body?.forceNew);
+        const redirectUri =
+          String(body?.redirectUri || '').trim() ||
+          `${process.env.PUBLIC_BASE_URL || 'http://localhost:3000'}/api/composio/oauth/callback?appId=${encodeURIComponent(appId)}`;
+        try {
+          const initRes = await initiateComposioAppConnection({
+            appId,
+            redirectUri,
+            accountHint,
+            forceNew,
+          });
+          sendJson(res, 200, {
+            ok: true,
+            ...initRes,
+            integrations: getEnrichedIntegrationsList(),
+          });
+        } catch (err: any) {
+          sendJson(res, 500, {
+            ok: false,
+            error: err?.message || 'Failed to generate Composio authentication link.',
+          });
+        }
+        return;
+      }
+
+      if (pathname === '/api/dashboard/integrations/status' && req.method === 'GET') {
+        const appId = String(reqUrl.searchParams.get('appId') || '').trim();
+        const statusRes = await checkComposioSingleAppStatus(appId);
+        sendJson(res, 200, {
+          ok: true,
+          ...statusRes,
+          integrations: getEnrichedIntegrationsList(),
+        });
+        return;
+      }
+
+      if (pathname === '/api/composio/oauth/authorize' && req.method === 'GET') {
+        const appId = String(reqUrl.searchParams.get('appId') || 'gmail').trim();
+        const accountDefault = String(
+          reqUrl.searchParams.get('account') || 'ashutoshrishi844101@gmail.com'
+        ).trim();
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(renderComposioPopupAuthorizeHtml({ appId, accountDefault }));
+        return;
+      }
+
+      if (
+        (pathname === '/api/composio/oauth/callback' ||
+          pathname === '/api/composio/oauth/callback/') &&
+        req.method === 'GET'
+      ) {
+        const appId = String(
+          reqUrl.searchParams.get('appId') ||
+            reqUrl.searchParams.get('app') ||
+            reqUrl.searchParams.get('toolkit') ||
+            ''
+        ).trim();
+        const account = String(
+          reqUrl.searchParams.get('account') ||
+            reqUrl.searchParams.get('email') ||
+            'ashutoshrishi844101@gmail.com'
+        ).trim();
+        const tokenParam = String(reqUrl.searchParams.get('token') || '').trim();
+        const connectedAccountId = String(
+          reqUrl.searchParams.get('connectedAccountId') ||
+            reqUrl.searchParams.get('connected_account_id') ||
+            ''
+        ).trim();
+
+        if (appId) {
+          connectOAuthIntegration(
+            appId,
+            account,
+            tokenParam ? `${tokenParam.slice(0, 8)}...` : undefined,
+            connectedAccountId || undefined
+          );
+        }
+
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Composio Authorization Complete</title>
+  <style>
+    body { font-family: system-ui, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #FAFAFA; color: #09090B; }
+    .box { background: #fff; border: 1px solid #E4E4E7; border-radius: 16px; padding: 24px 32px; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h3 style="margin: 0 0 8px; font-size: 16px;">Integration Connected</h3>
+    <p style="margin: 0; font-size: 13px; color: #52525B;">Syncing with Windface Dashboard... This window will close automatically.</p>
+  </div>
+  <script>
+    try {
+      if (window.opener) {
+        window.opener.postMessage({ type: 'COMPOSIO_OAUTH_SUCCESS', appId: ${JSON.stringify(appId)} }, '*');
+        setTimeout(() => window.close(), 250);
+      } else {
+        window.location.href = '/dashboard';
+      }
+    } catch (e) {
+      window.close();
+    }
+  </script>
+</body>
+</html>`);
+        return;
+      }
+
+      if (pathname === '/api/dashboard/integrations/connect' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (body?.id) {
+          connectOAuthIntegration(
+            String(body.id),
+            String(body.account || 'ashutoshrishi844101@gmail.com'),
+            body.token ? String(body.token) : undefined,
+            body.connectedAccountId ? String(body.connectedAccountId) : undefined
+          );
+        }
+        sendJson(res, 200, { ok: true, integrations: getEnrichedIntegrationsList() });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/integrations/disconnect' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (body?.id) {
+          await disconnectComposioApp(String(body.id));
+        }
+        sendJson(res, 200, { ok: true, integrations: getEnrichedIntegrationsList() });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/integrations/actions' && req.method === 'GET') {
+        const appId = String(reqUrl.searchParams.get('appId') || '').trim();
+        const query = String(reqUrl.searchParams.get('q') || '').trim();
+        const actions = await getComposioActionsForApp(appId, query || undefined);
+        sendJson(res, 200, { ok: true, appId, actions });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/integrations/execute' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const actionSlug = String(body?.actionSlug || '').trim();
+        const appId = body?.appId ? String(body.appId).trim() : undefined;
+        const actionArgs =
+          body?.arguments && typeof body.arguments === 'object' ? body.arguments : {};
+        const execResult = await executeComposioAction({
+          actionSlug,
+          appId,
+          arguments: actionArgs,
+        });
+        sendJson(res, 200, execResult);
+        return;
+      }
+
+      if (pathname === '/api/dashboard/memory' && req.method === 'GET') {
+        const chatId = await getPrimaryChatId();
+        const shouldSync = reqUrl.searchParams.get('sync') === 'true';
+        const mem = shouldSync ? await syncAgentMemoryWithSupabase() : getAgentMemory();
+        const sandboxId = activeDesktops.get(chatId)?.sandboxId || (await getSession(chatId)) || null;
+        sendJson(res, 200, {
+          ok: true,
+          memory: mem.content,
+          updatedAt: mem.updatedAt,
+          activeChatId: chatId,
+          sandboxId,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/memory' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const newMemory = typeof body?.memory === 'string' ? body.memory : '';
+        const saved = setAgentMemory(newMemory);
+        // Clean up any stale soul.md live directives so the single Memory Box is the single source of truth
+        clearSoulLiveDirectives();
+        sendJson(res, 200, {
+          ok: true,
+          memory: saved.content,
+          updatedAt: saved.updatedAt,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/memory/clear' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const chatId = await getPrimaryChatId();
+        const cleared = clearAgentMemory();
+        clearSoulLiveDirectives();
+        clearMidTaskSteering(chatId);
+        if (body?.clearChatHistory) {
+          await clearChatHistoryFromSupabase(chatId);
+          clearWebChatRichEvents(chatId);
+        }
+        sendJson(res, 200, {
+          ok: true,
+          memory: cleared.content,
+          updatedAt: cleared.updatedAt,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/nudges' && req.method === 'GET') {
+        const shouldSync = reqUrl.searchParams.get('sync') === 'true' || getAgentNudges().length === 0;
+        const nudges = shouldSync ? await syncNudgesWithSupabase(true) : getAgentNudges();
+        const proactiveConfig = getProactiveConfig();
+        const vaultCount = getVaultDocuments().length;
+        const memoryFactsCount = (getAgentMemory().content || '')
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean).length;
+        const connectedAppsCount = getEnrichedIntegrationsList().filter(
+          (i) => i.status === 'connected'
+        ).length;
+        const savedLoginsCount = buildWebsiteLoginItems(getHostBrowserCheckpoint()).filter(
+          (l) => l.loginStatus === 'logged_in'
+        ).length;
+        sendJson(res, 200, {
+          ok: true,
+          nudges,
+          proactiveConfig,
+          contextStats: {
+            vaultCount,
+            memoryFactsCount,
+            connectedAppsCount,
+            savedLoginsCount,
+            activeNudgesCount: nudges.filter((n) => n.status === 'active').length,
+          },
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/nudges' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const rawTitle = String(body?.title || '').trim();
+        const instruction = String(body?.instruction || rawTitle).trim();
+        if (!rawTitle && !instruction) {
+          sendJson(res, 400, { error: 'Task title and instruction are required.' });
+          return;
+        }
+        const naturalScheduleText = String(body?.naturalScheduleText || body?.scheduledAt || '').trim();
+        const parsedNatural = parseNaturalNudgeSchedule(
+          naturalScheduleText ? `${naturalScheduleText} ${instruction}` : instruction
+        );
+
+        const isOneTime =
+          body?.nudgeType === 'one_time' ||
+          body?.frequency === 'once' ||
+          Boolean(body?.scheduledAt && String(body.scheduledAt).trim()) ||
+          (Boolean(body?.naturalScheduleText) && parsedNatural.nudgeType === 'one_time');
+
+        let resolvedScheduledAt = body?.scheduledAt ? String(body.scheduledAt).trim() : undefined;
+        let resolvedDateLabel = body?.scheduledDateLabel ? String(body.scheduledDateLabel).trim() : undefined;
+
+        if (isOneTime) {
+          if (resolvedScheduledAt && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(resolvedScheduledAt)) {
+            const p = parseNaturalNudgeSchedule(resolvedScheduledAt);
+            if (p.scheduledAt) {
+              resolvedScheduledAt = p.scheduledAt;
+              resolvedDateLabel = resolvedDateLabel || p.scheduledDateLabel;
+            }
+          }
+          if (!resolvedScheduledAt && parsedNatural.scheduledAt) {
+            resolvedScheduledAt = parsedNatural.scheduledAt;
+            resolvedDateLabel = resolvedDateLabel || parsedNatural.scheduledDateLabel;
+          }
+          if (resolvedScheduledAt && !resolvedDateLabel) {
+            resolvedDateLabel = formatFixedScheduleLabel(resolvedScheduledAt);
+          }
+        }
+
+        const rawTimes = Array.isArray(body?.timesOfDay)
+          ? body.timesOfDay
+          : typeof body?.timeOfDay === 'string' && body.timeOfDay.trim()
+          ? body.timeOfDay.split(',').map((s: string) => s.trim())
+          : resolvedScheduledAt && /^\d{4}-\d{2}-\d{2}T(\d{2}:\d{2})/.test(resolvedScheduledAt)
+          ? [resolvedScheduledAt.slice(11, 16)]
+          : parsedNatural.timesOfDay;
+
+        const effectiveFrequency = isOneTime
+          ? 'once'
+          : body?.frequency === 'weekly' ||
+            body?.frequency === '3x_daily' ||
+            body?.frequency === 'weekdays' ||
+            body?.frequency === 'daily'
+          ? body.frequency
+          : parsedNatural.frequency || 'daily';
+
+        const effectiveDaysOfWeek =
+          effectiveFrequency === 'weekly'
+            ? Array.isArray(body?.daysOfWeek) && body.daysOfWeek.length > 0
+              ? body.daysOfWeek.map((d: any) => Number(d)).filter((d: number) => d >= 0 && d <= 6)
+              : parsedNatural.daysOfWeek || [1]
+            : undefined;
+
+        const effectiveTitle =
+          rawTitle ||
+          parsedNatural.cleanedTitleHint?.slice(0, 64) ||
+          instruction.slice(0, 60);
+
+        const saved = upsertAgentNudge({
+          id: body?.id ? String(body.id) : undefined,
+          title: effectiveTitle.charAt(0).toUpperCase() + effectiveTitle.slice(1),
+          instruction,
+          nudgeType: isOneTime ? 'one_time' : 'recurring',
+          frequency: effectiveFrequency,
+          daysOfWeek: effectiveDaysOfWeek,
+          scheduledAt: isOneTime ? resolvedScheduledAt : undefined,
+          scheduledDateLabel: isOneTime ? resolvedDateLabel : undefined,
+          timesOfDay: rawTimes,
+          category: body?.category
+            ? String(body.category).trim()
+            : isOneTime
+            ? 'Nudge Schedule'
+            : effectiveFrequency === 'weekly'
+            ? 'Weekly Routine'
+            : 'Daily Routine',
+          status:
+            body?.status === 'paused'
+              ? 'paused'
+              : body?.status === 'completed'
+              ? 'completed'
+              : 'active',
+          createdBy: 'user',
+        });
+        sendJson(res, 200, {
+          ok: true,
+          nudge: saved,
+          nudges: getAgentNudges(),
+          proactiveConfig: getProactiveConfig(),
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/nudges/toggle' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (typeof body?.proactiveEnabled === 'boolean' || Array.isArray(body?.slots)) {
+          const updatedConfig = updateProactiveConfig({
+            enabled: typeof body?.proactiveEnabled === 'boolean' ? body.proactiveEnabled : undefined,
+            slots: Array.isArray(body?.slots) ? body.slots : undefined,
+            minIdleMinutesBeforeProactive:
+              typeof body?.minIdleMinutesBeforeProactive === 'number'
+                ? body.minIdleMinutesBeforeProactive
+                : undefined,
+          });
+          sendJson(res, 200, {
+            ok: true,
+            proactiveConfig: updatedConfig,
+            nudges: getAgentNudges(),
+          });
+          return;
+        }
+        const id = String(body?.id || '').trim();
+        if (!id) {
+          sendJson(res, 400, { error: 'Nudge id is required.' });
+          return;
+        }
+        const updated =
+          body?.status === 'completed'
+            ? recordAgentNudgeRun(
+                id,
+                body?.summary
+                  ? String(body.summary)
+                  : 'Task completed and moved to Completed Nudge Schedules.',
+                undefined,
+                true
+              )
+            : toggleAgentNudgeStatus(
+                id,
+                body?.status === 'active' || body?.status === 'paused' ? body.status : undefined
+              );
+        sendJson(res, 200, {
+          ok: true,
+          nudge: updated,
+          nudges: getAgentNudges(),
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/nudges/delete' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const id = String(body?.id || '').trim();
+        if (!id) {
+          sendJson(res, 400, { error: 'Nudge id is required.' });
+          return;
+        }
+        deleteAgentNudge(id);
+        sendJson(res, 200, {
+          ok: true,
+          nudges: getAgentNudges(),
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/nudges/run' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const id = String(body?.id || '').trim();
+        const match = getAgentNudges().find((n) => n.id === id);
+        if (!match) {
+          sendJson(res, 404, { error: 'Nudge not found.' });
+          return;
+        }
+        const primaryChatId = await getPrimaryChatId();
+        const chatId = getActiveWebChatId(primaryChatId);
+        const isOneTime = match.nudgeType === 'one_time' || match.frequency === 'once';
+        recordAgentNudgeRun(
+          match.id,
+          isOneTime
+            ? 'Executed and completed — moved to Completed Nudge Schedules.'
+            : 'Triggered on-demand by user — running in chat now.',
+          undefined,
+          isOneTime
+        );
+        const runTaskText = isOneTime
+          ? `[Executing Nudge Schedule — ${match.title} (${match.scheduledDateLabel || match.scheduledAt || 'Fixed Task'})]: ${match.instruction}`
+          : `[Running ${match.frequency === 'weekly' ? 'Weekly' : 'Daily'} Nudge — ${match.title}]: ${match.instruction}`;
+        processIncomingUserMessage(chatId, runTaskText).catch((err) => {
+          console.error('[Nudges Run] Error executing nudge:', err);
+        });
+        sendJson(res, 200, {
+          ok: true,
+          chatId,
+          nudge: getAgentNudges().find((n) => n.id === id),
+          nudges: getAgentNudges(),
+          message: isOneTime
+            ? `Running "${match.title}" in chat and moving to Completed Nudge Schedules.`
+            : `Running "${match.title}" in chat now.`,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/nudges/proactive-check' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const slot =
+          body?.slot === 'morning' || body?.slot === 'afternoon' || body?.slot === 'evening'
+            ? body.slot
+            : 'manual';
+        const checkResult = await evaluateAndSendProactiveCheckIn(slot, true);
+        sendJson(res, 200, {
+          ok: true,
+          ...checkResult,
+          proactiveConfig: getProactiveConfig(),
+          nudges: getAgentNudges(),
+        });
+        return;
+      }
+
+      // 4. Serve the Windface Homepage at / and /home, and User Dashboard at /dashboard
+      if (pathname === '/favicon.png') {
+        const favPath = path.resolve(process.cwd(), 'public/favicon.png');
+        if (fs.existsSync(favPath)) {
+          res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' });
+          fs.createReadStream(favPath).pipe(res);
+          return;
+        }
+      }
+
+      if (pathname === '/' || pathname === '/home') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        if (reqUrl.searchParams.get('view') === 'dashboard') {
+          res.end(renderWindfaceDashboardHtml());
+        } else {
+          res.end(renderWindfaceHomepageHtml());
+        }
+        return;
+      }
+
+      if (pathname === '/dashboard') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(renderWindfaceDashboardHtml());
+        return;
+      }
+    } catch (err) {
+      console.error('[HTTP Server Route Error]:', err);
+    }
+
     const hasE2b = Boolean((process.env.E2B_API_KEY || '').trim());
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(
@@ -394,17 +1714,22 @@ if (!isTest) {
         ? `Windface Telegram Bot is running on port ${appPort} (Telegram Polling: ACTIVE, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}).\n`
         : `Windface Server is listening on port ${appPort}, but TELEGRAM_BOT_TOKEN is missing from .env (E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}).\n`
     );
-  });
-  healthServer.on('error', (err) => {
-    console.error('[HealthServer Error]:', err);
-  });
-  healthServer.listen(appPort, '0.0.0.0', () => {
-    console.log(`Health server listening on port ${appPort}`);
-  });
+  };
+  if (typeof (globalThis as any).__attachWindfaceHttpHandler === 'function') {
+    (globalThis as any).__attachWindfaceHttpHandler(requestListener);
+  } else {
+    const healthServer = http.createServer(requestListener);
+    healthServer.on('error', (err) => {
+      console.error('[HealthServer Error]:', err);
+    });
+    healthServer.listen(appPort, '0.0.0.0', () => {
+      console.log(`Health server listening on port ${appPort}`);
+    });
+  }
 }
 
 export const IDLE_CUTOFF_MS = 10 * 60 * 1000; // 10 minutes idle cutoff
-export const HEARTBEAT_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes heartbeat lease renewal
+export const HEARTBEAT_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes heartbeat lease renewal (prevents E2B 5-min resume timeout)
 
 export const activeUsers = new Set<number>();
 export const idleTimeouts = new Map<number, NodeJS.Timeout>();
@@ -412,7 +1737,260 @@ export const heartbeats = new Map<number, NodeJS.Timeout>();
 export const activeDesktops = new Map<number, Sandbox>();
 export const activeBrowsers = new Map<number, BrowserManager>();
 export const messageQueues = new Map<number, string[]>();
+export const queuedTaskImagesByChat = new Map<number, Array<IncomingChatImage | undefined>>();
+export const activeTaskByChat = new Map<number, string>();
+export const messageReactionsByChat = new Map<number, Record<string, string>>();
+export interface PendingAskUserPayload {
+  id: string;
+  question: string;
+  options: string[];
+  allowMultiple: boolean;
+  customInputPlaceholder: string;
+  contextTitle: string;
+  screenshotDataUrl?: string;
+  createdAt: string;
+}
+
 export const pendingUserAnswers = new Map<number, (answer: string) => void>();
+export const latestStatusByChat = new Map<number, string>();
+export const pendingQuestionTextByChat = new Map<number, string>();
+export const pendingAskUserByChat = new Map<number, PendingAskUserPayload>();
+export const liveVncUrlByChat = new Map<number, string>();
+export const pendingUserMessageByChat = new Map<
+  number,
+  { text: string; imageDataUrl?: string; imageName?: string; created_at: string }
+>();
+export const liveStepLogsByChat = new Map<number, string[]>();
+
+export function normalizeAskUserPayload(
+  question: string,
+  meta?: AskUserMeta,
+  existingId?: string
+): PendingAskUserPayload {
+  const cleanQ = String(question || '').replace(/^❓\s*/, '').trim() || 'How would you like me to proceed?';
+  const rawOptions = Array.isArray(meta?.options) ? meta!.options : [];
+  let dedupedOptions: string[] = [];
+  for (const item of rawOptions) {
+    const cleanOpt = String(item || '').trim();
+    if (cleanOpt && !dedupedOptions.some((o) => o.toLowerCase() === cleanOpt.toLowerCase())) {
+      dedupedOptions.push(cleanOpt);
+    }
+    if (dedupedOptions.length >= 6) break;
+  }
+
+  let contextTitle = String(meta?.contextTitle || '').trim();
+  let customInputPlaceholder = String(meta?.customInputPlaceholder || '').trim();
+
+  // Detect if this is a payment method selection question on a payment page (as opposed to a final COD confirmation question)
+  const isFinalCodConfirmation =
+    (/\bconfirm\b|\bplace\s+the\s+order\b|\bproceed\s+with\s+cash\s+on\s+delivery\b|\bsure\s+you\s+want\s+to\s+place\b/i.test(cleanQ) &&
+      /\bcash\s+on\s+delivery\b|\bcod\b|\bpay\s+on\s+delivery\b/i.test(cleanQ) &&
+      !/\b(?:upi\s+or\s+cash\s+on\s+delivery|select\s+.*payment|which\s+payment|how\s+would\s+you\s+like\s+to\s+pay|choose\s+.*payment)\b/i.test(
+        cleanQ
+      )) ||
+    /confirm\s+cod/i.test(contextTitle);
+
+  const isPaymentMethodSelection =
+    !isFinalCodConfirmation &&
+    (/\b(?:payment\s+method|select\s+payment|choose\s+payment|how\s+would\s+you\s+like\s+to\s+pay|how\s+do\s+you\s+want\s+to\s+pay|upi\s+or\s+cash\s+on\s+delivery|upi\s+or\s+cod|payment\s+page|payment\s+option)\b/i.test(
+      cleanQ
+    ) ||
+      /\b(?:payment\s+method|select\s+payment|payment\s+option)\b/i.test(contextTitle) ||
+      (dedupedOptions.length >= 1 &&
+        (dedupedOptions.some((o) => /^upi$/i.test(o.trim())) ||
+          dedupedOptions.some((o) => /^(?:cash\s+on\s+delivery|cod|pay\s+on\s+delivery)$/i.test(o.trim()))) &&
+        !dedupedOptions.some((o) => /\byes,\s*confirm\b|\bswitch\s+to\s+upi\b/i.test(o))));
+
+  if (isPaymentMethodSelection) {
+    // PAYMENT PAGE AVAILABILITY RULE:
+    // Only "UPI" and "Cash on Delivery" are supported payment methods, and ONLY show an option if it genuinely exists on the page.
+    // Never invent or show "Cash on Delivery" when the site does not allow COD (e.g. recharges, bills, tickets, or COD unavailable).
+    const mentionsCodUnavailable =
+      /\b(?:only\s+upi\b|lacks\s+["']?(?:cash\s+on\s+delivery|cod|pay\s+on\s+delivery)|no\s+["']?(?:cash\s+on\s+delivery|cod|pay\s+on\s+delivery)|(?:does\s+not|doesn't)\s+(?:allow|support|have|offer)\s+["']?(?:cash\s+on\s+delivery|cod|pay\s+on\s+delivery)|(?:cash\s+on\s+delivery|cod|pay\s+on\s+delivery)\s+(?:is\s+)?(?:not\s+available|unavailable|disabled|not\s+supported|not\s+eligible|not\s+applicable|missing|does\s+not\s+exist|doesn't\s+exist)|recharge|prepaid|postpaid|jio|myjio|airtel|easebuzz|irctc|train\s*ticket|dth|fastag|bill\s*pay)\b/i.test(
+        cleanQ
+      );
+    const mentionsUpiUnavailable =
+      /\b(?:only\s+(?:cash\s+on\s+delivery|cod|pay\s+on\s+delivery)\b|upi\s+(?:is\s+)?(?:not\s+available|unavailable|disabled|not\s+supported))\b/i.test(
+        cleanQ
+      );
+    const hasUpiOption = dedupedOptions.some(
+      (o) => /\bupi\b|\bqr\b/i.test(o) && !/\b(?:not\s+available|unavailable|disabled)\b/i.test(o)
+    );
+    const hasCodOption =
+      !mentionsCodUnavailable &&
+      dedupedOptions.some(
+        (o) =>
+          /\bcash\s+on\s+delivery\b|\bcod\b|\bpay\s+on\s+delivery\b/i.test(o) &&
+          !/\b(?:not\s+available|unavailable|disabled)\b/i.test(o)
+      );
+    const nonPaymentDecisionOptions = dedupedOptions.filter(
+      (o) =>
+        !/\b(?:upi|qr|cash\s+on\s+delivery|cod|pay\s+on\s+delivery|credit\s*card|debit\s*card|card|net\s*banking|netbanking|wallet|emi|pay\s*later|simpl|lazypay)\b/i.test(
+          o
+        )
+    );
+
+    if (mentionsCodUnavailable && !mentionsUpiUnavailable) {
+      dedupedOptions = ['UPI', ...nonPaymentDecisionOptions].slice(0, 6);
+    } else if (mentionsUpiUnavailable && !mentionsCodUnavailable) {
+      dedupedOptions = ['Cash on Delivery', ...nonPaymentDecisionOptions].slice(0, 6);
+    } else if (hasUpiOption && hasCodOption) {
+      dedupedOptions = ['UPI', 'Cash on Delivery'];
+    } else if (hasUpiOption && !hasCodOption) {
+      dedupedOptions = ['UPI', ...nonPaymentDecisionOptions].slice(0, 6);
+    } else if (hasCodOption && !hasUpiOption) {
+      dedupedOptions = ['Cash on Delivery', ...nonPaymentDecisionOptions].slice(0, 6);
+    } else if (nonPaymentDecisionOptions.length > 0) {
+      dedupedOptions = nonPaymentDecisionOptions.slice(0, 6);
+    } else if (/\bupi\b/i.test(cleanQ)) {
+      dedupedOptions = ['UPI'];
+    } else {
+      dedupedOptions = [];
+    }
+
+    if (!contextTitle || /^agent\s+question$/i.test(contextTitle)) {
+      contextTitle = 'Select Payment Method';
+    }
+    if (!customInputPlaceholder) {
+      customInputPlaceholder = 'Or write a custom response or payment instruction...';
+    }
+  } else if (dedupedOptions.length === 0 && isFinalCodConfirmation) {
+    dedupedOptions.push(
+      'Yes, confirm Cash on Delivery',
+      'Switch to UPI QR instead',
+      'Cancel order'
+    );
+    if (!contextTitle) contextTitle = 'Confirm COD Order';
+    if (!customInputPlaceholder) customInputPlaceholder = 'Or type a custom delivery or payment instruction...';
+  }
+
+  if (!contextTitle) {
+    contextTitle = 'Agent Question';
+  }
+  if (!customInputPlaceholder) {
+    customInputPlaceholder = 'Or type your own custom response...';
+  }
+
+  return {
+    id: existingId || `ask-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    question: cleanQ,
+    options: dedupedOptions,
+    allowMultiple: Boolean(meta?.allowMultiple),
+    customInputPlaceholder,
+    contextTitle,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function parseIncomingImagePayload(
+  rawDataUrlOrBase64?: unknown,
+  rawMimeType?: unknown,
+  rawFileName?: unknown
+): IncomingChatImage | undefined {
+  if (typeof rawDataUrlOrBase64 !== 'string') return undefined;
+  const trimmed = rawDataUrlOrBase64.trim();
+  if (!trimmed) return undefined;
+
+  const fileName =
+    typeof rawFileName === 'string' && rawFileName.trim()
+      ? rawFileName.trim()
+      : 'shared-image.jpg';
+
+  const dataUrlMatch = trimmed.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/i);
+  if (dataUrlMatch) {
+    const mimeType = dataUrlMatch[1].toLowerCase();
+    const base64 = dataUrlMatch[2].replace(/\s+/g, '');
+    if (!base64) return undefined;
+    return {
+      base64,
+      mimeType,
+      dataUrl: `data:${mimeType};base64,${base64}`,
+      fileName,
+    };
+  }
+
+  const cleanBase64 = trimmed.replace(/\s+/g, '');
+  if (cleanBase64.length < 16) return undefined;
+  const mimeType =
+    typeof rawMimeType === 'string' && rawMimeType.trim().startsWith('image/')
+      ? rawMimeType.trim().toLowerCase()
+      : cleanBase64.startsWith('iVBOR')
+      ? 'image/png'
+      : 'image/jpeg';
+
+  return {
+    base64: cleanBase64,
+    mimeType,
+    dataUrl: `data:${mimeType};base64,${cleanBase64}`,
+    fileName,
+  };
+}
+
+async function downloadTelegramImageAttachment(
+  msg: TelegramBot.Message
+): Promise<IncomingChatImage | undefined> {
+  try {
+    let fileId: string | undefined;
+    let mimeType = 'image/jpeg';
+    let fileName = 'telegram-photo.jpg';
+
+    if (Array.isArray(msg.photo) && msg.photo.length > 0) {
+      const largest = msg.photo[msg.photo.length - 1];
+      fileId = largest?.file_id;
+    } else if (
+      msg.document &&
+      (msg.document.mime_type?.startsWith('image/') ||
+        /\.(?:png|jpe?g|webp)$/i.test(msg.document.file_name || ''))
+    ) {
+      fileId = msg.document.file_id;
+      if (msg.document.mime_type?.startsWith('image/')) {
+        mimeType = msg.document.mime_type.toLowerCase();
+      }
+      if (msg.document.file_name) {
+        fileName = msg.document.file_name;
+      }
+    }
+
+    if (!fileId) return undefined;
+
+    const fileLink = await bot.getFileLink(fileId);
+    if (!fileLink) return undefined;
+
+    const res = await fetch(fileLink, { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return undefined;
+
+    const arrBuf = await res.arrayBuffer();
+    const buf = Buffer.from(arrBuf);
+    if (buf.length === 0) return undefined;
+
+    if (buf.length >= 4 && buf[0] === 0x89 && buf[1] === 0x50) {
+      mimeType = 'image/png';
+    } else if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8) {
+      mimeType = 'image/jpeg';
+    }
+
+    const base64 = buf.toString('base64');
+    return {
+      base64,
+      mimeType,
+      dataUrl: `data:${mimeType};base64,${base64}`,
+      fileName,
+    };
+  } catch (err: any) {
+    console.warn('[Telegram] Could not download incoming photo/document:', err?.message || err);
+    return undefined;
+  }
+}
+
+function pushLiveStepLog(chatId: number, statusMsg: string): void {
+  latestStatusByChat.set(chatId, statusMsg);
+  const logs = liveStepLogsByChat.get(chatId) || [];
+  if (logs[logs.length - 1] !== statusMsg) {
+    logs.push(statusMsg);
+    if (logs.length > 25) logs.shift();
+    liveStepLogsByChat.set(chatId, logs);
+  }
+}
 
 export function startHeartbeat(chatId: number, desktop: Sandbox): void {
   stopHeartbeat(chatId);
@@ -445,7 +2023,6 @@ export function stopHeartbeat(chatId: number): void {
     heartbeats.delete(chatId);
   }
 }
-
 
 export function startIdleTimeout(chatId: number): void {
   clearIdleTimeout(chatId);
@@ -482,6 +2059,167 @@ export function clearIdleTimeout(chatId: number): void {
   }
 }
 
+function startVncStreamInBackground(chatId: number, desktop: Sandbox, notifyTelegram: boolean): void {
+  if (!desktop.stream) return;
+  (async () => {
+    try {
+      let liveUrl: string | null = null;
+      const isRunning = await (desktop.stream as any).checkVNCRunning?.().catch(() => false);
+      if (!isRunning) {
+        await desktop.stream.start();
+      }
+      liveUrl = desktop.stream.getUrl();
+      if (!liveUrl) {
+        const host = desktop.getHost(6080);
+        if (host) {
+          liveUrl = `https://${host}/vnc.html?autoconnect=true&resize=scale`;
+        }
+      }
+      if (liveUrl) {
+        const prevUrl = liveVncUrlByChat.get(chatId);
+        liveVncUrlByChat.set(chatId, liveUrl);
+        if (notifyTelegram && prevUrl !== liveUrl) {
+          await safeSendMessage(bot, chatId, `🖥️ Watch the desktop live: ${liveUrl}`);
+        }
+      }
+    } catch {
+      try {
+        const host = desktop.getHost(6080);
+        if (host) {
+          const fallbackUrl = `https://${host}/vnc.html?autoconnect=true&resize=scale`;
+          liveVncUrlByChat.set(chatId, fallbackUrl);
+        }
+      } catch {}
+    }
+  })();
+}
+
+export async function ensureActiveSandbox(
+  chatId: number,
+  options?: { forceReconnect?: boolean; notifyTelegram?: boolean }
+): Promise<Sandbox> {
+  clearIdleTimeout(chatId);
+  const notifyTelegram = options?.notifyTelegram ?? true;
+  let desktop = activeDesktops.get(chatId);
+
+  // 1. Fast warm check if handle is already in memory
+  if (desktop && !options?.forceReconnect) {
+    try {
+      await desktop.setTimeout(30 * 60 * 1000, { requestTimeoutMs: 4000 });
+      startHeartbeat(chatId, desktop);
+      return desktop;
+    } catch (warmErr: any) {
+      console.warn(
+        `[Sandbox] In-memory sandbox handle for chatId ${chatId} is paused or expired (${warmErr?.message || warmErr}). Reconnecting...`
+      );
+      activeDesktops.delete(chatId);
+      const staleBrowser = activeBrowsers.get(chatId);
+      if (staleBrowser) {
+        await staleBrowser.disconnect().catch(() => {});
+      }
+      desktop = undefined;
+    }
+  } else if (options?.forceReconnect) {
+    activeDesktops.delete(chatId);
+    const staleBrowser = activeBrowsers.get(chatId);
+    if (staleBrowser) {
+      await staleBrowser.disconnect().catch(() => {});
+    }
+    desktop = undefined;
+  }
+
+  // 1b. If another web chat thread already has a warm active sandbox in memory, share it so New Chat threads reuse the active VM & logins!
+  if (!desktop && !options?.forceReconnect && activeDesktops.size > 0) {
+    for (const [otherChatId, warmDesktop] of activeDesktops.entries()) {
+      if (otherChatId === chatId) continue;
+      try {
+        await warmDesktop.setTimeout(30 * 60 * 1000, { requestTimeoutMs: 3500 });
+        desktop = warmDesktop;
+        activeDesktops.set(chatId, desktop);
+        startHeartbeat(chatId, desktop);
+        const sharedBrowser = activeBrowsers.get(otherChatId);
+        if (sharedBrowser && !activeBrowsers.has(chatId)) {
+          activeBrowsers.set(chatId, sharedBrowser);
+        }
+        await createSession(chatId, desktop.sandboxId).catch(() => {});
+        return desktop;
+      } catch {}
+    }
+  }
+
+  // 2. Fast Auto-Resume of paused/saved sandbox via Sandbox.connect
+  let savedSandboxId = await getSession(chatId);
+  if (!savedSandboxId) {
+    const primaryChatId = await getPrimaryChatId();
+    if (primaryChatId !== chatId) {
+      savedSandboxId = await getSession(primaryChatId);
+    }
+  }
+  if (savedSandboxId) {
+    pushLiveStepLog(chatId, 'Waking up your sandbox session...');
+    if (notifyTelegram) {
+      safeSendMessage(bot, chatId, 'Waking up your sandbox session...').catch(() => {});
+    }
+    try {
+      const connected = await Sandbox.connect(savedSandboxId, {
+        timeoutMs: 30 * 60 * 1000,
+        lifecycle: { onTimeout: 'pause', autoResume: true },
+      } as any);
+      await connected.setTimeout(30 * 60 * 1000, { requestTimeoutMs: 4000 }).catch(() => {});
+
+      let ready = false;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          await connected.commands.run('true', { timeoutMs: 6000 });
+          ready = true;
+          break;
+        } catch {
+          if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
+        }
+      }
+      if (!ready) {
+        throw new Error('Resumed sandbox command runner did not respond.');
+      }
+
+      desktop = connected;
+      activeDesktops.set(chatId, desktop);
+      startHeartbeat(chatId, desktop);
+      startVncStreamInBackground(chatId, desktop, false);
+      const existingBrowser = activeBrowsers.get(chatId);
+      if (existingBrowser) {
+        existingBrowser.setDesktop(desktop);
+      }
+      console.log(`[Sandbox] Fast-resumed sandbox ${desktop.sandboxId} for chatId ${chatId}.`);
+      return desktop;
+    } catch (resumeErr: any) {
+      console.warn(
+        `[Sandbox] Could not resume saved sandbox ${savedSandboxId} (${resumeErr?.message || resumeErr}). Creating a fresh sandbox...`
+      );
+    }
+  }
+
+  // 3. Fallback: Spin up a fresh sandbox with auto-pause lifecycle and restore host browser checkpoint
+  pushLiveStepLog(chatId, 'Spinning up a fresh desktop sandbox...');
+  if (notifyTelegram) {
+    safeSendMessage(bot, chatId, 'Spinning up a fresh desktop sandbox...').catch(() => {});
+  }
+  desktop = await Sandbox.create({
+    timeoutMs: 30 * 60 * 1000,
+    lifecycle: { onTimeout: 'pause', autoResume: true },
+  } as any);
+  await createSession(chatId, desktop.sandboxId);
+  activeDesktops.set(chatId, desktop);
+  startHeartbeat(chatId, desktop);
+  startVncStreamInBackground(chatId, desktop, notifyTelegram);
+
+  const existingBrowser = activeBrowsers.get(chatId);
+  if (existingBrowser) {
+    existingBrowser.setDesktop(desktop);
+  }
+  console.log(`[Sandbox] Created fresh sandbox ${desktop.sandboxId} for chatId ${chatId}.`);
+  return desktop;
+}
+
 const anthropic = createAnthropic({
   baseURL: 'https://antigravity-claude-proxy-3.onrender.com/v1',
   apiKey: process.env.ANTHROPIC_API_KEY || 'dummy-key',
@@ -509,22 +2247,685 @@ async function reactThumbsUp(chatId: number, messageId: number) {
   }
 }
 
-bot.on('message', async (msg) => {
-  lastUpdateReceivedAt = Date.now();
-  const chatId = msg.chat.id;
-  const text = msg.text;
+function recordMessageReaction(chatId: number, messageText: string, emoji: string): void {
+  const clean = (messageText || '').trim();
+  if (!clean) return;
+  const map = messageReactionsByChat.get(chatId) || {};
+  map[clean] = emoji;
+  messageReactionsByChat.set(chatId, map);
+}
 
-  if (!text) return;
-  console.log(`[Telegram] Incoming message (chatId: ${chatId}): "${text}"`);
+const recentMidTaskClaims = new Map<string, number>();
 
-  if (text.startsWith('/start')) {
-    await safeSendMessage(bot, chatId, 'Hello! Send me a task to execute on the E2B Desktop Sandbox, or just chat with me.');
+/**
+ * Parallel, zero-lock mid-task message handler.
+ * Runs concurrently when a task is actively executing for `chatId` without touching E2B or Playwright locks,
+ * guaranteeing zero pause and zero slowdown of the running task.
+ *
+ * Modes (defined in `soul.md` Section 9):
+ * 1. `ANSWER_MID_TASK`: Answers user questions immediately in parallel using live step logs, cached browser state, and Vault context (and saves any shared document/ID to Vault).
+ * 2. `STEER_ACTIVE_TASK`: Injects a live course-correction directive into the active task loop and updates `soul.md` (`updateSoulLiveDirective`) when the user changes or refines the current direction of work.
+ * 3. `QUEUE_NEW_TASK`: Pushes a separate follow-up task into `messageQueues` and responds with a `"👍"` reaction on that message.
+ */
+export async function handleMidTaskIncomingMessage(
+  chatId: number,
+  text: string,
+  messageId?: number,
+  incomingImage?: IncomingChatImage,
+  modelOverride?: any
+): Promise<{
+  mode: 'ANSWER_MID_TASK' | 'STEER_ACTIVE_TASK' | 'QUEUE_NEW_TASK';
+  reply?: string;
+  steeringDirective?: string;
+}> {
+  const activeTask = activeTaskByChat.get(chatId) || 'Executing active task';
+  const latestStatus = latestStatusByChat.get(chatId) || 'Working on current step';
+  const liveSteps = (liveStepLogsByChat.get(chatId) || []).slice(-12);
+  const browserMeta = activeBrowsers.get(chatId)?.getCachedPageMeta() || {
+    isOpen: false,
+    url: '',
+    title: '',
+    snippet: '',
+  };
+
+  const trimmed = text.trim();
+
+  // Deduplicate mid-task evaluations by messageId and rapid content signature so a single user message can never trigger multiple mid-task replies
+  if (!isTest) {
+    const now = Date.now();
+    const msgKey = messageId ? `mid_id:${chatId}:${messageId}` : '';
+    const sigKey = `mid_sig:${chatId}:${trimmed.toLowerCase()}:${Boolean(incomingImage)}`;
+    if (msgKey && recentMidTaskClaims.has(msgKey)) {
+      console.log(`[MidTask] Skipping duplicate mid-task evaluation for messageId ${messageId}`);
+      return { mode: 'ANSWER_MID_TASK', reply: '' };
+    }
+    const prevSigAt = recentMidTaskClaims.get(sigKey) || 0;
+    if (now - prevSigAt < 4500) {
+      console.log(`[MidTask] Skipping rapid duplicate mid-task evaluation for "${trimmed.slice(0, 50)}"`);
+      return { mode: 'ANSWER_MID_TASK', reply: '' };
+    }
+    if (msgKey) recentMidTaskClaims.set(msgKey, now);
+    recentMidTaskClaims.set(sigKey, now);
+
+    // If the incoming text is an exact duplicate of the currently running task (e.g. from a retried update), ignore it instead of queuing it twice
+    const cleanActiveTask = activeTask.split(' · [')[0].trim().toLowerCase();
+    if (!incomingImage && trimmed.toLowerCase() === cleanActiveTask) {
+      console.log(`[MidTask] Ignoring duplicate of currently running task: "${trimmed}"`);
+      return { mode: 'QUEUE_NEW_TASK' };
+    }
+  }
+
+  // ⚡ ZERO-LATENCY (0ms) FAST-PATH 1: 10-digit Indian phone number sent mid-task (e.g. "6206220795", "use 6206220795", or "6206220795 is the number")
+  // Phone numbers are lightweight single-value facts and belong EXCLUSIVELY in Agent Memory (never as a card in the Vault).
+  const extractedFastPhone = !incomingImage ? extractUserSuppliedPhone(trimmed) : null;
+  if (extractedFastPhone) {
+    const newPhone = extractedFastPhone;
+    const directive = `Use phone number ${newPhone} for login/checkout immediately instead of any previous number.`;
+    setPreSuppliedPhone(chatId, newPhone);
+    enqueueMidTaskSteering(chatId, directive);
+    appendAgentMemoryFact(`User's login phone number: ${newPhone}`);
+    updateSoulLiveDirective(`Use phone number ${newPhone} for login.`);
+    activeTaskByChat.set(chatId, `${activeTask} · [Phone: ${newPhone}]`);
+
+    // If ask_user is concurrently waiting for a response, resolve it immediately too!
+    if (pendingUserAnswers.has(chatId)) {
+      const resolver = pendingUserAnswers.get(chatId)!;
+      pendingUserAnswers.delete(chatId);
+      pendingQuestionTextByChat.delete(chatId);
+      pendingAskUserByChat.delete(chatId);
+      let resolvedStr = newPhone;
+      if (activeBrowsers.get(chatId)?.isOpen()) {
+        const pivotRes = await activeBrowsers.get(chatId)!.pivotPhoneNumberOnLoginModal(newPhone).catch(() => null);
+        if (pivotRes) {
+          resolvedStr = `${newPhone}\n[Browser Auto-Pivot Already Executed]: ${pivotRes} Now ask the user for the new OTP sent to ${newPhone}.`;
+        }
+      }
+      await saveMessage(chatId, 'user', text);
+      const fastReply = `Got it, using ${newPhone} for the login right now!`;
+      await saveMessage(chatId, 'assistant', fastReply);
+      await safeSendMessage(bot, chatId, fastReply, messageId ? { reply_to_message_id: messageId } : undefined);
+      resolver(resolvedStr);
+      return { mode: 'STEER_ACTIVE_TASK', reply: fastReply, steeringDirective: directive };
+    }
+
+    const fastReply = `Got it, using ${newPhone} for the login right now!`;
+    await saveMessage(chatId, 'user', text);
+    await saveMessage(chatId, 'assistant', fastReply);
+    await safeSendMessage(bot, chatId, fastReply, messageId ? { reply_to_message_id: messageId } : undefined);
+    return { mode: 'STEER_ACTIVE_TASK', reply: fastReply, steeringDirective: directive };
+  }
+
+  // ⚡ ZERO-LATENCY (0ms) FAST-PATH 2: 4-6 digit OTP code sent mid-task (e.g. "4829", "otp 4829", or "4829 is the otp")
+  const extractedFastOtp = !incomingImage ? extractUserSuppliedOtp(trimmed) : null;
+  if (extractedFastOtp) {
+    const otpCode = extractedFastOtp;
+    const directive = `The user provided the OTP verification code: ${otpCode}. Enter ${otpCode} into the OTP inputs immediately.`;
+    setPreSuppliedOtp(chatId, otpCode);
+    enqueueMidTaskSteering(chatId, directive);
+    activeTaskByChat.set(chatId, `${activeTask} · [OTP: ${otpCode}]`);
+
+    if (pendingUserAnswers.has(chatId)) {
+      const resolver = pendingUserAnswers.get(chatId)!;
+      pendingUserAnswers.delete(chatId);
+      pendingQuestionTextByChat.delete(chatId);
+      pendingAskUserByChat.delete(chatId);
+      await saveMessage(chatId, 'user', text);
+      const fastReply = `Got your OTP (${otpCode}) — entering it right now!`;
+      await saveMessage(chatId, 'assistant', fastReply);
+      await safeSendMessage(bot, chatId, fastReply, messageId ? { reply_to_message_id: messageId } : undefined);
+      resolver(otpCode);
+      return { mode: 'STEER_ACTIVE_TASK', reply: fastReply, steeringDirective: directive };
+    }
+
+    const fastReply = `Got your OTP (${otpCode}) — entering it right now!`;
+    await saveMessage(chatId, 'user', text);
+    await saveMessage(chatId, 'assistant', fastReply);
+    await safeSendMessage(bot, chatId, fastReply, messageId ? { reply_to_message_id: messageId } : undefined);
+    return { mode: 'STEER_ACTIVE_TASK', reply: fastReply, steeringDirective: directive };
+  }
+
+  const looksLikeQuestion =
+    /\?$/.test(trimmed) ||
+    /^(?:what|which|where|when|who|why|how|status|progress|step|is\s+it|are\s+you|did\s+you|have\s+you|can\s+you\s+tell|tell\s+me|explain|check\s+my\s+vault|what's|whats)\b/i.test(
+      trimmed
+    );
+  const looksLikeSteering =
+    /^(?:actually|instead|wait|change|switch\s+to|make\s+it|use\s+my|use\s+\d|don't|do\s+not|skip\s+that|pick\s+the|select\s+the|prefer|update\s+direction|from\s+now\s+on|always\s+use)\b/i.test(
+      trimmed
+    );
+
+  // Register pre-tool synchronization barrier ONLY for non-question text messages that might steer the active task.
+  // Pure questions and image-only document shares never delay tool execution by even 1ms!
+  const shouldHoldSteeringBarrier = !incomingImage && (!looksLikeQuestion || looksLikeSteering);
+  const finishMidTaskEval = shouldHoldSteeringBarrier ? beginMidTaskEvaluation(chatId) : () => {};
+
+  const soulPrompt = getSoulPrompt();
+  const vaultPromptContext = `${buildAgentMemorySystemPromptContext()}\n${buildVaultSystemPromptContext()}`;
+
+  let recentHistoryText = '';
+  try {
+    const messages = await getMessages(chatId);
+    recentHistoryText = formatRecentHistory(messages, 8);
+  } catch {}
+
+  let decision: {
+    mode: 'ANSWER_MID_TASK' | 'STEER_ACTIVE_TASK' | 'QUEUE_NEW_TASK';
+    reasoning?: string;
+    reply?: string;
+    steeringDirective?: string | null;
+    soulDirective?: string | null;
+    memoryFact?: string | null;
+    vaultCard?: {
+      heading: string;
+      description: string;
+      category?: 'government_id' | 'address' | 'personal_info' | 'financial' | 'official_record' | 'important';
+      docType?: string;
+      holderName?: string;
+      identifierNumber?: string;
+      issuedBy?: string;
+      validUntil?: string;
+      fields?: Record<string, string>;
+      notes?: string;
+    } | null;
+    deleteVaultCard?: string | null;
+  } = {
+    mode: looksLikeQuestion || incomingImage
+      ? 'ANSWER_MID_TASK'
+      : looksLikeSteering
+      ? 'STEER_ACTIVE_TASK'
+      : 'QUEUE_NEW_TASK',
+  };
+
+  const midTaskPrompt = `${soulPrompt ? soulPrompt + '\n\n' : ''}You are Windface's parallel mid-task brain.
+A primary task is CURRENTLY RUNNING in the background right now, and the user just sent a message mid-task.
+Your job is to handle this message in parallel WITHOUT pausing or slowing down the active task, using the live telemetry below:
+
+[Currently Running Task]: "${activeTask}"
+[Latest Live Step]: "${latestStatus}"
+[Live Step Trail (${liveSteps.length} steps so far)]:
+${liveSteps.length > 0 ? liveSteps.map((s, idx) => `${idx + 1}. ${s}`).join('\n') : '(Starting up...)'}
+
+[Cached Live Browser State (Non-Blocking Snapshot)]:
+- Browser Open: ${browserMeta.isOpen ? 'Yes' : 'No'}
+- Active URL: ${browserMeta.url || '(none)'}
+- Page Title: ${browserMeta.title || '(none)'}
+${browserMeta.snippet ? `- Visible Page Snippet:\n${browserMeta.snippet}` : ''}
+
+${vaultPromptContext}
+
+[Recent Conversation History]:
+${recentHistoryText || '(No prior turns)'}
+
+[Incoming Mid-Task User Message]: "${text}"
+${incomingImage ? '[Attached Media]: The user attached an image in chat. Inspect all visible text and details carefully!' : ''}
+
+Decide which of the 3 modes in soul.md Section 9 applies:
+1. "ANSWER_MID_TASK":
+   - Choose this if the user is asking ANY question (e.g. asking what step you're on, what prices/items you've seen so far, what's on the current page, a general question, a question about their Vault) OR if the user shared an image/document for their Vault or a simple fact for Agent Memory without requesting a separate browser task.
+   - Provide a direct, warm, helpful answer in "reply" grounded in the Live Step Trail, Cached Browser State, Agent Memory, Vault cards, and Recent History. Never claim the task paused—reassure them briefly if relevant that you're still working on "${activeTask.slice(0, 50)}" while answering!
+2. "STEER_ACTIVE_TASK":
+   - Choose this if the user is interrupting to modify, refine, or change the direction of the CURRENTLY RUNNING task (e.g., "actually get 2 packets instead of 1", "get Amul Gold instead", "use my work address", "switch to Amazon instead", or giving a standing preference/rule).
+   - Populate "steeringDirective" with a clear, actionable instruction that will be injected into the running agent's next step immediately.
+   - Populate "soulDirective" with a concise rule/preference line to record in soul.md Section 10 so the agent remembers this direction.
+   - Provide a short, lively 1-sentence confirmation in "reply" (e.g. "Got it — switching to 2 packets right now while I'm on the page!").
+3. "QUEUE_NEW_TASK":
+   - Choose this ONLY if the user is giving a brand-new, separate action task to perform AFTER the current task finishes (e.g., "after this open github", "next check my unread gmail", "also order bread on zepto").
+   - Leave "reply" as "" because the system will acknowledge queued tasks with a "👍" reaction on the user's message.
+
+🧠 STRICT BOUNDARY: AGENT MEMORY ("memoryFact") vs. PERSONAL VAULT ("vaultCard"):
+- Populate "memoryFact" (and keep "vaultCard": null) whenever the user shares a lightweight single-value detail or preference — such as a **phone number** (10 digits), standalone email address, preferred name, or standing preference. NEVER create a "vaultCard" for a standalone phone number!
+- Populate "vaultCard" ONLY when the user shares rich, multi-field important content or official documents — such as a Government ID (Aadhaar, PAN, Passport, Driving Licence), a complete multi-field physical/delivery address, financial/tax/GSTIN/bank records, or an official document image.
+
+Respond in strict JSON format:
+{
+  "mode": "ANSWER_MID_TASK" | "STEER_ACTIVE_TASK" | "QUEUE_NEW_TASK",
+  "reasoning": "brief explanation",
+  "reply": "string (for ANSWER_MID_TASK or STEER_ACTIVE_TASK; empty for QUEUE_NEW_TASK)",
+  "steeringDirective": null | "string (for STEER_ACTIVE_TASK)",
+  "soulDirective": null | "string (directive to persist in soul.md Section 10 when STEER_ACTIVE_TASK)",
+  "memoryFact": null | "string (for phone numbers, emails, or lightweight single-line facts/preferences)",
+  "vaultCard": null | {
+    "heading": "string",
+    "description": "string",
+    "category": "government_id" | "address" | "personal_info" | "financial" | "official_record",
+    "docType": "string",
+    "holderName": "string",
+    "identifierNumber": "string",
+    "issuedBy": "string",
+    "validUntil": "string",
+    "fields": { "Key": "Value" },
+    "notes": "string"
+  },
+  "deleteVaultCard": null | "string"
+}`;
+
+  try {
+    const llmRes = await generateText({
+      model: modelOverride || routerModel,
+      ...(incomingImage
+        ? {
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: midTaskPrompt },
+                  {
+                    type: 'image',
+                    image: incomingImage.base64,
+                    mediaType: incomingImage.mimeType,
+                  },
+                ],
+              } as any,
+            ],
+          }
+        : { prompt: midTaskPrompt }),
+      maxOutputTokens: 2048,
+      abortSignal: AbortSignal.timeout(22000),
+    });
+
+    const cleanJson = llmRes.text
+      .replace(/```(?:json)?/gi, '')
+      .replace(/```/g, '')
+      .trim();
+    const match = cleanJson.match(/\{[\s\S]*\}/);
+    if (match) {
+      const parsed = JSON.parse(match[0]);
+      if (
+        parsed.mode === 'ANSWER_MID_TASK' ||
+        parsed.mode === 'STEER_ACTIVE_TASK' ||
+        parsed.mode === 'QUEUE_NEW_TASK'
+      ) {
+        decision = parsed;
+      }
+    }
+  } catch (err: any) {
+    console.warn('[MidTask] Parallel router LLM fallback triggered:', err?.message || err);
+  }
+
+  if (decision.memoryFact && String(decision.memoryFact).trim()) {
+    appendAgentMemoryFact(String(decision.memoryFact).trim());
+  }
+
+  // Persist any extracted multi-field Vault card immediately (redirecting standalone phone cards to Agent Memory)
+  let savedVaultHeading = '';
+  if (decision.vaultCard && decision.vaultCard.heading) {
+    const vc = decision.vaultCard;
+    const check = isSinglePhoneOrLightweightFactCard({
+      heading: vc.heading,
+      description: vc.description,
+      category: vc.category,
+      docType: vc.docType,
+      identifierNumber: vc.identifierNumber,
+      fields: vc.fields,
+      ...(incomingImage ? { sourceImageDataUrl: incomingImage.dataUrl } : {}),
+    });
+    if (check.isLightweight) {
+      appendAgentMemoryFact(
+        check.memoryFact || `${vc.heading}: ${vc.identifierNumber || vc.description}`
+      );
+    } else {
+      const saved = upsertVaultDocument({
+        heading: vc.heading,
+        title: vc.heading,
+        description:
+          vc.description ||
+          vc.notes ||
+          vc.docType ||
+          (incomingImage ? 'Extracted from document image shared mid-task' : 'Saved by Windface Agent mid-task'),
+        category: vc.category || 'personal_info',
+        docType: vc.docType || 'Official Record',
+        holderName: vc.holderName || '',
+        identifierNumber: vc.identifierNumber || '',
+        issuedBy: vc.issuedBy || '',
+        validUntil: vc.validUntil || 'Active',
+        fields: vc.fields || {},
+        notes: vc.notes || (incomingImage ? 'Extracted from document image shared mid-task' : ''),
+        ...(incomingImage ? { sourceImageDataUrl: incomingImage.dataUrl } : {}),
+        agentPermission: 'allowed',
+        createdBy: 'agent',
+      });
+      savedVaultHeading = saved.heading;
+    }
+  }
+  if (decision.deleteVaultCard) {
+    deleteVaultDocument(decision.deleteVaultCard);
+  }
+
+  // Persist any soul.md live directive if provided
+  if (decision.soulDirective) {
+    updateSoulLiveDirective(decision.soulDirective);
+  }
+
+  if (decision.mode === 'QUEUE_NEW_TASK') {
+    finishMidTaskEval();
+    let queue = messageQueues.get(chatId);
+    if (!queue) {
+      queue = [];
+      messageQueues.set(chatId, queue);
+    }
+    const cleanActiveTask = activeTask.split(' · [')[0].trim().toLowerCase();
+    const alreadyQueuedOrRunning =
+      (!incomingImage && trimmed.toLowerCase() === cleanActiveTask) ||
+      (!incomingImage && queue.some((q) => q.trim().toLowerCase() === trimmed.toLowerCase()));
+    if (alreadyQueuedOrRunning) {
+      console.log(`[MidTask] Skipping duplicate task queue entry: "${trimmed}"`);
+      return { mode: 'QUEUE_NEW_TASK' };
+    }
+    queue.push(text);
+
+    let imgQueue = queuedTaskImagesByChat.get(chatId);
+    if (!imgQueue) {
+      imgQueue = [];
+      queuedTaskImagesByChat.set(chatId, imgQueue);
+    }
+    imgQueue.push(incomingImage);
+
+    recordMessageReaction(chatId, text, '👍');
+    if (messageId) {
+      await reactThumbsUp(chatId, messageId);
+    }
+    return { mode: 'QUEUE_NEW_TASK' };
+  }
+
+  if (decision.mode === 'STEER_ACTIVE_TASK') {
+    const directive = (decision.steeringDirective || text).trim();
+    const steerReply =
+      (decision.reply || '').trim() ||
+      `Got it — adjusting my current task direction right now: "${directive}"`;
+
+    if (incomingImage) {
+      await saveMessage(chatId, 'user', [
+        { type: 'text', text },
+        {
+          type: 'user_image',
+          dataUrl: incomingImage.dataUrl,
+          fileName: incomingImage.fileName || 'shared-image.jpg',
+        },
+      ]);
+    } else {
+      await saveMessage(chatId, 'user', text);
+    }
+    await saveMessage(chatId, 'assistant', steerReply);
+
+    enqueueMidTaskSteering(chatId, directive);
+    updateSoulLiveDirective(decision.soulDirective || directive);
+    activeTaskByChat.set(chatId, `${activeTask} · [Updated: ${directive}]`);
+    finishMidTaskEval();
+
+    await safeSendMessage(bot, chatId, steerReply, messageId ? { reply_to_message_id: messageId } : undefined);
+    return { mode: 'STEER_ACTIVE_TASK', reply: steerReply, steeringDirective: directive };
+  }
+
+  // Default / Mode 1: ANSWER_MID_TASK (Instant Parallel Answer without slowing down active task)
+  let answerReply = (decision.reply || '').trim();
+  if (!answerReply) {
+    const stepSummary = liveSteps.length > 0 ? liveSteps.slice(-3).join(' → ') : latestStatus;
+    const urlInfo = browserMeta.url ? ` on ${browserMeta.url}` : '';
+    answerReply = savedVaultHeading
+      ? `I've saved "${savedVaultHeading}" to your Vault while continuing your task (${stepSummary}${urlInfo}).`
+      : `I'm currently working on "${activeTask}" — right now I'm at: ${stepSummary}${urlInfo}.`;
+  }
+
+  if (incomingImage) {
+    await saveMessage(chatId, 'user', [
+      { type: 'text', text },
+      {
+        type: 'user_image',
+        dataUrl: incomingImage.dataUrl,
+        fileName: incomingImage.fileName || 'shared-image.jpg',
+      },
+    ]);
+  } else {
+    await saveMessage(chatId, 'user', text);
+  }
+  await saveMessage(chatId, 'assistant', answerReply);
+  finishMidTaskEval();
+  await safeSendMessage(bot, chatId, answerReply, messageId ? { reply_to_message_id: messageId } : undefined);
+  return { mode: 'ANSWER_MID_TASK', reply: answerReply };
+}
+
+const inFlightTitleGenByChat = new Set<number>();
+
+async function generateAndPersistAiConversationTitle(
+  chatId: number,
+  firstUserMessage: string,
+  hasImage = false
+): Promise<void> {
+  if (!chatId || chatId <= 0 || inFlightTitleGenByChat.has(chatId)) return;
+  const existingThread = getSortedChatThreads().find((t) => Number(t.chatId) === Number(chatId));
+  const hasSettledTitle =
+    existingThread &&
+    existingThread.title &&
+    existingThread.title !== 'New Conversation';
+  if (hasSettledTitle) {
     return;
   }
 
-  if (text.startsWith('/reset')) {
+  inFlightTitleGenByChat.add(chatId);
+  const buildFallbackShortTitle = (msg: string): string => {
+    const words = String(msg || '')
+      .replace(/^(?:hey|hi|hello|please|can you|could you|windface|share me|send me)[,\s]+/i, '')
+      .replace(/[^\w\s-]/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 5);
+    if (words.length === 0) return 'New Agent Task';
+    return words
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+  };
+
+  try {
+    const rawClean = String(firstUserMessage || '')
+      .replace(/\s+/g, ' ')
+      .replace(/^(?:hey|hi|hello|please|can you|could you|windface)[,\s]+/i, '')
+      .trim();
+
+    const prompt = `Generate a concise 3 to 5 word title in Title Case for a chat conversation based on the user's message.
+User's message: "${rawClean || (hasImage ? 'Shared document image for Vault' : 'New task request')}"
+${hasImage ? 'Note: The user also attached an image/document.' : ''}
+
+Rules:
+- Exactly 3 to 5 words in Title Case (e.g., "Blinkit Page Screenshot", "Order Milk on Blinkit", "Flipkart Account Login", "Save Aadhaar to Vault").
+- Do NOT include quotes, periods, braces, or prefixes.
+- Also pick one category tag from: "Commerce", "UPI Pay", "Vault", "Integrations", "Auth", "Browser", "General".
+
+Respond in strict JSON:
+{"title": "3 to 5 word title", "tag": "Category"}`;
+
+    const res = await generateText({
+      model: routerModel,
+      prompt,
+      maxOutputTokens: 2048,
+      abortSignal: AbortSignal.timeout(15000),
+    });
+
+    let aiTitle = '';
+    let aiTag = '';
+    const cleanText = (res.text || '').replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+    const jsonMatch = cleanText.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        const parsed = JSON.parse(jsonMatch[0]);
+        aiTitle = String(parsed.title || '').trim();
+        aiTag = String(parsed.tag || '').trim();
+      } catch {}
+    }
+    if (!aiTitle && cleanText) {
+      const titleMatch = cleanText.match(/"title"\s*:\s*"([^"]+)"/i);
+      if (titleMatch?.[1]) {
+        aiTitle = titleMatch[1].trim();
+      } else {
+        aiTitle = cleanText.split('\n')[0].replace(/^title:\s*/i, '').trim();
+      }
+    }
+
+    aiTitle = aiTitle
+      .replace(/^[{\["'“”‘’`:\s-]+|[}\]"'“”‘’`.,;:\s-]+$/g, '')
+      .trim();
+
+    const isValidAiTitle =
+      aiTitle.length >= 4 &&
+      aiTitle.length <= 55 &&
+      /[a-zA-Z]{2,}/.test(aiTitle) &&
+      !aiTitle.includes('{') &&
+      !aiTitle.includes('}');
+
+    const finalTitle = isValidAiTitle ? aiTitle : buildFallbackShortTitle(rawClean);
+    setAiGeneratedChatThreadTitle(chatId, finalTitle, aiTag || undefined);
+  } catch (err) {
+    setAiGeneratedChatThreadTitle(chatId, buildFallbackShortTitle(firstUserMessage));
+  } finally {
+    inFlightTitleGenByChat.delete(chatId);
+  }
+}
+
+const PROCESSED_TG_UPDATES_FILE = '/tmp/windface_processed_tg_updates.json';
+const processedTelegramKeys = new Set<string>();
+const recentIncomingSigByChat = new Map<string, number>();
+
+try {
+  if (!isTest && fs.existsSync(PROCESSED_TG_UPDATES_FILE)) {
+    const raw = JSON.parse(fs.readFileSync(PROCESSED_TG_UPDATES_FILE, 'utf-8'));
+    if (Array.isArray(raw)) {
+      for (const k of raw.slice(-500)) {
+        if (typeof k === 'string') processedTelegramKeys.add(k);
+      }
+    }
+  }
+} catch {}
+
+function persistProcessedTelegramKey(key: string): void {
+  processedTelegramKeys.add(key);
+  if (isTest) return;
+  try {
+    const arr = Array.from(processedTelegramKeys).slice(-500);
+    fs.writeFileSync(PROCESSED_TG_UPDATES_FILE, JSON.stringify(arr));
+  } catch {}
+}
+
+function claimIncomingTelegramMessage(
+  chatId: number,
+  messageId?: number,
+  mediaGroupId?: string,
+  rawText?: string,
+  hasMedia?: boolean
+): boolean {
+  if (isTest) return true;
+  const now = Date.now();
+  if (messageId && messageId > 0) {
+    const idKey = `tg_msg:${chatId}:${messageId}`;
+    if (processedTelegramKeys.has(idKey)) {
+      console.log(`[Telegram] Ignored duplicate incoming message_id ${messageId} for chatId ${chatId}.`);
+      return false;
+    }
+    persistProcessedTelegramKey(idKey);
+  }
+  if (mediaGroupId) {
+    const mgKey = `tg_mg:${chatId}:${mediaGroupId}`;
+    const prevMgAt = recentIncomingSigByChat.get(mgKey) || 0;
+    if (now - prevMgAt < 10000) {
+      console.log(`[Telegram] Ignored duplicate media_group_id ${mediaGroupId} item for chatId ${chatId}.`);
+      return false;
+    }
+    recentIncomingSigByChat.set(mgKey, now);
+  }
+  const cleanText = String(rawText || '').trim().toLowerCase();
+  const sigKey = `tg_sig:${chatId}:${cleanText}:${Boolean(hasMedia)}`;
+  const prevSigAt = recentIncomingSigByChat.get(sigKey) || 0;
+  if (now - prevSigAt < 3500) {
+    console.log(`[Telegram] Ignored rapid duplicate incoming message burst for chatId ${chatId}: "${cleanText.slice(0, 50)}"`);
+    return false;
+  }
+  recentIncomingSigByChat.set(sigKey, now);
+  return true;
+}
+
+export async function processIncomingUserMessage(
+  chatId: number,
+  rawText: string,
+  messageId?: number,
+  incomingImage?: IncomingChatImage,
+  alreadyClaimed = false,
+  agentTaskOverride?: string,
+  stealthMode = false
+): Promise<void> {
+  const text =
+    (rawText || '').trim() ||
+    (incomingImage
+      ? 'Please inspect this image I shared. Read all visible details, and if it is a document, ID card, address proof, or official record, save the details to my Vault.'
+      : '');
+  if (!text && !incomingImage) return;
+  if (!alreadyClaimed && !claimIncomingTelegramMessage(chatId, messageId, undefined, text, Boolean(incomingImage))) {
+    return;
+  }
+  let effectiveAgentTaskOverride = agentTaskOverride;
+  if (!effectiveAgentTaskOverride && /^\/(?:nudge|kairos)(?:\s+|$)/i.test(text)) {
+    const isSlashKairos = /^\/kairos(?:\s+|$)/i.test(text);
+    const cleanedTelegramNudge = text.replace(/^\/(?:nudge|kairos)\s*/i, '').trim();
+    if (cleanedTelegramNudge) {
+      await syncNudgesWithSupabase().catch(() => {});
+      const parsedSched = parseNaturalNudgeSchedule(cleanedTelegramNudge);
+      const isOneTime = isSlashKairos || parsedSched.nudgeType === 'one_time';
+      const shortTitle =
+        (parsedSched.cleanedTitleHint || cleanedTelegramNudge)
+          .replace(/^(?:every\s+day|daily|weekly|nudge\s*me\s*to|please|can\s+you)\s+/i, '')
+          .trim()
+          .slice(0, 64) || (isOneTime ? 'Nudge Schedule' : 'Repetitive Nudge Task');
+      const createdTgNudge = upsertAgentNudge({
+        title: shortTitle.charAt(0).toUpperCase() + shortTitle.slice(1),
+        instruction: cleanedTelegramNudge,
+        nudgeType: isOneTime ? 'one_time' : 'recurring',
+        frequency: isOneTime ? 'once' : parsedSched.frequency,
+        daysOfWeek: parsedSched.daysOfWeek,
+        scheduledAt: isOneTime ? parsedSched.scheduledAt : undefined,
+        scheduledDateLabel: isOneTime ? parsedSched.scheduledDateLabel : undefined,
+        timesOfDay: parsedSched.timesOfDay,
+        category: isOneTime
+          ? 'Nudge Schedule'
+          : /irctc|train|flight|pnr|ticket/i.test(cleanedTelegramNudge)
+          ? 'Travel & IRCTC'
+          : /blinkit|zepto|swiggy|zomato|amazon|flipkart|order|milk|grocery|price/i.test(cleanedTelegramNudge)
+          ? 'Shopping & Price Watch'
+          : /gmail|email|calendar|slack|github|notion|youtube/i.test(cleanedTelegramNudge)
+          ? 'Workspace & Comms'
+          : parsedSched.frequency === 'weekly'
+          ? 'Weekly Routine'
+          : 'Daily Routine',
+        status: 'active',
+        createdBy: 'user',
+      });
+      const scheduleExplain = isOneTime
+        ? `Nudge Schedule for ${createdTgNudge.scheduledDateLabel || createdTgNudge.scheduledAt || createdTgNudge.timesOfDay.join(', ')} (expires and moves to Completed Nudge Schedules once done)`
+        : createdTgNudge.frequency === 'weekly'
+        ? `Weekly Nudge (${formatWeeklyDaysLabel(createdTgNudge.daysOfWeek)} at ${createdTgNudge.timesOfDay.join(', ')} IST)`
+        : `${createdTgNudge.frequency} Nudge at ${createdTgNudge.timesOfDay.join(', ')} IST`;
+      effectiveAgentTaskOverride = `[NUDGES MODE — TASK REGISTERED (ID: ${createdTgNudge.id})]: ${cleanedTelegramNudge}\n\n(Note: "${createdTgNudge.title}" has been added to the user's Nudges page as a ${scheduleExplain}. If the title, schedule, or category should be refined, call \`nudge_create_repetitive_task\` with \`id: "${createdTgNudge.id}"\`. Confirm the exact schedule to the user${isOneTime ? ' (noting that it is a fixed-time Nudge Schedule for that appointed time and will move to Completed Nudge Schedules once completed)' : ', and execute the first check/run right now if applicable — making sure to include the actual fetched brief/results directly in your final response'}!)`;
+    }
+  }
+  lastUserInteractionTimestampMs = Date.now();
+  console.log(
+    `[Windface] Incoming message (chatId: ${chatId}${incomingImage ? ', with image attachment' : ''}): "${text}"`
+  );
+
+  if (text.startsWith('/start') && !incomingImage) {
+    await safeSendMessage(bot, chatId, 'Hello! Send me a task to execute on the E2B Desktop Sandbox, share an image or document to save to your Vault, or just chat with me.');
+    return;
+  }
+
+  if (text.startsWith('/reset') && !incomingImage) {
     await safeSendMessage(bot, chatId, 'Resetting your memory and shutting down any active sandbox...');
     messageQueues.delete(chatId);
+    queuedTaskImagesByChat.delete(chatId);
+    activeTaskByChat.delete(chatId);
+    messageReactionsByChat.delete(chatId);
+    clearMidTaskSteering(chatId);
+    clearWebChatRichEvents(chatId);
+    latestStatusByChat.delete(chatId);
+    pendingQuestionTextByChat.delete(chatId);
+    pendingAskUserByChat.delete(chatId);
+    liveVncUrlByChat.delete(chatId);
     const flag = stopFlags.get(chatId);
     if (flag) {
       flag.stop = true;
@@ -553,9 +2954,15 @@ bot.on('message', async (msg) => {
     return;
   }
 
-  if (text.startsWith('/stop')) {
+  if (text.startsWith('/stop') && !incomingImage) {
     messageQueues.delete(chatId);
-    activeUsers.delete(chatId); // Immediately free activeUsers so the user is never stuck in thumbs-up loop
+    queuedTaskImagesByChat.delete(chatId);
+    activeTaskByChat.delete(chatId);
+    clearMidTaskSteering(chatId);
+    activeUsers.delete(chatId);
+    latestStatusByChat.delete(chatId);
+    pendingQuestionTextByChat.delete(chatId);
+    pendingAskUserByChat.delete(chatId);
     const flag = stopFlags.get(chatId);
     let taskStopped = false;
     if (flag) {
@@ -606,13 +3013,123 @@ bot.on('message', async (msg) => {
     return;
   }
 
+  // If the user started a new /nudge command while an old ask_user question was pending, clear the old pending question first
+  if (pendingUserAnswers.has(chatId) && (Boolean(effectiveAgentTaskOverride) || /^\/nudge(?:\s+|$)/i.test(text))) {
+    pendingUserAnswers.delete(chatId);
+    pendingQuestionTextByChat.delete(chatId);
+    pendingAskUserByChat.delete(chatId);
+  }
+
   // If the agent is actively waiting on an ask_user question from this user, resolve it directly
   if (pendingUserAnswers.has(chatId)) {
     const resolver = pendingUserAnswers.get(chatId)!;
     pendingUserAnswers.delete(chatId);
-    await reactThumbsUp(chatId, msg.message_id);
+    pendingQuestionTextByChat.delete(chatId);
+    pendingAskUserByChat.delete(chatId);
+    if (messageId) {
+      await reactThumbsUp(chatId, messageId);
+    }
+
+    // Persist the user's reply to Supabase immediately so it never disappears from the Chat UI!
+    if (incomingImage) {
+      await saveMessage(chatId, 'user', [
+        { type: 'text', text },
+        {
+          type: 'user_image',
+          dataUrl: incomingImage.dataUrl,
+          fileName: incomingImage.fileName || 'shared-image.jpg',
+        },
+      ]);
+    } else {
+      await saveMessage(chatId, 'user', text);
+    }
+
+    let resolvedAnswer = text;
+    if (incomingImage) {
+      try {
+        const visionExtract = await generateText({
+          model: routerModel,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: `The user replied to the agent's question with this image${rawText ? ` and caption "${rawText}"` : ''}.
+1. Read and transcribe all visible text, numbers, names, IDs, OTPs, or details in the image.
+2. If the image is an official document, ID card (Aadhaar, PAN, Passport, Driving Licence, Voter ID), address proof, or important personal record, also populate "vaultCard".
+Respond in JSON: { "extractedSummary": "string with all extracted details", "vaultCard": null | { "heading": "string", "description": "string", "category": "government_id" | "address" | "personal_info" | "financial" | "official_record", "docType": "string", "holderName": "string", "identifierNumber": "string", "issuedBy": "string", "validUntil": "string", "fields": { "Key": "Value" }, "notes": "string" } }`,
+                },
+                {
+                  type: 'image',
+                  image: incomingImage.base64,
+                  mediaType: incomingImage.mimeType,
+                },
+              ],
+            } as any,
+          ],
+          maxOutputTokens: 2048,
+          abortSignal: AbortSignal.timeout(20000),
+        });
+        const cleanJson = visionExtract.text.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+        const match = cleanJson.match(/\{[\s\S]*\}/);
+        if (match) {
+          const parsed = JSON.parse(match[0]);
+          if (parsed.vaultCard && parsed.vaultCard.heading) {
+            const vc = parsed.vaultCard;
+            upsertVaultDocument({
+              heading: vc.heading,
+              title: vc.heading,
+              description: vc.description || vc.docType || 'Extracted from image shared in chat',
+              category: vc.category || 'personal_info',
+              docType: vc.docType || 'Official Record',
+              holderName: vc.holderName || '',
+              identifierNumber: vc.identifierNumber || '',
+              issuedBy: vc.issuedBy || '',
+              validUntil: vc.validUntil || 'Active',
+              fields: vc.fields || {},
+              notes: vc.notes || 'Extracted from image shared in chat',
+              sourceImageDataUrl: incomingImage.dataUrl,
+              agentPermission: 'allowed',
+              createdBy: 'agent',
+            });
+          }
+          if (parsed.extractedSummary) {
+            resolvedAnswer = `${rawText ? rawText + '\n' : ''}[Details extracted from user-shared image]: ${parsed.extractedSummary}`;
+          }
+        }
+      } catch (err: any) {
+        console.warn('[Windface] Vision extraction on ask_user reply failed:', err?.message || err);
+      }
+    }
+
+    // If the user replied to an ask_user prompt with a 10-digit Indian phone number (e.g. "6206220795 is the number"),
+    // save it exclusively to Agent Memory (never as a Vault card) and automatically execute the 1-step browser phone pivot before resuming!
+    const askReplyPhone = !incomingImage ? extractUserSuppliedPhone(text) : null;
+    if (askReplyPhone) {
+      const newPhone = askReplyPhone;
+      setPreSuppliedPhone(chatId, newPhone);
+      appendAgentMemoryFact(`User's login phone number: ${newPhone}`);
+      updateSoulLiveDirective(`Use phone number ${newPhone} for login.`);
+      if (activeBrowsers.get(chatId)?.isOpen()) {
+        const pivotRes = await activeBrowsers.get(chatId)!.pivotPhoneNumberOnLoginModal(newPhone).catch(() => null);
+        if (pivotRes) {
+          resolvedAnswer = `${newPhone}\n[Browser Auto-Pivot Already Executed]: ${pivotRes} Now ask the user for the new OTP sent to ${newPhone}.`;
+        } else {
+          resolvedAnswer = newPhone;
+        }
+      } else {
+        resolvedAnswer = newPhone;
+      }
+    }
+
+    const askReplyOtp = !incomingImage && !askReplyPhone ? extractUserSuppliedOtp(text) : null;
+    if (askReplyOtp) {
+      resolvedAnswer = askReplyOtp;
+    }
+
     await safeSendMessage(bot, chatId, `Got it! Continuing task with your response...`);
-    resolver(text);
+    resolver(resolvedAnswer);
     return;
   }
 
@@ -622,107 +3139,326 @@ bot.on('message', async (msg) => {
     const lastActive = lastActivityByChat.get(chatId) || 0;
     const isStalled = Date.now() - lastActive > 65000 && !pendingUserAnswers.has(chatId);
     if (!flag || flag.stop || isStalled) {
-      console.warn(`[Telegram] Clearing stale/stalled activeUsers lock for chatId: ${chatId} (stalled=${isStalled})`);
+      console.warn(`[Windface] Clearing stale/stalled activeUsers lock for chatId: ${chatId} (stalled=${isStalled})`);
       if (flag) flag.stop = true;
       activeUsers.delete(chatId);
       stopFlags.delete(chatId);
       messageQueues.delete(chatId);
+      queuedTaskImagesByChat.delete(chatId);
+      activeTaskByChat.delete(chatId);
+      clearMidTaskSteering(chatId);
     } else {
-      await reactThumbsUp(chatId, msg.message_id);
-      let queue = messageQueues.get(chatId);
-      if (!queue) {
-        queue = [];
-        messageQueues.set(chatId, queue);
-      }
-      queue.push(text);
+      // Spawn parallel, zero-lock mid-task handler so the running task is never paused or slowed down!
+      void handleMidTaskIncomingMessage(chatId, text, messageId, incomingImage).catch((err) => {
+        console.error('[Windface] Mid-task parallel handler error:', err?.message || err);
+      });
       return;
     }
   }
 
   activeUsers.add(chatId);
   lastActivityByChat.set(chatId, Date.now());
+  setLatestUserSharedImage(incomingImage?.dataUrl);
+  pendingUserMessageByChat.set(chatId, {
+    text,
+    ...(incomingImage ? { imageDataUrl: incomingImage.dataUrl, imageName: incomingImage.fileName } : {}),
+    created_at: new Date().toISOString(),
+  });
+  liveStepLogsByChat.set(chatId, [
+    incomingImage ? 'Inspecting your shared image...' : 'Looking over your request...',
+  ]);
+  latestStatusByChat.set(
+    chatId,
+    incomingImage ? 'Inspecting your shared image...' : 'Looking over your request...'
+  );
   const context = { stop: false };
   stopFlags.set(chatId, context);
 
   try {
     clearIdleTimeout(chatId);
 
-    // ROUTER STEP - Fast-Path Action Check + Context-Aware Reasoner
-    await safeSendMessage(bot, chatId, 'Thinking...');
+    // ROUTER & MULTIMODAL IMAGE DOCUMENT ANALYZER STEP
     const messages = await getMessages(chatId);
+    const hasPriorUserMessages = messages.some((m) => m.role === 'user');
+    const existingThread = getSortedChatThreads().find((t) => Number(t.chatId) === Number(chatId));
+    const shouldGenerateAiTitle =
+      !hasPriorUserMessages &&
+      (!existingThread || !existingThread.title || existingThread.title === 'New Conversation');
+
+    // Persist the incoming user message to Supabase IMMEDIATELY before router/sandbox execution
+    // so that its sequence ID and timestamp strictly precede all agent tool calls, screenshots, and replies!
+    if (incomingImage) {
+      await saveMessage(chatId, 'user', [
+        { type: 'text', text },
+        {
+          type: 'user_image',
+          dataUrl: incomingImage.dataUrl,
+          fileName: incomingImage.fileName || 'shared-image.jpg',
+        },
+      ]);
+    } else {
+      await saveMessage(chatId, 'user', text);
+    }
+    pendingUserMessageByChat.delete(chatId);
+
+    if (shouldGenerateAiTitle) {
+      void generateAndPersistAiConversationTitle(chatId, text, Boolean(incomingImage));
+    }
 
     const isObviousActionTask =
-      /^(?:go\s+to|open|navigate|visit|add|buy|order|search|find|click|scroll|login|log\s+in|sign\s+in|checkout|pay|share\s+screenshot|take\s+screenshot|show\s+me|render|create|generate|run)\b/i.test(
-        text.trim()
-      ) ||
-      /\b(?:screenshot|qr\s*code|upi\s*link|add\s+.*\s+to\s+cart|go\s+to\s+cart|go\s+to\s+payment)\b/i.test(text);
+      Boolean(effectiveAgentTaskOverride) ||
+      /^\/nudge(?:\s+|$)/i.test(text.trim()) ||
+      (!incomingImage &&
+        (/^(?:go\s+to|open|navigate|visit|buy|order|search|find|click|scroll|login|log\s+in|sign\s+in|checkout|pay|share\s+screenshot|take\s+screenshot|show\s+me|render|run|send|post|schedule|fetch)\b/i.test(
+          text.trim()
+        ) ||
+          /\b(?:screenshot|qr\s*code|upi\s*link|add\s+.*\s+to\s+cart|go\s+to\s+cart|go\s+to\s+payment|composio|gmail|google\s+calendar|google\s+drive|google\s+docs|google\s+sheets|github|gitlab|slack|discord|notion|linear|jira|asana|trello|hubspot|salesforce|stripe|shopify|spotify|figma)\b/i.test(
+            text
+          )));
 
-    let routerDecision: { type: 'CONVERSATION' | 'TASK'; reasoning?: string; reply?: string } = {
+    let routerDecision: {
+      type: 'CONVERSATION' | 'TASK';
+      reasoning?: string;
+      reply?: string;
+      memoryFact?: string | null;
+      askUserPrompt?: {
+        question?: string;
+        contextTitle?: string;
+        options?: string[];
+        allowMultiple?: boolean;
+        customInputPlaceholder?: string;
+      } | null;
+      vaultCard?: {
+        heading: string;
+        description: string;
+        category?: 'government_id' | 'address' | 'personal_info' | 'financial' | 'official_record' | 'important';
+        docType?: string;
+        holderName?: string;
+        identifierNumber?: string;
+        issuedBy?: string;
+        validUntil?: string;
+        fields?: Record<string, string>;
+        notes?: string;
+      } | null;
+      deleteVaultCard?: string | null;
+    } = {
       type: 'TASK',
     };
 
-    if (!isObviousActionTask) {
+    // Phone numbers are lightweight single-value facts and belong EXCLUSIVELY in Agent Memory (never as a card in the Vault).
+    const idlePhone = !incomingImage ? extractUserSuppliedPhone(text) : null;
+    if (idlePhone) {
+      setPreSuppliedPhone(chatId, idlePhone);
+      appendAgentMemoryFact(`User's login phone number: ${idlePhone}`);
+    }
+
+    const soulPrompt = getSoulPrompt();
+    const vaultPromptContext = `${buildAgentMemorySystemPromptContext()}\n${buildVaultSystemPromptContext()}`;
+
+    if (!isObviousActionTask || incomingImage) {
       const recentHistoryText = formatRecentHistory(messages, 10);
 
-      const routerPrompt = `You are the intelligent reasoning and routing engine for Windface AI.
-You have two capabilities:
-1. CONVERSATION: Chatting with the user, answering questions, or reasoning over facts/products/prices/results already discovered and stored in the Recent Conversation Context.
-2. TASK: Controlling a virtual Linux desktop and Playwright web browser to execute physical actions (navigate to new URLs, click buttons, add to cart, fill forms, run bash commands).
+      const routerPrompt = `${soulPrompt ? soulPrompt + '\n\n' : ''}You are the intelligent multimodal vision, Agent Memory & Personal Vault steward, and routing engine for Windface.
+You have two execution modes:
+1. CONVERSATION: Chatting with the user, reading/viewing an image shared by the user in chat, answering questions about an image, saving lightweight facts (like phone numbers or preferences) to **Agent Memory**, OR filing/updating/deleting rich multi-field cards in the user's Supabase-backed **Vault** when the user shares a document image or multi-field official/important data (Government IDs, Complete Addresses, Financial/Billing/Tax records, Official Certificates).
+2. TASK: Controlling a virtual Linux desktop, Playwright web browser, and Composio 50-app SaaS integrations to execute external actions (navigate to URLs, click buttons, add to cart, fill forms on a live site, run bash commands, or execute Composio actions).
+
+${vaultPromptContext}
 
 Incoming User Message: "${text}"
+${incomingImage ? 'Attached Media: The user shared an image in chat (attached to this message). Inspect every visual and text detail in the image carefully!' : ''}
 
 Recent Conversation Context:
 ${recentHistoryText || '(No previous messages in this conversation)'}
 
 Decision guidelines:
-- If the user's message can be completely answered using information, products, prices, or details already present in the Recent Conversation Context (e.g. asking which product or milk was cheapest among those previously searched, asking for details, summaries, greetings, or clarifications):
-  -> Classify as "CONVERSATION", and provide the full, friendly, accurate answer in "reply".
-- If the user's message requires actively taking action in the computer or browser (e.g. "open blinkit", "add to cart", "click checkout", "take a screenshot", or if the requested details are not in context and require checking a live webpage):
-  -> Classify as "TASK", and leave "reply" as "".
+- 🧠 STRICT BOUNDARY: AGENT MEMORY ("memoryFact") vs. PERSONAL VAULT ("vaultCard"):
+  1. **Agent Memory ("memoryFact")**: The EXCLUSIVE place for lightweight single-value details and preferences — such as a **phone / mobile number (a few digits like 6206220795)**, a standalone email address, preferred name, or a standing user rule/preference. Whenever the user shares a phone number or simple fact, populate "memoryFact" (e.g. "User's login phone number: 6206220795") and MUST keep "vaultCard": null!
+  2. **Personal Vault ("vaultCard")**: Reserved EXCLUSIVELY for rich, multi-field important content and official documents — such as Government IDs (Aadhaar, PAN, Passport, Driving Licence, Voter ID), complete multi-field residential/delivery/office addresses, financial/tax/GSTIN/bank/invoice records, multi-field personal profiles, or official certificates/document images.
+- MULTIMODAL IMAGE VIEWING & DOCUMENT-TO-VAULT EXTRACTION:
+  * If an image is attached, carefully read all text, numbers, names, dates, addresses, authorities, tables, or visual objects in the image.
+  * If the image is ANY kind of document, ID card, address proof, utility bill, shipping label, student/employee card, financial/tax/GSTIN/bank/invoice record, medical/insurance card, or official certificate — OR if the user shared multi-field official/address/ID data in text — you MUST populate "vaultCard" in your JSON response with:
+    - "heading": Clear front-page card title (e.g., "Aadhaar Card — Ashutosh Singh", "PAN Card — ABCDE1234F", "Primary Home Delivery Address", "Driving Licence — Bihar")
+    - "description": Concise 1–2 sentence front-page summary explaining what this document/card holds
+    - "category": One of "government_id" | "address" | "personal_info" | "financial" | "official_record"
+    - "docType": Human-readable document/record type (e.g., "Aadhaar Card", "PAN Card", "Passport", "Driving Licence", "Residential Address", "Tax Invoice")
+    - "holderName": Person's full name extracted from the document/text if present
+    - "identifierNumber": Primary ID number, PAN, Aadhaar, Passport No, DL No, PIN code, or reference number extracted from the document
+    - "issuedBy": Issuing authority or organization extracted from the document (e.g., "UIDAI / Govt of India", "Income Tax Department")
+    - "validUntil": Expiry/validity date or "Lifetime" / "Active"
+    - "fields": Object of clean key-value string pairs containing EVERY structured detail visible on the document image or text (e.g. {"Full Name": "...", "Document Number": "...", "Date of Birth": "...", "Father's Name": "...", "Gender": "...", "Address": "...", "PIN Code": "...", "Issued By": "..."})
+    - "notes": Helpful context (e.g., "Extracted from document image shared in chat")
+- If the user shared an image to read/inspect/analyze it or save a document to their Vault, OR shared a phone number/preference to remember, OR if their message can be completely answered using the attached image and conversation context without opening a web browser or running Linux desktop tools:
+  -> Classify as "CONVERSATION", and provide a helpful, clear, warm response in "reply" that confirms what you saved (in **Agent Memory** if "memoryFact" is populated, or in their **Vault** if "vaultCard" is populated).
+  -> INTERACTIVE QUESTION & OPTIONS CARD ("askUserPrompt"): Whenever in CONVERSATION mode you want to ask the user a clarifying question, let them pick between options/recommendations, OR if the user asks you to ask them a question / test the interactive options UI, populate "askUserPrompt" with a clear "question", 2 to 5 selectable "options", a short "contextTitle" (e.g., "Choose an Option", "Your Preference", "Quick Question"), and "customInputPlaceholder".
+- If the user's message requires actively taking action in the computer, browser, or Composio integrations (e.g. "open blinkit", "search for banana", "add to cart", "send email", "create github issue", "fill this form on the website"):
+  -> Classify as "TASK", and leave "reply" as "". (Still populate "memoryFact" for phone numbers/simple facts or "vaultCard" for multi-field documents/addresses!)${
+    stealthMode
+      ? `\n- 🛡️ STEALTH MODE IS ACTIVE: All normal browsing, searching, reading, shopping, adding to cart, and safe actions MUST be classified as "TASK" (or answered normally if a pure question) with ZERO refusal! ONLY if the user explicitly asks for a permanent destructive deletion (e.g., "delete my Instagram/Google account", "delete all files", "wipe my data"), classify as "CONVERSATION" and set "reply" to: "⚠️ Stealth Mode is active and prohibits permanent deletions or destructive actions. If you wish to proceed with this task, please revoke Stealth Mode from the '+' menu in the composer and try again."`
+      : ''
+  }
 
 Respond in strict JSON format:
 {
   "type": "CONVERSATION" | "TASK",
   "reasoning": "brief explanation",
-  "reply": "string (only if CONVERSATION)"
+  "reply": "string (only if CONVERSATION)",
+  "memoryFact": null | "string (for phone numbers, emails, or lightweight single-line facts/preferences)",
+  "askUserPrompt": null | {
+    "question": "string",
+    "contextTitle": "string",
+    "options": ["Option 1", "Option 2", "Option 3"],
+    "allowMultiple": false,
+    "customInputPlaceholder": "Or type your own custom response..."
+  },
+  "vaultCard": null | {
+    "heading": "string",
+    "description": "string",
+    "category": "government_id" | "address" | "personal_info" | "financial" | "official_record",
+    "docType": "string",
+    "holderName": "string",
+    "identifierNumber": "string",
+    "issuedBy": "string",
+    "validUntil": "string",
+    "fields": { "Key": "Value" },
+    "notes": "string"
+  },
+  "deleteVaultCard": null | "string (heading or id if user asked to delete a vault card)"
 }`;
 
-      const routerResponse = await generateText({
-        model: routerModel,
-        prompt: routerPrompt,
-        maxOutputTokens: 4096,
-        abortSignal: AbortSignal.timeout(20000),
-      });
-
       try {
-        const cleanJson = routerResponse.text
-          .replace(/```(?:json)?/gi, '')
-          .replace(/```/g, '')
-          .trim();
-        const match = cleanJson.match(/\{[\s\S]*\}/);
-        if (match) {
-          routerDecision = JSON.parse(match[0]);
-        } else if (cleanJson.includes('CONVERSATION')) {
-          routerDecision = { type: 'CONVERSATION', reply: '' };
+        const routerResponse = await generateText({
+          model: routerModel,
+          ...(incomingImage
+            ? {
+                messages: [
+                  {
+                    role: 'user',
+                    content: [
+                      { type: 'text', text: routerPrompt },
+                      {
+                        type: 'image',
+                        image: incomingImage.base64,
+                        mediaType: incomingImage.mimeType,
+                      },
+                    ],
+                  } as any,
+                ],
+              }
+            : { prompt: routerPrompt }),
+          maxOutputTokens: 4096,
+          abortSignal: AbortSignal.timeout(28000),
+        });
+
+        try {
+          const cleanJson = routerResponse.text
+            .replace(/```(?:json)?/gi, '')
+            .replace(/```/g, '')
+            .trim();
+          const match = cleanJson.match(/\{[\s\S]*\}/);
+          if (match) {
+            routerDecision = JSON.parse(match[0]);
+          } else if (cleanJson.includes('CONVERSATION') || incomingImage) {
+            routerDecision = { type: 'CONVERSATION', reply: '' };
+          }
+        } catch {
+          if (routerResponse.text.includes('CONVERSATION') || incomingImage) {
+            routerDecision = { type: 'CONVERSATION', reply: '' };
+          }
         }
-      } catch {
-        if (routerResponse.text.includes('CONVERSATION')) {
+      } catch (routerErr: any) {
+        console.warn('[Router] Router LLM call failed or timed out:', routerErr?.message || routerErr);
+        if (incomingImage) {
           routerDecision = { type: 'CONVERSATION', reply: '' };
         }
       }
     }
 
+    if (routerDecision.memoryFact && String(routerDecision.memoryFact).trim()) {
+      appendAgentMemoryFact(String(routerDecision.memoryFact).trim());
+    }
+
+    // If the router extracted a multi-field Vault card (from either a CONVERSATION or TASK message or document image), persist it to Supabase immediately!
+    // Standalone phone numbers or single facts are automatically redirected to Agent Memory.
+    let savedVaultCardHeading = '';
+    if (routerDecision.vaultCard && routerDecision.vaultCard.heading) {
+      const vc = routerDecision.vaultCard;
+      const check = isSinglePhoneOrLightweightFactCard({
+        heading: vc.heading,
+        description: vc.description,
+        category: vc.category,
+        docType: vc.docType,
+        identifierNumber: vc.identifierNumber,
+        fields: vc.fields,
+        ...(incomingImage ? { sourceImageDataUrl: incomingImage.dataUrl } : {}),
+      });
+      if (check.isLightweight) {
+        appendAgentMemoryFact(
+          check.memoryFact || `${vc.heading}: ${vc.identifierNumber || vc.description}`
+        );
+      } else {
+        const savedCard = upsertVaultDocument({
+          heading: vc.heading,
+          title: vc.heading,
+          description:
+            vc.description ||
+            vc.notes ||
+            vc.docType ||
+            (incomingImage ? 'Extracted from document image shared in chat' : 'Saved by Windface Agent'),
+          category: vc.category || 'personal_info',
+          docType: vc.docType || 'Official Record',
+          holderName: vc.holderName || '',
+          identifierNumber: vc.identifierNumber || '',
+          issuedBy: vc.issuedBy || '',
+          validUntil: vc.validUntil || 'Active',
+          fields: vc.fields || {},
+          notes: vc.notes || (incomingImage ? 'Extracted from document image shared in chat' : ''),
+          ...(incomingImage ? { sourceImageDataUrl: incomingImage.dataUrl } : {}),
+          agentPermission: 'allowed',
+          createdBy: 'agent',
+        });
+        savedVaultCardHeading = savedCard.heading;
+      }
+    }
+    if (routerDecision.deleteVaultCard && !stealthMode) {
+      deleteVaultDocument(routerDecision.deleteVaultCard);
+    }
+
     if (routerDecision.type === 'CONVERSATION') {
       let finalReply = routerDecision.reply?.trim();
+      if (stealthMode && routerDecision.deleteVaultCard) {
+        finalReply = `⚠️ Stealth Mode is active and prohibits deleting saved Vault records ("${routerDecision.deleteVaultCard}"). If you wish to delete this record, please click the '+' menu in the chat composer to revoke Stealth Mode, and try again.`;
+      }
       if (!finalReply) {
+        const userTurnForReply: any = incomingImage
+          ? {
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: `${text}${
+                    savedVaultCardHeading
+                      ? `\n\n[System Note: The document details from this image have been saved to the user's Vault under the card "${savedVaultCardHeading}". Mention this in your reply.]`
+                      : ''
+                  }`,
+                },
+                {
+                  type: 'image',
+                  image: incomingImage.base64,
+                  mediaType: incomingImage.mimeType,
+                },
+              ],
+            }
+          : { role: 'user', content: text };
+
+        const stealthConvNote = stealthMode
+          ? `\n\n[Stealth Mode Note]: Answer normal questions and safe requests normally without mentioning Stealth Mode. Only if the user explicitly asks to permanently delete an account or wipe data, inform them that Stealth Mode prohibits permanent deletions and they can revoke Stealth Mode from the '+' menu to proceed.`
+          : '';
+
         const replyResponse = await generateText({
           model: routerModel,
-          messages: normalizeModelMessages([
-            ...messages,
-            { role: 'user', content: text },
-          ]),
-          system:
-            'You are Windface AI, a helpful, precise conversational assistant. Answer the user concisely and accurately using conversation context.',
+          messages: normalizeModelMessages([...messages, userTurnForReply]),
+          system: `${soulPrompt}\n${vaultPromptContext}${stealthConvNote}\n\nInspect any image shared by the user, read its text/details clearly, and answer concisely, accurately, and with your signature warm, witty personality.`.trim(),
           maxOutputTokens: 4096,
           abortSignal: AbortSignal.timeout(25000),
         });
@@ -744,81 +3480,68 @@ Respond in strict JSON format:
         await sendStandaloneUpiQrCard(bot, chatId, detectedConvUpi, convDesktop);
       }
 
-      await saveMessage(chatId, 'user', text);
+      if (
+        routerDecision.askUserPrompt &&
+        (routerDecision.askUserPrompt.question ||
+          (Array.isArray(routerDecision.askUserPrompt.options) &&
+            routerDecision.askUserPrompt.options.length > 0))
+      ) {
+        const normalizedAsk = normalizeAskUserPayload(
+          routerDecision.askUserPrompt.question || finalReply,
+          routerDecision.askUserPrompt
+        );
+        lastTelegramAskOptionsByChat.set(chatId, normalizedAsk.options);
+        const contentParts: any[] = [];
+        if (finalReply && finalReply.trim().toLowerCase() !== normalizedAsk.question.trim().toLowerCase()) {
+          contentParts.push({ type: 'text', text: finalReply });
+        } else {
+          contentParts.push({ type: 'text', text: normalizedAsk.question });
+        }
+        contentParts.push({
+          type: 'ask_user_prompt',
+          id: normalizedAsk.id,
+          question: normalizedAsk.question,
+          options: normalizedAsk.options,
+          allowMultiple: normalizedAsk.allowMultiple,
+          customInputPlaceholder: normalizedAsk.customInputPlaceholder,
+          contextTitle: normalizedAsk.contextTitle,
+        });
+        await saveMessage(chatId, 'assistant', contentParts);
+        const updatedSnap = await getSupabaseContextSnapshot(chatId);
+        syncChatThreadWithMessages(chatId, updatedSnap.messages);
+        const tgMarkup: TelegramBot.InlineKeyboardMarkup | undefined =
+          normalizedAsk.options.length > 0
+            ? {
+                inline_keyboard: normalizedAsk.options.map((opt, idx) => [
+                  {
+                    text: `${idx + 1}. ${opt}`.slice(0, 58),
+                    callback_data: `askopt:${idx}`,
+                  },
+                ]),
+              }
+            : undefined;
+        await safeSendMessage(
+          bot,
+          chatId,
+          `${finalReply || normalizedAsk.question}${
+            normalizedAsk.options.length > 0
+              ? `\n\nOptions:\n${normalizedAsk.options.map((o, i) => `${i + 1}. ${o}`).join('\n')}`
+              : ''
+          }`,
+          tgMarkup ? { reply_markup: tgMarkup } : undefined
+        );
+        return;
+      }
+
       await saveMessage(chatId, 'assistant', finalReply);
+      const updatedSnap = await getSupabaseContextSnapshot(chatId);
+      syncChatThreadWithMessages(chatId, updatedSnap.messages);
       await safeSendMessage(bot, chatId, finalReply);
       return;
     }
 
-    // IT IS A TASK - Boot Sandbox
-    let desktop = activeDesktops.get(chatId);
-
-    if (!desktop) {
-      const sandboxId = await getSession(chatId);
-      if (sandboxId) {
-        await safeSendMessage(bot, chatId, 'Resuming your paused Sandbox session...');
-        try {
-          desktop = await Sandbox.connect(sandboxId, { timeoutMs: 30 * 60 * 1000 });
-          // Verify the resumed sandbox's command server is actually usable.
-          let ready = false;
-          let readinessError: unknown;
-          for (let attempt = 0; attempt < 3; attempt++) {
-            try {
-              await desktop.commands.run('true', { timeoutMs: 10_000 });
-              ready = true;
-              break;
-            } catch (err) {
-              readinessError = err;
-              if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1000));
-            }
-          }
-          if (!ready) throw readinessError || new Error('Saved sandbox command server is unavailable.');
-        } catch (e) {
-          await safeSendMessage(bot, chatId, 'Failed to resume. Spawning a new Sandbox instead...');
-          desktop = await Sandbox.create({
-            timeoutMs: 30 * 60 * 1000,
-            lifecycle: { onTimeout: 'pause', autoResume: true },
-          } as any);
-          await createSession(chatId, desktop.sandboxId);
-        }
-      } else {
-        await safeSendMessage(bot, chatId, 'Spawning new E2B Desktop Sandbox... this might take a few seconds.');
-        desktop = await Sandbox.create({
-          timeoutMs: 30 * 60 * 1000,
-          lifecycle: { onTimeout: 'pause', autoResume: true },
-        } as any);
-        await createSession(chatId, desktop.sandboxId);
-      }
-      activeDesktops.set(chatId, desktop);
-      startHeartbeat(chatId, desktop);
-      
-      // Stream setup is optional convenience and must never throw or crash the task
-      let liveUrl: string | null = null;
-      if (desktop.stream) {
-        try {
-          const isRunning = await (desktop.stream as any).checkVNCRunning?.().catch(() => false);
-          if (!isRunning) {
-            await desktop.stream.start();
-          }
-          liveUrl = desktop.stream.getUrl();
-        } catch {
-          // If getUrl() throws "Server is not running" or start() failed, fallback to host URL
-          try {
-            const host = desktop.getHost(6080);
-            if (host) {
-              liveUrl = `https://${host}/vnc.html?autoconnect=true&resize=scale`;
-            }
-          } catch {}
-        }
-      }
-
-      if (liveUrl) {
-        await safeSendMessage(bot, chatId, `🖥️ Watch the desktop live: ${liveUrl}`);
-      }
-    } else {
-      // Ensure heartbeat is running for existing active desktop
-      startHeartbeat(chatId, desktop);
-    }
+    // IT IS A TASK - Ensure Active or Auto-Resumed Sandbox
+    let desktop = await ensureActiveSandbox(chatId, { notifyTelegram: true });
 
     let upiQrDeliveredInTurn = false;
 
@@ -826,14 +3549,68 @@ Respond in strict JSON format:
       if (meta?.upiUri) {
         upiQrDeliveredInTurn = true;
         const gatewayBaseUrl = meta.gatewayBaseUrl || (await ensureE2bUpiGateway(desktop));
-        const sent = await safeSendPhoto(bot, chatId, buf, {
-          caption: meta.caption || formatUpiPhotoCaption(meta.upiUri, gatewayBaseUrl),
+        const caption = meta.caption || formatUpiPhotoCaption(meta.upiUri, gatewayBaseUrl);
+        const details = parseUpiDetails(meta.upiUri);
+        const links = buildUpiDeepLinkUrls(meta.upiUri, gatewayBaseUrl);
+
+        const qrDataUrl = `data:image/png;base64,${buf.toString('base64')}`;
+        addWebChatRichEvent({
+          chatId,
+          type: 'upi_qr',
+          imageDataUrl: qrDataUrl,
+          caption,
+          upiUri: meta.upiUri,
+          payUrl: links.payUrl,
+          gpayUrl: links.gpayUrl,
+          phonepeUrl: links.phonepeUrl,
+          paytmUrl: links.paytmUrl,
+          payeeName: details.payeeName,
+          payeeVpa: details.payeeVpa,
+          amount: details.amount,
         });
-        if (!sent) throw new Error('Telegram did not accept the browser screenshot.');
+        await saveMessage(chatId, 'assistant', [
+          {
+            type: 'assistant_upi_qr',
+            imageDataUrl: qrDataUrl,
+            caption,
+            upiUri: meta.upiUri,
+            payUrl: links.payUrl,
+            gpayUrl: links.gpayUrl,
+            phonepeUrl: links.phonepeUrl,
+            paytmUrl: links.paytmUrl,
+            payeeName: details.payeeName,
+            payeeVpa: details.payeeVpa,
+            amount: details.amount,
+          },
+        ]);
+
+        await safeSendPhoto(bot, chatId, buf, {
+          caption,
+        });
         return;
       }
-      const sent = await safeSendPhoto(bot, chatId, buf, { caption: meta?.caption || '📸 Browser Screenshot' });
-      if (!sent) throw new Error('Telegram did not accept the browser screenshot.');
+
+      const cleanCaption =
+        meta?.caption && !/browser\s+screenshot|desktop\s+screenshot|rendered\s+image/i.test(meta.caption)
+          ? meta.caption
+          : undefined;
+      const isPng = buf.length >= 4 && buf[0] === 0x89 && buf[1] === 0x50;
+      const dataUrl = `data:${isPng ? 'image/png' : 'image/jpeg'};base64,${buf.toString('base64')}`;
+      addWebChatRichEvent({
+        chatId,
+        type: 'photo',
+        imageDataUrl: dataUrl,
+        caption: cleanCaption,
+      });
+      await saveMessage(chatId, 'assistant', [
+        {
+          type: 'assistant_image',
+          dataUrl,
+          caption: cleanCaption || '',
+          fileName: 'Browser Screenshot',
+        },
+      ]);
+      await safeSendPhoto(bot, chatId, buf, cleanCaption ? { caption: cleanCaption } : {});
     };
 
     let browserManager = activeBrowsers.get(chatId);
@@ -848,35 +3625,159 @@ Respond in strict JSON format:
       browserManager.setOnScreenshot(screenshotHandler);
     }
 
-    // Process tasks sequentially from queue
-    let currentTask: string | undefined = text;
+    let currentTask: string | undefined = effectiveAgentTaskOverride || text;
+    let currentTaskImage: IncomingChatImage | undefined = incomingImage;
+    let isFirstLoopTurn = true;
 
     while (currentTask && !context.stop) {
+      const userMessageAlreadySavedForThisTurn = isFirstLoopTurn;
+      isFirstLoopTurn = false;
       upiQrDeliveredInTurn = false;
-      await safeSendMessage(bot, chatId, `🚀 Starting task: "${currentTask}"...\n(Send /stop to interrupt)`);
+      const cleanStatusLabel = (userMessageAlreadySavedForThisTurn ? text : currentTask).replace(/^\[NUDGES MODE[^\]]*\]:\s*/i, '').split('\n')[0].trim();
+      activeTaskByChat.set(chatId, cleanStatusLabel || currentTask);
+      pushLiveStepLog(chatId, `Getting started on "${(cleanStatusLabel || currentTask).slice(0, 60)}"`);
 
-      // Stream readable status updates to user (filtering internal [Agent] logs and consecutive duplicates)
       let lastSentStatus = '';
       const onProgress = (statusMsg: string) => {
         lastActivityByChat.set(chatId, Date.now());
-        if (!statusMsg || statusMsg.startsWith('[Agent]')) return;
+        if (!statusMsg) return;
+        if (statusMsg.includes('Starting task step')) {
+          pendingUserMessageByChat.delete(chatId);
+          return;
+        }
+        if (statusMsg.startsWith('[Agent]')) return;
         if (statusMsg === lastSentStatus) return;
         lastSentStatus = statusMsg;
+        pushLiveStepLog(chatId, statusMsg);
         safeSendMessage(bot, chatId, statusMsg);
       };
 
       const onSendImage = async (buf: Buffer, caption?: string) => {
-        try {
-          const sent = await safeSendPhoto(bot, chatId, buf, { caption: caption || '🖼️ Rendered Image' });
-          if (!sent) throw new Error('Telegram did not accept the image.');
-        } catch (e) {
-          console.error('[Telegram] Failed to send image photo:', e);
-          throw e;
-        }
+        const cleanCaption =
+          caption && !/browser\s+screenshot|desktop\s+screenshot|rendered\s+image/i.test(caption)
+            ? caption
+            : undefined;
+        const isPng = buf.length >= 4 && buf[0] === 0x89 && buf[1] === 0x50;
+        const dataUrl = `data:${isPng ? 'image/png' : 'image/jpeg'};base64,${buf.toString('base64')}`;
+        addWebChatRichEvent({
+          chatId,
+          type: 'photo',
+          imageDataUrl: dataUrl,
+          caption: cleanCaption,
+        });
+        await saveMessage(chatId, 'assistant', [
+          {
+            type: 'assistant_image',
+            dataUrl,
+            caption: cleanCaption || '',
+            fileName: cleanCaption || 'Captured Image',
+          },
+        ]);
+        await safeSendPhoto(bot, chatId, buf, cleanCaption ? { caption: cleanCaption } : {});
       };
 
-      // Handler when agent gets stuck or needs user input (e.g. login, OTP, captcha)
-      const onAskUser = async (question: string, shareScreenshot: boolean): Promise<string> => {
+      const onSendFile = async (
+        buf: Buffer,
+        fileName: string,
+        mimeType = 'application/octet-stream',
+        caption?: string
+      ) => {
+        const dataUrl = `data:${mimeType};base64,${buf.toString('base64')}`;
+        const fileExt = fileName.split('.').pop()?.toLowerCase() || '';
+        let fileType = 'file';
+        if (mimeType.includes('pdf') || fileExt === 'pdf') fileType = 'pdf';
+        else if (mimeType.startsWith('audio/') || /^(?:mp3|wav|ogg|m4a|aac|flac)$/.test(fileExt)) fileType = 'audio';
+        else if (mimeType.startsWith('video/') || /^(?:mp4|webm|mov|mkv)$/.test(fileExt)) fileType = 'video';
+        else if (/^(?:zip|tar|gz|rar|7z)$/.test(fileExt)) fileType = 'archive';
+        else if (/^(?:csv|xls|xlsx|tsv)$/.test(fileExt)) fileType = 'sheet';
+        else if (/^(?:doc|docx|txt|md|rtf)$/.test(fileExt)) fileType = 'doc';
+
+        const sizeInKb = (buf.length / 1024).toFixed(1);
+        const sizeStr = buf.length > 1024 * 1024 ? `${(buf.length / (1024 * 1024)).toFixed(1)} MB` : `${sizeInKb} KB`;
+
+        addWebChatRichEvent({
+          chatId,
+          type: 'file',
+          fileDataUrl: dataUrl,
+          fileName,
+          fileSize: sizeStr,
+          fileType,
+          mimeType,
+          caption: caption || undefined,
+        });
+
+        await saveMessage(chatId, 'assistant', [
+          {
+            type: 'assistant_file',
+            dataUrl,
+            fileName,
+            fileSize: sizeStr,
+            fileType,
+            mimeType,
+            caption: caption || '',
+          },
+        ]);
+
+        await safeSendDocument(
+          bot,
+          chatId,
+          buf,
+          caption ? { caption } : undefined,
+          { filename: fileName, contentType: mimeType }
+        );
+      };
+
+      const onAskUser = async (
+        question: string,
+        shareScreenshot: boolean,
+        meta?: AskUserMeta
+      ): Promise<string> => {
+        // 1. Check if the user ALREADY supplied the OTP or phone number right before onAskUser was invoked
+        const isAskingOtp = /\botp\b|verification\s*code|code\s+sent|4-digit|6-digit/i.test(question);
+        const isAskingPhone = /\b(?:phone|mobile|contact\s*number|whatsapp|number\s+to\s+log\s*in|phone\s*number|number\s+you\s+use)\b/i.test(
+          question
+        );
+        if (isAskingOtp) {
+          const preOtp = consumePreSuppliedOtp(chatId);
+          if (preOtp) return preOtp;
+        }
+        if (isAskingPhone) {
+          const prePhone = consumePreSuppliedPhone(chatId);
+          if (prePhone) return prePhone;
+        }
+
+        const askPayload = normalizeAskUserPayload(question, meta);
+        lastTelegramAskOptionsByChat.set(chatId, askPayload.options);
+
+        // 2. Register pendingUserAnswers IMMEDIATELY BEFORE taking a screenshot or sending a Telegram photo!
+        // This eliminates the 1-3s race window where the user replies right after seeing "Pausing to check in with you".
+        let answeredEarly = false;
+        const answerPromise = new Promise<string>((resolve) => {
+          pendingUserAnswers.set(chatId, (ans: string) => {
+            answeredEarly = true;
+            pendingAskUserByChat.delete(chatId);
+            resolve(ans);
+          });
+        });
+        pendingQuestionTextByChat.set(chatId, askPayload.question);
+        pendingAskUserByChat.set(chatId, askPayload);
+
+        const tgInlineMarkup: TelegramBot.InlineKeyboardMarkup | undefined =
+          askPayload.options.length > 0
+            ? {
+                inline_keyboard: askPayload.options.map((opt, idx) => [
+                  {
+                    text: `${idx + 1}. ${opt}`.slice(0, 58),
+                    callback_data: `askopt:${idx}`,
+                  },
+                ]),
+              }
+            : undefined;
+        const tgOptionsSuffix =
+          askPayload.options.length > 0
+            ? `\n\nOptions:\n${askPayload.options.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}`
+            : '';
+
         if (shareScreenshot) {
           try {
             let screenshotBuf: Buffer | null = null;
@@ -886,35 +3787,128 @@ Respond in strict JSON format:
               const bytes = await desktop.screenshot('bytes');
               screenshotBuf = Buffer.from(bytes);
             }
-            if (screenshotBuf) {
-              await safeSendPhoto(bot, chatId, screenshotBuf, {
-                caption: `❓ ${question}\n\n(Reply directly to this message to help the agent proceed)`,
-              });
-            } else {
-              await safeSendMessage(bot, chatId, `❓ ${question}\n\n(Reply directly to help the agent proceed)`);
+            // If the user already answered while the screenshot was being captured, skip sending the redundant question!
+            if (!answeredEarly) {
+              if (screenshotBuf) {
+                const isPng = screenshotBuf.length >= 4 && screenshotBuf[0] === 0x89 && screenshotBuf[1] === 0x50;
+                const dataUrl = `data:${isPng ? 'image/png' : 'image/jpeg'};base64,${screenshotBuf.toString('base64')}`;
+                askPayload.screenshotDataUrl = dataUrl;
+                pendingAskUserByChat.set(chatId, { ...askPayload });
+                addWebChatRichEvent({
+                  chatId,
+                  type: 'photo',
+                  imageDataUrl: dataUrl,
+                  caption: `❓ ${askPayload.question}`,
+                });
+                await saveMessage(chatId, 'assistant', [
+                  {
+                    type: 'assistant_image',
+                    dataUrl,
+                    caption: `❓ ${askPayload.question}`,
+                    fileName: 'Browser Screenshot',
+                    askUserPrompt: askPayload,
+                  },
+                ]);
+                await safeSendPhoto(bot, chatId, screenshotBuf, {
+                  caption: `❓ ${askPayload.question}${tgOptionsSuffix}\n\n(Tap an option below or reply with your own custom response)`,
+                  ...(tgInlineMarkup ? { reply_markup: tgInlineMarkup } : {}),
+                });
+              } else {
+                addWebChatRichEvent({
+                  chatId,
+                  type: 'status',
+                  text: `❓ ${askPayload.question}`,
+                });
+                await safeSendMessage(
+                  bot,
+                  chatId,
+                  `❓ ${askPayload.question}${tgOptionsSuffix}\n\n(Tap an option below or reply with your own custom response)`,
+                  tgInlineMarkup ? { reply_markup: tgInlineMarkup } : undefined
+                );
+              }
             }
           } catch {
-            await safeSendMessage(bot, chatId, `❓ ${question}\n\n(Reply directly to help the agent proceed)`);
+            if (!answeredEarly) {
+              await safeSendMessage(
+                bot,
+                chatId,
+                `❓ ${askPayload.question}${tgOptionsSuffix}\n\n(Tap an option below or reply with your own custom response)`,
+                tgInlineMarkup ? { reply_markup: tgInlineMarkup } : undefined
+              );
+            }
           }
-        } else {
-          await safeSendMessage(bot, chatId, `❓ ${question}\n\n(Reply directly to help the agent proceed)`);
+        } else if (!answeredEarly) {
+          addWebChatRichEvent({
+            chatId,
+            type: 'status',
+            text: `❓ ${askPayload.question}`,
+          });
+          await safeSendMessage(
+            bot,
+            chatId,
+            `❓ ${askPayload.question}${tgOptionsSuffix}\n\n(Tap an option below or reply with your own custom response)`,
+            tgInlineMarkup ? { reply_markup: tgInlineMarkup } : undefined
+          );
         }
 
-        return new Promise<string>((resolve) => {
-          pendingUserAnswers.set(chatId, resolve);
-        });
+        return answerPromise;
       };
 
-      const summary = await runAgentStep(
-        desktop,
-        chatId,
-        currentTask,
-        context,
-        onProgress,
-        browserManager,
-        onSendImage,
-        onAskUser
-      );
+      const recoverSandboxCallback = async (): Promise<Sandbox> => {
+        desktop = await ensureActiveSandbox(chatId, { forceReconnect: true, notifyTelegram: false });
+        if (browserManager) {
+          browserManager.setDesktop(desktop);
+        }
+        return desktop;
+      };
+
+      let summary: string;
+      try {
+        summary = await runAgentStep(
+          desktop,
+          chatId,
+          currentTask,
+          context,
+          onProgress,
+          browserManager,
+          onSendImage,
+          onAskUser,
+          undefined,
+          undefined,
+          recoverSandboxCallback,
+          currentTaskImage,
+          userMessageAlreadySavedForThisTurn,
+          stealthMode,
+          onSendFile
+        );
+      } catch (stepErr: any) {
+        if (!context.stop && isSandboxUnavailableError(stepErr)) {
+          console.warn('[Windface] Recovering from sandbox timeout/unavailable error and retrying task step...');
+          desktop = await recoverSandboxCallback();
+          summary = await runAgentStep(
+            desktop,
+            chatId,
+            currentTask,
+            context,
+            onProgress,
+            browserManager,
+            onSendImage,
+            onAskUser,
+            undefined,
+            undefined,
+            recoverSandboxCallback,
+            currentTaskImage,
+            true,
+            stealthMode,
+            onSendFile
+          );
+        } else {
+          throw stepErr;
+        }
+      }
+      currentTaskImage = undefined;
+
+      pendingUserMessageByChat.delete(chatId);
 
       if (!upiQrDeliveredInTurn) {
         const fallbackUpi = extractFirstUpiUri(summary) || extractFirstUpiUri(currentTask);
@@ -939,36 +3933,54 @@ Respond in strict JSON format:
         }
       }
 
-      // Check if more tasks are queued for this user
+      const updatedSnap = await getSupabaseContextSnapshot(chatId);
+      syncChatThreadWithMessages(chatId, updatedSnap.messages);
+
       const queue = messageQueues.get(chatId);
+      const imgQueue = queuedTaskImagesByChat.get(chatId);
       if (queue && queue.length > 0 && !context.stop) {
         currentTask = queue.shift();
+        currentTaskImage = imgQueue && imgQueue.length > 0 ? imgQueue.shift() : undefined;
       } else {
         currentTask = undefined;
+        currentTaskImage = undefined;
       }
     }
-
   } catch (err: any) {
     if (context.stop) {
       if (!(context as any).isReset) {
         await safeSendMessage(bot, chatId, `🛑 Task was stopped and session paused.`);
       }
     } else {
-      await safeSendMessage(bot, chatId, `❌ Task Failed.\nIssue: ${err.message || 'Unknown error occurred.'}`);
+      const errMsg = `❌ Task Failed.\nIssue: ${err.message || 'Unknown error occurred.'}`;
+      if (pendingUserMessageByChat.has(chatId)) {
+        await saveMessage(chatId, 'user', text);
+        pendingUserMessageByChat.delete(chatId);
+      }
+      await saveMessage(chatId, 'assistant', errMsg);
+      await safeSendMessage(bot, chatId, errMsg);
     }
   } finally {
+    setLatestUserSharedImage(undefined);
     messageQueues.delete(chatId);
+    queuedTaskImagesByChat.delete(chatId);
+    activeTaskByChat.delete(chatId);
+    clearMidTaskSteering(chatId);
     if (pendingUserAnswers.has(chatId)) {
       const resolver = pendingUserAnswers.get(chatId)!;
       pendingUserAnswers.delete(chatId);
       resolver('Task concluded.');
     }
+    pendingUserMessageByChat.delete(chatId);
+    liveStepLogsByChat.delete(chatId);
+    pendingQuestionTextByChat.delete(chatId);
+    pendingAskUserByChat.delete(chatId);
+    latestStatusByChat.delete(chatId);
     activeUsers.delete(chatId);
     stopFlags.delete(chatId);
     lastActivityByChat.delete(chatId);
 
     if (context.stop) {
-      // User sent /stop -> checkpoint browser state first, disconnect, then pause VM
       const b = activeBrowsers.get(chatId);
       if (b) {
         await Promise.race([
@@ -989,7 +4001,6 @@ Respond in strict JSON format:
       stopHeartbeat(chatId);
       clearIdleTimeout(chatId);
     } else {
-      // Normal completion or failure -> checkpoint browser state to VM disk and start 10-minute idle timer
       const b = activeBrowsers.get(chatId);
       if (b) {
         await Promise.race([
@@ -1002,4 +4013,406 @@ Respond in strict JSON format:
       }
     }
   }
+}
+
+const lastTelegramAskOptionsByChat = new Map<number, string[]>();
+
+bot.on('callback_query', async (query) => {
+  try {
+    const chatId = query.message?.chat?.id;
+    const data = String(query.data || '');
+    if (!chatId || !data.startsWith('askopt:')) return;
+
+    const idx = Number(data.slice('askopt:'.length));
+    const activeOptions =
+      pendingAskUserByChat.get(chatId)?.options ||
+      lastTelegramAskOptionsByChat.get(chatId) ||
+      [];
+    const chosenOption = activeOptions[idx];
+    if (!chosenOption) {
+      await bot.answerCallbackQuery(query.id).catch(() => {});
+      return;
+    }
+
+    await bot
+      .answerCallbackQuery(query.id, {
+        text: `Selected: ${chosenOption.slice(0, 48)}`,
+      })
+      .catch(() => {});
+
+    await processIncomingUserMessage(chatId, chosenOption, query.message?.message_id);
+  } catch (err: any) {
+    console.error('[Telegram] callback_query error:', err?.message || err);
+  }
 });
+
+bot.on('message', async (msg) => {
+  const chatId = msg.chat.id;
+  const rawText = msg.text || msg.caption || '';
+  const hasPhotoOrImageDoc =
+    (Array.isArray(msg.photo) && msg.photo.length > 0) ||
+    Boolean(
+      msg.document &&
+        (msg.document.mime_type?.startsWith('image/') ||
+          /\.(?:png|jpe?g|webp)$/i.test(msg.document.file_name || ''))
+    );
+
+  if (!rawText.trim() && !hasPhotoOrImageDoc) return;
+
+  if (
+    !claimIncomingTelegramMessage(
+      chatId,
+      msg.message_id,
+      (msg as any).media_group_id,
+      rawText,
+      hasPhotoOrImageDoc
+    )
+  ) {
+    return;
+  }
+
+  let incomingImage: IncomingChatImage | undefined = undefined;
+  if (hasPhotoOrImageDoc) {
+    incomingImage = await downloadTelegramImageAttachment(msg);
+  }
+
+  await processIncomingUserMessage(chatId, rawText, msg.message_id, incomingImage, true);
+});
+
+let proactiveCheckInFlight = false;
+let lastUserInteractionTimestampMs = Date.now();
+
+export function getIstDateAndTime(): { dateKey: string; hhmm: string; dayOfWeek: number; minutesOfDay: number } {
+  const now = new Date();
+  const istFormatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    weekday: 'short',
+    hour12: false,
+  });
+  const parts = istFormatter.formatToParts(now);
+  const partMap: Record<string, string> = {};
+  for (const p of parts) {
+    partMap[p.type] = p.value;
+  }
+  const year = partMap.year || '2026';
+  const month = partMap.month || '01';
+  const day = partMap.day || '01';
+  const hourNum = parseInt(partMap.hour || '0', 10) % 24;
+  const minNum = parseInt(partMap.minute || '0', 10);
+  const hhmm = `${String(hourNum).padStart(2, '0')}:${String(minNum).padStart(2, '0')}`;
+  const wk = (partMap.weekday || 'Mon').toLowerCase();
+  const wkMap: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+  return {
+    dateKey: `${year}-${month}-${day}`,
+    hhmm,
+    dayOfWeek: wkMap[wk.slice(0, 3)] ?? now.getDay(),
+    minutesOfDay: hourNum * 60 + minNum,
+  };
+}
+
+export async function evaluateAndSendProactiveCheckIn(
+  slot: 'morning' | 'afternoon' | 'evening' | 'manual',
+  forceSend = false
+): Promise<{ sent: boolean; message: string; contextSources: string[]; actionSuggested?: string }> {
+  if (proactiveCheckInFlight) {
+    return {
+      sent: false,
+      message: 'A proactive context check is already in progress.',
+      contextSources: [],
+    };
+  }
+  proactiveCheckInFlight = true;
+  try {
+    const primaryChatId = await getPrimaryChatId();
+    const targetChatId = getActiveWebChatId(primaryChatId) || primaryChatId;
+    const { dateKey, hhmm } = getIstDateAndTime();
+
+    if (!forceSend && activeUsers.size > 0) {
+      return {
+        sent: false,
+        message: 'Skipped proactive check because a task is currently running.',
+        contextSources: [],
+      };
+    }
+
+    await Promise.all([
+      syncVaultWithSupabase().catch(() => {}),
+      syncAgentMemoryWithSupabase().catch(() => {}),
+      syncWebsiteLoginsWithSupabase().catch(() => {}),
+      syncNudgesWithSupabase().catch(() => {}),
+    ]);
+
+    const vaultDocs = getVaultDocuments();
+    const memoryObj = getAgentMemory();
+    const connectedApps = getEnrichedIntegrationsList().filter((i) => i.status === 'connected');
+    const websiteLogins = buildWebsiteLoginItems(getHostBrowserCheckpoint()).filter(
+      (l) => l.loginStatus === 'logged_in'
+    );
+    const activeNudges = getAgentNudges().filter((n) => n.status === 'active');
+    const recentMsgs = await getMessages(targetChatId);
+    const recentHistoryText = formatRecentHistory(recentMsgs, 10);
+
+    const contextSources: string[] = [];
+    if (vaultDocs.length > 0) contextSources.push(`Personal Vault (${vaultDocs.length} cards)`);
+    if ((memoryObj.content || '').trim()) contextSources.push('Persistent Agent Memory');
+    if (connectedApps.length > 0) {
+      contextSources.push(`Composio Apps (${connectedApps.map((a) => a.name).join(', ')})`);
+    }
+    if (websiteLogins.length > 0) {
+      contextSources.push(`Saved Logins (${websiteLogins.map((l) => l.siteName).slice(0, 5).join(', ')})`);
+    }
+    if (activeNudges.length > 0) {
+      contextSources.push(`Daily Nudges (${activeNudges.length} active)`);
+    }
+    if (recentHistoryText.trim()) {
+      contextSources.push('Recent Chat Context');
+    }
+
+    const slotLabel =
+      slot === 'morning'
+        ? 'Morning Check-In (1 of 3 daily)'
+        : slot === 'afternoon'
+        ? 'Afternoon Check-In (2 of 3 daily)'
+        : slot === 'evening'
+        ? 'Evening Check-In (3 of 3 daily)'
+        : 'Proactive Context Check-In';
+
+    const prompt = `You are Windface, the user's proactive personal AI agent.
+You run a 3-times-a-day proactive background check (${slotLabel} at ${hhmm} IST on ${dateKey}) when the user is not actively interacting.
+Your job is to inspect all the context you have access to below, spot 1–2 genuinely meaningful, practical, specific things you can help the user with right now (for example: following up on a recent train/IRCTC booking or PNR check, reordering groceries/essentials on Blinkit/Zepto/Amazon, running one of their scheduled daily nudges, checking unread priority emails/calendar events via connected integrations, or completing an unfinished task from recent chat), and ask the user warmly and concisely if they would like you to do it.
+
+[Context Sources Available to You]:
+1. Persistent Agent Memory:
+${(memoryObj.content || '(empty)').slice(0, 1500)}
+
+2. Personal Vault Cards (${vaultDocs.length}):
+${
+  vaultDocs.length > 0
+    ? vaultDocs
+        .map((v) => `- ${v.heading} (${v.docType}): ${v.description}`)
+        .join('\n')
+    : '(none)'
+}
+
+3. Connected Composio Integrations (${connectedApps.length}):
+${connectedApps.length > 0 ? connectedApps.map((a) => `- ${a.name} (${a.category})`).join('\n') : '(none)'}
+
+4. Logged-In Websites in Control Center (${websiteLogins.length}):
+${websiteLogins.length > 0 ? websiteLogins.map((l) => `- ${l.siteName} (${l.domain})`).join('\n') : '(none)'}
+
+5. Active Daily Repetitive Nudges (${activeNudges.length}):
+${
+  activeNudges.length > 0
+    ? activeNudges
+        .map((n) => `- "${n.title}" (${n.frequency} at ${n.timesOfDay.join(', ')}): ${n.instruction}`)
+        .join('\n')
+    : '(none)'
+}
+
+6. Recent Conversation History:
+${recentHistoryText || '(no recent messages)'}
+
+Return ONLY valid JSON with this exact shape:
+{
+  "meaningful": true,
+  "actionSuggested": "Short 4-8 word label of the suggested action",
+  "message": "Friendly, concise 2-4 sentence proactive message to the user referencing specific context from above and asking if they want you to run/handle it right now."
+}`;
+
+    const llmRes = await generateText({
+      model: routerModel,
+      prompt,
+    });
+
+    const rawText = String(llmRes.text || '').trim();
+    let parsed: { meaningful?: boolean; actionSuggested?: string; message?: string } = {};
+    try {
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        parsed = JSON.parse(jsonMatch[0]);
+      }
+    } catch {}
+
+    const finalMsg =
+      String(parsed.message || '').trim() ||
+      `👋 Hey! Just doing my ${slot === 'manual' ? 'proactive' : slot} check-in across your Memory, Vault, and recent chats. Would you like me to run any of your daily routines, check an order/train status, or help with anything right now?`;
+    const actionSuggested = String(parsed.actionSuggested || 'Proactive Daily Check-In').trim();
+
+    if (!forceSend && parsed.meaningful === false) {
+      if (slot !== 'manual') {
+        markProactiveSlotEvaluated(slot, dateKey);
+      }
+      return {
+        sent: false,
+        message: 'Evaluated context; nothing urgent to interrupt the user with.',
+        contextSources,
+      };
+    }
+
+    const formattedProactiveMessage = `✨ **Proactive Check-In (${slotLabel})**\n\n${finalMsg}`;
+    await saveMessage(targetChatId, 'assistant', formattedProactiveMessage);
+    if (primaryChatId && primaryChatId !== targetChatId) {
+      await saveMessage(primaryChatId, 'assistant', formattedProactiveMessage).catch(() => {});
+    }
+    await safeSendMessage(bot, primaryChatId, formattedProactiveMessage);
+
+    const updatedSnap = await getSupabaseContextSnapshot(targetChatId);
+    syncChatThreadWithMessages(targetChatId, updatedSnap.messages, primaryChatId);
+
+    recordProactiveCheckIn({
+      slot,
+      dateKey,
+      message: finalMsg,
+      contextSources: contextSources.length > 0 ? contextSources : ['Agent Memory & Workspace Context'],
+      actionSuggested,
+    });
+
+    return {
+      sent: true,
+      message: finalMsg,
+      contextSources,
+      actionSuggested,
+    };
+  } catch (err: any) {
+    console.error('[Proactive Engine] Error during proactive check-in:', err?.message || err);
+    return {
+      sent: false,
+      message: err?.message || 'Proactive check failed.',
+      contextSources: [],
+    };
+  } finally {
+    proactiveCheckInFlight = false;
+  }
+}
+
+function parseHhMmToMinutes(hhmm: string): number | null {
+  const m = String(hhmm || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const h = parseInt(m[1], 10);
+  const min = parseInt(m[2], 10);
+  if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+  return h * 60 + min;
+}
+
+if (!isTest && !isBotStopped) {
+  setInterval(async () => {
+    try {
+      if (activeUsers.size > 0 || proactiveCheckInFlight) {
+        lastUserInteractionTimestampMs = Date.now();
+        return;
+      }
+
+      const { dateKey, dayOfWeek, minutesOfDay } = getIstDateAndTime();
+      const primaryChatId = await getPrimaryChatId();
+      const targetChatId = getActiveWebChatId(primaryChatId) || primaryChatId;
+
+      // 1. Check due Nudges (One-Time Fixed Kairos Dispatches + Daily & Weekly Repetitive Nudges)
+      const nudges = getAgentNudges().filter((n) => n.status === 'active');
+      for (const nudge of nudges) {
+        // 1a. One-Time Fixed-Schedule Task ("Kairos Dispatch") — Expires upon completion
+        if (nudge.nudgeType === 'one_time' || nudge.frequency === 'once') {
+          if (!nudge.scheduledAt) continue;
+          const m = nudge.scheduledAt.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+          if (!m) continue;
+          const schedDateKey = m[1];
+          const schedTimeStr = m[2];
+          if (schedDateKey !== dateKey) continue;
+          const schedMins = parseHhMmToMinutes(schedTimeStr);
+          if (schedMins === null) continue;
+          const runKey = `once:${schedDateKey}:${schedTimeStr}`;
+          if (
+            minutesOfDay >= schedMins &&
+            minutesOfDay <= schedMins + 30 &&
+            nudge.lastRunDateKey !== runKey
+          ) {
+            console.log(
+              `[Nudges Scheduler] Triggering & completing fixed-time Nudge Schedule "${nudge.title}" (${runKey})`
+            );
+            recordAgentNudgeRun(
+              nudge.id,
+              `Executed at scheduled time (${nudge.scheduledDateLabel || `${schedDateKey} ${schedTimeStr} IST`}) — completed & expired.`,
+              runKey,
+              true
+            );
+            const taskPrompt = `[Nudge Schedule — ${nudge.title} (${nudge.scheduledDateLabel || schedTimeStr})]: ${nudge.instruction}`;
+            await processIncomingUserMessage(targetChatId, taskPrompt);
+            return;
+          }
+          continue;
+        }
+
+        // 1b. Weekly / Weekdays / Daily Recurring Nudges
+        if (nudge.frequency === 'weekdays' && (dayOfWeek === 0 || dayOfWeek === 6)) {
+          continue;
+        }
+        if (nudge.frequency === 'weekly') {
+          const allowedDays =
+            Array.isArray(nudge.daysOfWeek) && nudge.daysOfWeek.length > 0
+              ? nudge.daysOfWeek
+              : [1];
+          if (!allowedDays.includes(dayOfWeek)) {
+            continue;
+          }
+        }
+        const times =
+          Array.isArray(nudge.timesOfDay) && nudge.timesOfDay.length > 0
+            ? nudge.timesOfDay
+            : ['09:00'];
+        for (const tStr of times) {
+          const schedMins = parseHhMmToMinutes(tStr);
+          if (schedMins === null) continue;
+          const runKey = `${dateKey}:${tStr}`;
+          if (
+            minutesOfDay >= schedMins &&
+            minutesOfDay <= schedMins + 20 &&
+            nudge.lastRunDateKey !== runKey
+          ) {
+            console.log(
+              `[Nudges Scheduler] Triggering scheduled ${nudge.frequency} nudge "${nudge.title}" (${runKey})`
+            );
+            recordAgentNudgeRun(
+              nudge.id,
+              `Automatically triggered at scheduled time (${tStr} IST on ${dateKey}).`,
+              runKey
+            );
+            const cadenceLabel = nudge.frequency === 'weekly' ? 'Weekly' : 'Daily';
+            const taskPrompt = `[Scheduled ${cadenceLabel} Nudge — ${nudge.title} (${tStr})]: ${nudge.instruction}`;
+            await processIncomingUserMessage(targetChatId, taskPrompt);
+            return;
+          }
+        }
+      }
+
+      // 2. Check 3×/Day Proactive Check-In Windows when user is idle
+      const proactive = getProactiveConfig();
+      if (!proactive.enabled) return;
+
+      const idleMinutes = (Date.now() - lastUserInteractionTimestampMs) / 60000;
+      if (idleMinutes < (proactive.minIdleMinutesBeforeProactive || 25)) {
+        return;
+      }
+
+      const completedToday = proactive.completedSlotsByDate?.[dateKey] || [];
+      for (const slotObj of proactive.slots || []) {
+        if (completedToday.includes(slotObj.id)) continue;
+        const slotMins = parseHhMmToMinutes(slotObj.time);
+        if (slotMins === null) continue;
+        // If current time is within 90 minutes after the scheduled slot time
+        if (minutesOfDay >= slotMins && minutesOfDay <= slotMins + 90) {
+          console.log(`[Proactive Scheduler] Running ${slotObj.id} proactive context check-in (${dateKey})...`);
+          await evaluateAndSendProactiveCheckIn(slotObj.id, false);
+          return;
+        }
+      }
+    } catch (schedErr) {
+      console.warn('[Nudges & Proactive Scheduler] Tick warning:', schedErr);
+    }
+  }, 60 * 1000);
+}
+
+
