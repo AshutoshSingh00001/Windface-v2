@@ -686,13 +686,13 @@ export function renderWindfaceHomepageHtml(): string {
     <section class="relative overflow-hidden">
       <div class="absolute inset-0 bg-hero"></div>
       <div class="relative mx-auto max-w-4xl px-6 py-28 text-center">
-        <h2 class="font-display text-5xl md:text-7xl">You're one tap away from your daily driver.</h2>
+        <h2 class="font-display text-5xl md:text-7xl">Just ask it to do something!</h2>
         <a href="/dashboard" class="mt-10 inline-block rounded-full bg-primary px-8 py-4 text-lg font-semibold text-primary-foreground hover:opacity-90">Start talking to Windface</a>
       </div>
     </section>
 
     <footer class="border-t border-border py-8 text-center text-sm text-muted-foreground">
-      © 2026 Windface · Made in India
+      © 2026 Windface
     </footer>
   </div>
 
