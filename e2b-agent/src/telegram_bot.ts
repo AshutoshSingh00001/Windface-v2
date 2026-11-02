@@ -434,7 +434,7 @@ export async function sendStandaloneUpiQrCard(
   }
 }
 
-const isBotStopped = process.env.BOT_STOPPED === 'true';
+const isBotStopped = (process.env.BOT_STOPPED ?? 'true') === 'true';
 
 /**
  * Cleanly abort any existing singleton polling loop before starting a new one.
@@ -474,6 +474,17 @@ export const bot = new TelegramBot(token || '000000000:unconfigured-token', {
       : false,
 });
 (globalThis as any).__windfaceBotInstance = bot;
+
+if (isBotStopped) {
+  bot.sendMessage = (async () => null as any) as any;
+  bot.sendPhoto = (async () => null as any) as any;
+  bot.sendDocument = (async () => null as any) as any;
+  bot.sendChatAction = (async () => true as any) as any;
+  bot.editMessageText = (async () => null as any) as any;
+  bot.editMessageReplyMarkup = (async () => null as any) as any;
+  bot.answerCallbackQuery = (async () => true as any) as any;
+}
+
 let isPollingActive = false;
 
 if (!isTest && !isBotStopped && token) {
@@ -495,6 +506,8 @@ if (!isTest && !isBotStopped && token) {
   };
   process.once('SIGINT', handleGracefulShutdown);
   process.once('SIGTERM', handleGracefulShutdown);
+} else if (isBotStopped) {
+  console.log('Web Dashboard & E2B Desktop Agent running (Telegram Bot polling disabled).');
 }
 
 let lastPollingErrorLogAt = 0;
@@ -541,6 +554,13 @@ if (!isTest) {
     try {
       const reqUrl = new URL(req.url || '/', 'http://localhost');
       const pathname = reqUrl.pathname;
+
+      // 0. Health & UptimeRobot ping endpoint (/ping, /health, /healthz)
+      if (pathname === '/ping' || pathname === '/health' || pathname === '/healthz') {
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end('OK');
+        return;
+      }
 
       // 1. Serve static assets from /public/assets/...
       if (pathname.startsWith('/assets/')) {

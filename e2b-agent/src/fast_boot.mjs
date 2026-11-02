@@ -37,7 +37,13 @@ const server = http.createServer((req, res) => {
   const rawUrl = req.url || '/';
   const pathname = rawUrl.split('?')[0] || '/';
 
-  if (req.method === 'HEAD' || pathname === '/health' || pathname === '/healthz') {
+  if (pathname === '/ping' || pathname === '/health' || pathname === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end('OK');
+    return;
+  }
+
+  if (req.method === 'HEAD') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end();
     return;
