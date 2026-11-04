@@ -525,15 +525,29 @@ bot.on('polling_error', (err: any) => {
   }
 });
 
-function readJsonBody(req: http.IncomingMessage): Promise<any> {
+function readJsonBody(req: http.IncomingMessage, maxBytes = 200 * 1024 * 1024): Promise<any> {
   return new Promise((resolve) => {
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk.toString();
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    let exceeded = false;
+    req.on('data', (chunk: Buffer | string) => {
+      if (exceeded) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buf.length;
+      if (totalBytes > maxBytes) {
+        exceeded = true;
+        return;
+      }
+      chunks.push(buf);
     });
     req.on('end', () => {
+      if (exceeded || chunks.length === 0) {
+        resolve({});
+        return;
+      }
       try {
-        resolve(body ? JSON.parse(body) : {});
+        const bodyStr = Buffer.concat(chunks, totalBytes).toString('utf8');
+        resolve(bodyStr ? JSON.parse(bodyStr) : {});
       } catch {
         resolve({});
       }
@@ -2063,14 +2077,18 @@ export function parseIncomingImagePayload(
   let base64 = '';
   let detectedMime = typeof rawMimeType === 'string' ? rawMimeType.trim() : '';
 
-  const anyDataUrlMatch = trimmed.match(/^data:([^;,]+)?(?:;charset=[^;,]+)?;base64,([\s\S]+)$/i);
-  if (anyDataUrlMatch) {
-    if (anyDataUrlMatch[1]) {
-      detectedMime = anyDataUrlMatch[1].trim().toLowerCase();
+  // Fast O(1) header slicing so large files up to 100 MB (~134 MB base64) never run a full-string regex
+  const base64MarkerIdx = trimmed.startsWith('data:') ? trimmed.indexOf(';base64,') : -1;
+  if (base64MarkerIdx !== -1 && base64MarkerIdx < 256) {
+    const headerPart = trimmed.slice(5, base64MarkerIdx);
+    const rawMimeFromHeader = headerPart.split(';')[0]?.trim().toLowerCase();
+    if (rawMimeFromHeader) {
+      detectedMime = rawMimeFromHeader;
     }
-    base64 = anyDataUrlMatch[2].replace(/\s+/g, '');
+    const rawB64 = trimmed.slice(base64MarkerIdx + 8);
+    base64 = /\s/.test(rawB64.slice(0, 512)) ? rawB64.replace(/\s+/g, '') : rawB64;
   } else {
-    base64 = trimmed.replace(/\s+/g, '');
+    base64 = /\s/.test(trimmed.slice(0, 512)) ? trimmed.replace(/\s+/g, '') : trimmed;
     if (!detectedMime) {
       if (base64.startsWith('iVBOR')) detectedMime = 'image/png';
       else if (base64.startsWith('/9j/')) detectedMime = 'image/jpeg';
@@ -2082,8 +2100,8 @@ export function parseIncomingImagePayload(
 
   const { mimeType, fileType } = inferMimeAndType(detectedMime, fileName, rawFileType);
 
-  // Auto-decode UTF-8 text preview for text/code/csv/json files when not already extracted by client
-  if (!textPreview && (fileType === 'doc' || fileType === 'sheet')) {
+  // Auto-decode UTF-8 text preview for text/code/csv/json files when not already extracted by client (up to 5 MB)
+  if (!textPreview && (fileType === 'doc' || fileType === 'sheet') && base64.length <= 7_000_000) {
     const lowerName = fileName.toLowerCase();
     const isTextLike =
       mimeType.startsWith('text/') ||
@@ -2101,10 +2119,15 @@ export function parseIncomingImagePayload(
     }
   }
 
+  const resolvedDataUrl =
+    trimmed.startsWith(`data:${mimeType};base64,`)
+      ? trimmed
+      : `data:${mimeType};base64,${base64}`;
+
   return {
     base64,
     mimeType,
-    dataUrl: `data:${mimeType};base64,${base64}`,
+    dataUrl: resolvedDataUrl,
     fileName,
     fileType,
     fileSize,
@@ -3336,7 +3359,10 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
     text,
     ...(incomingImage
       ? {
-          imageDataUrl: incomingImage.dataUrl,
+          imageDataUrl:
+            incomingImage.dataUrl && incomingImage.dataUrl.length <= 15_000_000
+              ? incomingImage.dataUrl
+              : '',
           imageName: incomingImage.fileName,
           fileType: incomingImage.fileType,
           fileSize: incomingImage.fileSize,

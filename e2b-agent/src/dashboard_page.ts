@@ -3810,7 +3810,7 @@ export function renderWindfaceDashboardHtml(): string {
           } else if ((item.type === 'user_image' || item.type === 'image') && (item.dataUrl || item.image)) {
             imageUrl = String(item.dataUrl || item.image);
             imageName = String(item.fileName || 'Shared Image');
-          } else if (item.type === 'user_file' && (item.dataUrl || item.url)) {
+          } else if (item.type === 'user_file' && (item.dataUrl || item.url || item.fileName || item.name)) {
             const rawName = String(item.fileName || item.name || 'attached-file');
             const ext = rawName.split('.').pop()?.toLowerCase() || '';
             let fType = String(item.fileType || '').toLowerCase();
@@ -3823,8 +3823,13 @@ export function renderWindfaceDashboardHtml(): string {
               else if (/^(?:doc|docx|txt|md|rtf|json|xml|yaml|yml|py|js|ts|html|css|sh|sql)$/.test(ext)) fType = 'doc';
               else fType = 'file';
             }
+            const resolvedUrl = String(
+              item.dataUrl ||
+                item.url ||
+                (typeof localAttachmentObjectUrls !== 'undefined' ? localAttachmentObjectUrls.get(rawName) || '' : '')
+            );
             userFile = {
-              url: String(item.dataUrl || item.url),
+              url: resolvedUrl,
               name: rawName,
               size: String(item.fileSize || item.size || ''),
               fileType: fType,
@@ -5773,11 +5778,14 @@ export function renderWindfaceDashboardHtml(): string {
       }
 
       function renderSingleFileCard(fObj) {
-        if (!fObj || !fObj.url) return '';
+        if (!fObj || (!fObj.url && !fObj.name)) return '';
         const rawName = String(fObj.name || 'document.dat');
         const ext = rawName.split('.').pop()?.toUpperCase() || 'FILE';
         const fileType = String(fObj.fileType || '').toLowerCase();
-        const safeUrl = escapeHtml(fObj.url);
+        const resolvedUrl =
+          fObj.url ||
+          (typeof localAttachmentObjectUrls !== 'undefined' ? localAttachmentObjectUrls.get(rawName) || '' : '');
+        const safeUrl = escapeHtml(resolvedUrl);
         const safeName = escapeHtml(rawName);
         const safeSize = escapeHtml(fObj.size || '');
 
@@ -5794,25 +5802,29 @@ export function renderWindfaceDashboardHtml(): string {
                     <div class="text-[11px] text-zinc-500">\${safeSize ? safeSize + ' · ' : ''}PDF Document</div>
                   </div>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <a
-                    href="\${safeUrl}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Open PDF in new tab"
-                    class="px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer"
-                  >
-                    View ↗
-                  </a>
-                  <a
-                    href="\${safeUrl}"
-                    download="\${safeName}"
-                    title="Download PDF"
-                    class="px-2.5 py-1 text-xs font-semibold text-white bg-zinc-900 hover:bg-black rounded-lg transition-colors cursor-pointer shadow-2xs"
-                  >
-                    Download
-                  </a>
-                </div>
+                \${
+                  safeUrl
+                    ? \`<div class="flex items-center gap-1.5 shrink-0">
+                        <a
+                          href="\${safeUrl}"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Open PDF in new tab"
+                          class="px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer"
+                        >
+                          View ↗
+                        </a>
+                        <a
+                          href="\${safeUrl}"
+                          download="\${safeName}"
+                          title="Download PDF"
+                          class="px-2.5 py-1 text-xs font-semibold text-white bg-zinc-900 hover:bg-black rounded-lg transition-colors cursor-pointer shadow-2xs"
+                        >
+                          Download
+                        </a>
+                      </div>\`
+                    : \`<span class="px-2.5 py-1 text-[11px] font-medium text-zinc-500 bg-zinc-100 rounded-lg shrink-0">Staged in VM</span>\`
+                }
               </div>
             </div>
           \`;
@@ -5831,15 +5843,19 @@ export function renderWindfaceDashboardHtml(): string {
                     <div class="text-[11px] text-zinc-500">\${safeSize ? safeSize + ' · ' : ''}Audio File</div>
                   </div>
                 </div>
-                <a
-                  href="\${safeUrl}"
-                  download="\${safeName}"
-                  class="px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors shrink-0"
-                >
-                  Download
-                </a>
+                \${
+                  safeUrl
+                    ? \`<a
+                        href="\${safeUrl}"
+                        download="\${safeName}"
+                        class="px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors shrink-0"
+                      >
+                        Download
+                      </a>\`
+                    : \`<span class="px-2.5 py-1 text-[11px] font-medium text-zinc-500 bg-zinc-100 rounded-lg shrink-0">Staged in VM</span>\`
+                }
               </div>
-              <audio controls preload="metadata" class="w-full h-8 mt-1 rounded-lg" src="\${safeUrl}"></audio>
+              \${safeUrl ? \`<audio controls preload="metadata" class="w-full h-8 mt-1 rounded-lg" src="\${safeUrl}"></audio>\` : ''}
             </div>
           \`;
         }
@@ -5857,15 +5873,19 @@ export function renderWindfaceDashboardHtml(): string {
                     <div class="text-[11px] text-zinc-500">\${safeSize ? safeSize + ' · ' : ''}Video Clip</div>
                   </div>
                 </div>
-                <a
-                  href="\${safeUrl}"
-                  download="\${safeName}"
-                  class="px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors shrink-0"
-                >
-                  Download
-                </a>
+                \${
+                  safeUrl
+                    ? \`<a
+                        href="\${safeUrl}"
+                        download="\${safeName}"
+                        class="px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors shrink-0"
+                      >
+                        Download
+                      </a>\`
+                    : \`<span class="px-2.5 py-1 text-[11px] font-medium text-zinc-500 bg-zinc-100 rounded-lg shrink-0">Staged in VM</span>\`
+                }
               </div>
-              <video controls playsinline preload="metadata" class="w-full max-h-64 rounded-xl bg-black object-contain mt-1" src="\${safeUrl}"></video>
+              \${safeUrl ? \`<video controls playsinline preload="metadata" class="w-full max-h-64 rounded-xl bg-black object-contain mt-1" src="\${safeUrl}"></video>\` : ''}
             </div>
           \`;
         }
@@ -5881,14 +5901,18 @@ export function renderWindfaceDashboardHtml(): string {
                 <div class="text-[11px] text-zinc-500">\${safeSize ? safeSize + ' · ' : ''}\${escapeHtml(ext)} File</div>
               </div>
             </div>
-            <a
-              href="\${safeUrl}"
-              download="\${safeName}"
-              title="Download file"
-              class="px-3 py-1 text-xs font-semibold text-zinc-800 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer shrink-0"
-            >
-              Download
-            </a>
+            \${
+              safeUrl
+                ? \`<a
+                    href="\${safeUrl}"
+                    download="\${safeName}"
+                    title="Download file"
+                    class="px-3 py-1 text-xs font-semibold text-zinc-800 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer shrink-0"
+                  >
+                    Download
+                  </a>\`
+                : \`<span class="px-2.5 py-1 text-[11px] font-medium text-zinc-500 bg-zinc-100 rounded-lg shrink-0">Staged in VM</span>\`
+            }
           </div>
         \`;
       }
@@ -6320,6 +6344,7 @@ export function renderWindfaceDashboardHtml(): string {
     }
 
     let pendingChatImageAttachment = null;
+    const localAttachmentObjectUrls = new Map();
 
     function compressImageFileToDataUrl(file, maxDim = 1600, quality = 0.84) {
       return new Promise((resolve, reject) => {
@@ -6508,20 +6533,29 @@ export function renderWindfaceDashboardHtml(): string {
 
     async function attachChatAnyFile(file) {
       if (!file) return;
-      const maxBytes = 28 * 1024 * 1024; // 28 MB limit
+      const maxBytes = 100 * 1024 * 1024; // 100 MB limit
       if (file.size > maxBytes) {
-        showToast('File is too large (' + formatHumanFileSize(file.size) + '). Please attach files under 28 MB.');
+        showToast('File is too large (' + formatHumanFileSize(file.size) + '). Please attach files under 100 MB.');
         return;
       }
       const { fileType, ext, mimeType } = detectClientAttachmentCategory(file);
       const humanSize = formatHumanFileSize(file.size);
 
       try {
+        let blobObjectUrl = '';
+        try {
+          blobObjectUrl = URL.createObjectURL(file);
+          if (file.name) {
+            localAttachmentObjectUrls.set(file.name, blobObjectUrl);
+          }
+        } catch {}
+
         let attachmentObj = null;
         if (fileType === 'image') {
           const processed = await compressImageFileToDataUrl(file);
           attachmentObj = {
             dataUrl: processed.dataUrl,
+            blobUrl: blobObjectUrl || processed.dataUrl,
             mimeType: processed.mimeType || 'image/jpeg',
             name: processed.name || file.name || 'shared-image.jpg',
             fileType: 'image',
@@ -6534,10 +6568,15 @@ export function renderWindfaceDashboardHtml(): string {
             readTextPreviewIfApplicable(file, fileType, mimeType),
             fileType === 'video' ? extractVideoPreviewFrameDataUrl(file) : Promise.resolve(''),
           ]);
+          const safeFileName = file.name || 'attached-file.' + ext;
+          if (blobObjectUrl) {
+            localAttachmentObjectUrls.set(safeFileName, blobObjectUrl);
+          }
           attachmentObj = {
             dataUrl: rawDataUrl,
+            blobUrl: blobObjectUrl || rawDataUrl,
             mimeType,
-            name: file.name || 'attached-file.' + ext,
+            name: safeFileName,
             fileType,
             size: humanSize,
             ext: ext.toUpperCase().slice(0, 5),
@@ -6606,7 +6645,7 @@ export function renderWindfaceDashboardHtml(): string {
           if (extEl) extEl.textContent = attachmentObj.ext || 'FILE';
           if (attachmentObj.fileType === 'audio') {
             if (audioWrap && audioPlayer) {
-              audioPlayer.src = attachmentObj.dataUrl;
+              audioPlayer.src = attachmentObj.blobUrl || attachmentObj.dataUrl;
               audioWrap.classList.remove('hidden');
             }
             if (subEl) subEl.textContent = 'Audio attached · Ready to send & stage in /home/user/uploads/';
@@ -7439,7 +7478,7 @@ export function renderWindfaceDashboardHtml(): string {
           userFile:
             attachedImage && !isAttachedImage
               ? {
-                  url: attachedImage.dataUrl,
+                  url: attachedImage.blobUrl || attachedImage.dataUrl,
                   name: attachedImage.name || 'Attached File',
                   size: attachedImage.size || '',
                   fileType: attachedImage.fileType || 'file',
