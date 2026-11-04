@@ -195,7 +195,28 @@ export async function saveMessage(chatId: number, role: string, content: any): P
             .from('telegram_messages')
             .insert({ chat_id: chatId, role, content: cleanContent });
           if (retry.error) {
-            console.error('[Supabase] Failed to insert message:', retry.error);
+            // If payload was too large due to an inline base64 dataUrl, strip oversized dataUrl and retry so the message never disappears
+            if (Array.isArray(cleanContent)) {
+              const slimContent = cleanContent.map((part: any) => {
+                if (part && typeof part === 'object' && typeof part.dataUrl === 'string' && part.dataUrl.length > 200_000) {
+                  return {
+                    ...part,
+                    dataUrl: typeof part.url === 'string' && part.url.startsWith('/api/uploads/') ? part.url : '',
+                  };
+                }
+                return part;
+              });
+              const slimRetry = await supabase
+                .from('telegram_messages')
+                .insert({ chat_id: chatId, role, content: slimContent });
+              if (slimRetry.error) {
+                console.error('[Supabase] Failed to insert message:', slimRetry.error);
+              } else {
+                ensuredUserChatIds.add(chatId);
+              }
+            } else {
+              console.error('[Supabase] Failed to insert message:', retry.error);
+            }
           } else {
             ensuredUserChatIds.add(chatId);
           }

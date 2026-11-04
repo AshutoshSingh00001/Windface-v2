@@ -23,6 +23,9 @@ import {
   isImageAttachment,
   buildMultimodalUserContentParts,
   buildSupabaseUserAttachmentBlock,
+  LOCAL_UPLOADS_DIR,
+  persistAttachmentToLocalUploads,
+  stageAttachmentInSandbox,
   type IncomingChatImage,
 } from './agent';
 import { type AskUserMeta } from './tools/ask_user_tool';
@@ -834,6 +837,81 @@ if (!isTest) {
         return;
       }
 
+      if (pathname.startsWith('/api/uploads/') && (req.method === 'GET' || req.method === 'HEAD')) {
+        const rawFileParam = decodeURIComponent(pathname.slice('/api/uploads/'.length));
+        const safeFileParam = path.basename(rawFileParam);
+        const fullPath = path.join(LOCAL_UPLOADS_DIR, safeFileParam);
+        if (!safeFileParam || !fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
+          sendJson(res, 404, { error: 'Uploaded file not found.' });
+          return;
+        }
+        const stat = fs.statSync(fullPath);
+        const ext = (safeFileParam.split('.').pop() || '').toLowerCase();
+        const mimeByExt: Record<string, string> = {
+          mp3: 'audio/mpeg',
+          mpeg: 'audio/mpeg',
+          wav: 'audio/wav',
+          ogg: 'audio/ogg',
+          m4a: 'audio/mp4',
+          aac: 'audio/aac',
+          flac: 'audio/flac',
+          opus: 'audio/opus',
+          wma: 'audio/x-ms-wma',
+          mp4: 'video/mp4',
+          m4v: 'video/mp4',
+          webm: 'video/webm',
+          mov: 'video/quicktime',
+          avi: 'video/x-msvideo',
+          mkv: 'video/x-matroska',
+          png: 'image/png',
+          jpg: 'image/jpeg',
+          jpeg: 'image/jpeg',
+          webp: 'image/webp',
+          gif: 'image/gif',
+          svg: 'image/svg+xml',
+          pdf: 'application/pdf',
+          json: 'application/json',
+          csv: 'text/csv; charset=utf-8',
+          txt: 'text/plain; charset=utf-8',
+          md: 'text/plain; charset=utf-8',
+          zip: 'application/zip',
+        };
+        const contentType = mimeByExt[ext] || 'application/octet-stream';
+        const rangeHeader = req.headers.range;
+        if (rangeHeader && /^bytes=\d*-\d*$/i.test(rangeHeader)) {
+          const parts = rangeHeader.replace(/bytes=/i, '').split('-');
+          const start = parts[0] ? parseInt(parts[0], 10) : 0;
+          const end = parts[1] ? Math.min(parseInt(parts[1], 10), stat.size - 1) : stat.size - 1;
+          if (start >= 0 && start <= end && end < stat.size) {
+            res.writeHead(206, {
+              'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+              'Accept-Ranges': 'bytes',
+              'Content-Length': end - start + 1,
+              'Content-Type': contentType,
+              'Cache-Control': 'public, max-age=86400',
+            });
+            if (req.method === 'HEAD') {
+              res.end();
+              return;
+            }
+            fs.createReadStream(fullPath, { start, end }).pipe(res);
+            return;
+          }
+        }
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Content-Length': stat.size,
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'public, max-age=86400',
+        });
+        if (req.method === 'HEAD') {
+          res.end();
+          return;
+        }
+        fs.createReadStream(fullPath).pipe(res);
+        return;
+      }
+
       if (pathname === '/api/dashboard/chat/send' && req.method === 'POST') {
         const body = await readJsonBody(req);
         const rawText = String(body?.text || '').trim();
@@ -877,6 +955,10 @@ if (!isTest) {
           Number(body?.chatId) > 0
             ? setActiveWebChatId(Number(body.chatId))
             : getActiveWebChatId(primaryChatId);
+
+        if (incomingImage) {
+          persistAttachmentToLocalUploads(incomingImage, chatId);
+        }
 
         let createdNudge: any = null;
         let agentTaskDirective: string | undefined = undefined;
@@ -925,6 +1007,26 @@ if (!isTest) {
         }
 
         const isStealthMode = Boolean(body?.stealthMode);
+        const isBotSystemCmd = /^\/(?:stop|reset)\b/i.test(displayUserText.trim());
+        if (!isBotSystemCmd && !activeUsers.has(chatId)) {
+          pendingUserMessageByChat.set(chatId, {
+            text: displayUserText,
+            ...(incomingImage
+              ? {
+                  imageDataUrl:
+                    incomingImage.publicUrl ||
+                    (incomingImage.dataUrl && incomingImage.dataUrl.length <= 15_000_000
+                      ? incomingImage.dataUrl
+                      : ''),
+                  imageName: incomingImage.fileName,
+                  fileType: incomingImage.fileType,
+                  fileSize: incomingImage.fileSize,
+                  mimeType: incomingImage.mimeType,
+                }
+              : {}),
+            created_at: new Date().toISOString(),
+          });
+        }
 
         // Fire and process asynchronously just like incoming Telegram updates
         processIncomingUserMessage(
@@ -941,6 +1043,7 @@ if (!isTest) {
         sendJson(res, 200, {
           ok: true,
           chatId,
+          fileUrl: incomingImage?.publicUrl || undefined,
           nudge: createdNudge,
           message:
             text === '/stop'
@@ -1792,6 +1895,7 @@ export const activeDesktops = new Map<number, Sandbox>();
 export const activeBrowsers = new Map<number, BrowserManager>();
 export const messageQueues = new Map<number, string[]>();
 export const queuedTaskImagesByChat = new Map<number, Array<IncomingChatImage | undefined>>();
+export const queuedTaskAlreadySavedByChat = new Map<number, boolean[]>();
 export const activeTaskByChat = new Map<number, string>();
 export const messageReactionsByChat = new Map<number, Record<string, string>>();
 export interface PendingAskUserPayload {
@@ -2124,7 +2228,7 @@ export function parseIncomingImagePayload(
       ? trimmed
       : `data:${mimeType};base64,${base64}`;
 
-  return {
+  const parsedAttachment: IncomingChatImage = {
     base64,
     mimeType,
     dataUrl: resolvedDataUrl,
@@ -2135,6 +2239,7 @@ export function parseIncomingImagePayload(
     previewImageBase64,
     previewImageMimeType,
   };
+  return persistAttachmentToLocalUploads(parsedAttachment);
 }
 
 async function downloadTelegramImageAttachment(
@@ -2619,6 +2724,14 @@ export async function handleMidTaskIncomingMessage(
     recentHistoryText = formatRecentHistory(messages, 8);
   } catch {}
 
+  if (incomingImage) {
+    persistAttachmentToLocalUploads(incomingImage, chatId);
+    const activeDesktop = activeDesktops.get(chatId);
+    if (activeDesktop) {
+      await stageAttachmentInSandbox(activeDesktop, incomingImage, chatId).catch(() => {});
+    }
+  }
+
   let decision: {
     mode: 'ANSWER_MID_TASK' | 'STEER_ACTIVE_TASK' | 'QUEUE_NEW_TASK';
     reasoning?: string;
@@ -2640,11 +2753,12 @@ export async function handleMidTaskIncomingMessage(
     } | null;
     deleteVaultCard?: string | null;
   } = {
-    mode: looksLikeQuestion || incomingImage
-      ? 'ANSWER_MID_TASK'
-      : looksLikeSteering
-      ? 'STEER_ACTIVE_TASK'
-      : 'QUEUE_NEW_TASK',
+    mode:
+      looksLikeQuestion || (incomingImage && isImageAttachment(incomingImage))
+        ? 'ANSWER_MID_TASK'
+        : looksLikeSteering || (incomingImage && !isImageAttachment(incomingImage))
+        ? 'STEER_ACTIVE_TASK'
+        : 'QUEUE_NEW_TASK',
   };
 
   const midTaskPrompt = `${soulPrompt ? soulPrompt + '\n\n' : ''}You are Windface's parallel mid-task brain.
@@ -2668,14 +2782,20 @@ ${vaultPromptContext}
 ${recentHistoryText || '(No prior turns)'}
 
 [Incoming Mid-Task User Message]: "${text}"
-${incomingImage ? '[Attached Media]: The user attached an image in chat. Inspect all visible text and details carefully!' : ''}
+${
+  incomingImage
+    ? isImageAttachment(incomingImage)
+      ? `[Attached Media]: The user attached an image (${incomingImage.fileName || 'image'})${incomingImage.sandboxFilePath ? ` staged at "${incomingImage.sandboxFilePath}"` : ''}. Inspect all visible text and details carefully!`
+      : `[Attached File]: The user attached a ${incomingImage.fileType || 'file'} ("${incomingImage.fileName || 'attached-file'}", ${incomingImage.mimeType})${incomingImage.sandboxFilePath ? ` which is now staged in the E2B Linux sandbox at "${incomingImage.sandboxFilePath}"` : ''}.`
+    : ''
+}
 
 Decide which of the 3 modes in soul.md Section 9 applies:
 1. "ANSWER_MID_TASK":
    - Choose this if the user is asking ANY question (e.g. asking what step you're on, what prices/items you've seen so far, what's on the current page, a general question, a question about their Vault) OR if the user shared an image/document for their Vault or a simple fact for Agent Memory without requesting a separate browser task.
    - Provide a direct, warm, helpful answer in "reply" grounded in the Live Step Trail, Cached Browser State, Agent Memory, Vault cards, and Recent History. Never claim the task paused—reassure them briefly if relevant that you're still working on "${activeTask.slice(0, 50)}" while answering!
 2. "STEER_ACTIVE_TASK":
-   - Choose this if the user is interrupting to modify, refine, or change the direction of the CURRENTLY RUNNING task (e.g., "actually get 2 packets instead of 1", "get Amul Gold instead", "use my work address", "switch to Amazon instead", or giving a standing preference/rule).
+   - Choose this if the user is interrupting to modify, refine, or change the direction of the CURRENTLY RUNNING task OR providing an audio/video/document file that the running task needs (e.g., "actually get 2 packets instead of 1", "here is the audio file to attach", "use my work address", "switch to Amazon instead", or giving a standing preference/rule).
    - Populate "steeringDirective" with a clear, actionable instruction that will be injected into the running agent's next step immediately.
    - Populate "soulDirective" with a concise rule/preference line to record in soul.md Section 10 so the agent remembers this direction.
    - Provide a short, lively 1-sentence confirmation in "reply" (e.g. "Got it — switching to 2 packets right now while I'm on the page!").
@@ -2800,6 +2920,11 @@ Respond in strict JSON format:
     updateSoulLiveDirective(decision.soulDirective);
   }
 
+  const stagedFileNotice =
+    incomingImage && incomingImage.sandboxFilePath
+      ? ` [User Attached File Staged in E2B Sandbox at "${incomingImage.sandboxFilePath}" (${incomingImage.fileName || 'file'}, ${incomingImage.mimeType})]`
+      : '';
+
   if (decision.mode === 'QUEUE_NEW_TASK') {
     finishMidTaskEval();
     let queue = messageQueues.get(chatId);
@@ -2815,6 +2940,18 @@ Respond in strict JSON format:
       console.log(`[MidTask] Skipping duplicate task queue entry: "${trimmed}"`);
       return { mode: 'QUEUE_NEW_TASK' };
     }
+
+    // Save the queued user message (and its audio/video/file attachment block) to Supabase immediately
+    // so it appears right away in the Chat UI and never disappears while waiting in the queue!
+    if (incomingImage) {
+      await saveMessage(chatId, 'user', [
+        { type: 'text', text },
+        buildSupabaseUserAttachmentBlock(incomingImage, chatId),
+      ]);
+    } else {
+      await saveMessage(chatId, 'user', text);
+    }
+
     queue.push(text);
 
     let imgQueue = queuedTaskImagesByChat.get(chatId);
@@ -2824,6 +2961,17 @@ Respond in strict JSON format:
     }
     imgQueue.push(incomingImage);
 
+    let savedQueue = queuedTaskAlreadySavedByChat.get(chatId);
+    if (!savedQueue) {
+      savedQueue = [];
+      queuedTaskAlreadySavedByChat.set(chatId, savedQueue);
+    }
+    savedQueue.push(true);
+
+    if (stagedFileNotice) {
+      enqueueMidTaskSteering(chatId, `${text}${stagedFileNotice}`);
+    }
+
     recordMessageReaction(chatId, text, '👍');
     if (messageId) {
       await reactThumbsUp(chatId, messageId);
@@ -2832,15 +2980,16 @@ Respond in strict JSON format:
   }
 
   if (decision.mode === 'STEER_ACTIVE_TASK') {
-    const directive = (decision.steeringDirective || text).trim();
+    const rawDirective = (decision.steeringDirective || text).trim();
+    const directive = `${rawDirective}${stagedFileNotice}`;
     const steerReply =
       (decision.reply || '').trim() ||
-      `Got it — adjusting my current task direction right now: "${directive}"`;
+      `Got it — adjusting my current task direction right now: "${rawDirective}"`;
 
     if (incomingImage) {
       await saveMessage(chatId, 'user', [
         { type: 'text', text },
-        buildSupabaseUserAttachmentBlock(incomingImage),
+        buildSupabaseUserAttachmentBlock(incomingImage, chatId),
       ]);
     } else {
       await saveMessage(chatId, 'user', text);
@@ -2848,8 +2997,8 @@ Respond in strict JSON format:
     await saveMessage(chatId, 'assistant', steerReply);
 
     enqueueMidTaskSteering(chatId, directive);
-    updateSoulLiveDirective(decision.soulDirective || directive);
-    activeTaskByChat.set(chatId, `${activeTask} · [Updated: ${directive}]`);
+    updateSoulLiveDirective(decision.soulDirective || rawDirective);
+    activeTaskByChat.set(chatId, `${activeTask} · [Updated: ${rawDirective}]`);
     finishMidTaskEval();
 
     await safeSendMessage(bot, chatId, steerReply, messageId ? { reply_to_message_id: messageId } : undefined);
@@ -2866,10 +3015,14 @@ Respond in strict JSON format:
       : `I'm currently working on "${activeTask}" — right now I'm at: ${stepSummary}${urlInfo}.`;
   }
 
+  if (stagedFileNotice) {
+    enqueueMidTaskSteering(chatId, `${text}${stagedFileNotice}`);
+  }
+
   if (incomingImage) {
     await saveMessage(chatId, 'user', [
       { type: 'text', text },
-      buildSupabaseUserAttachmentBlock(incomingImage),
+      buildSupabaseUserAttachmentBlock(incomingImage, chatId),
     ]);
   } else {
     await saveMessage(chatId, 'user', text);
@@ -3228,9 +3381,14 @@ export async function processIncomingUserMessage(
 
     // Persist the user's reply to Supabase immediately so it never disappears from the Chat UI!
     if (incomingImage) {
+      persistAttachmentToLocalUploads(incomingImage, chatId);
+      const activeDesktop = activeDesktops.get(chatId);
+      if (activeDesktop) {
+        await stageAttachmentInSandbox(activeDesktop, incomingImage, chatId).catch(() => {});
+      }
       await saveMessage(chatId, 'user', [
         { type: 'text', text },
-        buildSupabaseUserAttachmentBlock(incomingImage),
+        buildSupabaseUserAttachmentBlock(incomingImage, chatId),
       ]);
     } else {
       await saveMessage(chatId, 'user', text);
@@ -3281,14 +3439,14 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
               });
             }
             if (parsed.extractedSummary) {
-              resolvedAnswer = `${rawText ? rawText + '\n' : ''}[Details extracted from user-shared attachment]: ${parsed.extractedSummary}`;
+              resolvedAnswer = `${rawText ? rawText + '\n' : ''}[Details extracted from user-shared attachment${incomingImage.sandboxFilePath ? ` (staged at "${incomingImage.sandboxFilePath}")` : ''}]: ${parsed.extractedSummary}`;
             }
           }
         } catch (err: any) {
           console.warn('[Windface] Vision extraction on ask_user reply failed:', err?.message || err);
         }
       } else {
-        resolvedAnswer = `${rawText ? rawText + '\n' : ''}[User attached file: "${incomingImage.fileName}" (${incomingImage.mimeType}${incomingImage.fileSize ? `, ${incomingImage.fileSize}` : ''})${incomingImage.textPreview ? `\nExtracted Text Preview:\n${incomingImage.textPreview.slice(0, 4000)}` : ''}]`;
+        resolvedAnswer = `${rawText ? rawText + '\n' : ''}[User attached file: "${incomingImage.fileName}" (${incomingImage.mimeType}${incomingImage.fileSize ? `, ${incomingImage.fileSize}` : ''})${incomingImage.sandboxFilePath ? `, Staged in E2B Sandbox at: "${incomingImage.sandboxFilePath}"` : ''}${incomingImage.textPreview ? `\nExtracted Text Preview:\n${incomingImage.textPreview.slice(0, 4000)}` : ''}]`;
       }
     }
 
@@ -3334,6 +3492,7 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
       stopFlags.delete(chatId);
       messageQueues.delete(chatId);
       queuedTaskImagesByChat.delete(chatId);
+      queuedTaskAlreadySavedByChat.delete(chatId);
       activeTaskByChat.delete(chatId);
       clearMidTaskSteering(chatId);
     } else {
@@ -3347,6 +3506,13 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
 
   activeUsers.add(chatId);
   lastActivityByChat.set(chatId, Date.now());
+  if (incomingImage) {
+    persistAttachmentToLocalUploads(incomingImage, chatId);
+    const existingWarmDesktop = activeDesktops.get(chatId);
+    if (existingWarmDesktop) {
+      void stageAttachmentInSandbox(existingWarmDesktop, incomingImage, chatId).catch(() => {});
+    }
+  }
   setLatestUserSharedImage(
     incomingImage && isImageAttachment(incomingImage) ? incomingImage.dataUrl : undefined
   );
@@ -3360,9 +3526,10 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
     ...(incomingImage
       ? {
           imageDataUrl:
-            incomingImage.dataUrl && incomingImage.dataUrl.length <= 15_000_000
+            incomingImage.publicUrl ||
+            (incomingImage.dataUrl && incomingImage.dataUrl.length <= 15_000_000
               ? incomingImage.dataUrl
-              : '',
+              : ''),
           imageName: incomingImage.fileName,
           fileType: incomingImage.fileType,
           fileSize: incomingImage.fileSize,
@@ -3392,7 +3559,7 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
     if (incomingImage) {
       await saveMessage(chatId, 'user', [
         { type: 'text', text },
-        buildSupabaseUserAttachmentBlock(incomingImage),
+        buildSupabaseUserAttachmentBlock(incomingImage, chatId),
       ]);
     } else {
       await saveMessage(chatId, 'user', text);
@@ -3549,17 +3716,17 @@ Respond in strict JSON format:
           const match = cleanJson.match(/\{[\s\S]*\}/);
           if (match) {
             routerDecision = JSON.parse(match[0]);
-          } else if (cleanJson.includes('CONVERSATION') || incomingImage) {
+          } else if (cleanJson.includes('CONVERSATION') || (incomingImage && isImageAttachment(incomingImage))) {
             routerDecision = { type: 'CONVERSATION', reply: '' };
           }
         } catch {
-          if (routerResponse.text.includes('CONVERSATION') || incomingImage) {
+          if (routerResponse.text.includes('CONVERSATION') || (incomingImage && isImageAttachment(incomingImage))) {
             routerDecision = { type: 'CONVERSATION', reply: '' };
           }
         }
       } catch (routerErr: any) {
         console.warn('[Router] Router LLM call failed or timed out:', routerErr?.message || routerErr);
-        if (incomingImage) {
+        if (incomingImage && isImageAttachment(incomingImage)) {
           routerDecision = { type: 'CONVERSATION', reply: '' };
         }
       }
@@ -3809,11 +3976,11 @@ Respond in strict JSON format:
 
     let currentTask: string | undefined = effectiveAgentTaskOverride || text;
     let currentTaskImage: IncomingChatImage | undefined = incomingImage;
-    let isFirstLoopTurn = true;
+    let currentTaskAlreadySaved = true;
 
     while (currentTask && !context.stop) {
-      const userMessageAlreadySavedForThisTurn = isFirstLoopTurn;
-      isFirstLoopTurn = false;
+      const userMessageAlreadySavedForThisTurn = currentTaskAlreadySaved;
+      currentTaskAlreadySaved = false;
       upiQrDeliveredInTurn = false;
       const cleanStatusLabel = (userMessageAlreadySavedForThisTurn ? text : currentTask).replace(/^\[NUDGES MODE[^\]]*\]:\s*/i, '').split('\n')[0].trim();
       activeTaskByChat.set(chatId, cleanStatusLabel || currentTask);
@@ -4120,12 +4287,15 @@ Respond in strict JSON format:
 
       const queue = messageQueues.get(chatId);
       const imgQueue = queuedTaskImagesByChat.get(chatId);
+      const savedQueue = queuedTaskAlreadySavedByChat.get(chatId);
       if (queue && queue.length > 0 && !context.stop) {
         currentTask = queue.shift();
         currentTaskImage = imgQueue && imgQueue.length > 0 ? imgQueue.shift() : undefined;
+        currentTaskAlreadySaved = savedQueue && savedQueue.length > 0 ? Boolean(savedQueue.shift()) : false;
       } else {
         currentTask = undefined;
         currentTaskImage = undefined;
+        currentTaskAlreadySaved = false;
       }
     }
   } catch (err: any) {

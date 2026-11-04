@@ -3823,10 +3823,13 @@ export function renderWindfaceDashboardHtml(): string {
               else if (/^(?:doc|docx|txt|md|rtf|json|xml|yaml|yml|py|js|ts|html|css|sh|sql)$/.test(ext)) fType = 'doc';
               else fType = 'file';
             }
+            const safeFallbackName =
+              rawName.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^_+/, '') || 'attached-file';
             const resolvedUrl = String(
               item.dataUrl ||
                 item.url ||
-                (typeof localAttachmentObjectUrls !== 'undefined' ? localAttachmentObjectUrls.get(rawName) || '' : '')
+                (typeof localAttachmentObjectUrls !== 'undefined' ? localAttachmentObjectUrls.get(rawName) || '' : '') ||
+                '/api/uploads/' + encodeURIComponent(safeFallbackName)
             );
             userFile = {
               url: resolvedUrl,
@@ -4786,6 +4789,8 @@ export function renderWindfaceDashboardHtml(): string {
       }
     }
 
+    var isChatSendInFlight = false;
+
     async function pollChatState(explicitChatId = null, isThreadSwitch = false) {
       if (isChatPollInFlight && !isThreadSwitch) {
         return;
@@ -4839,16 +4844,41 @@ export function renderWindfaceDashboardHtml(): string {
 
         if (optimisticUserPrompt) {
           const optTxt = String(optimisticUserPrompt.text || '').trim();
+          const optFileName = String(
+            (optimisticUserPrompt.userFile && optimisticUserPrompt.userFile.name) ||
+              optimisticUserPrompt.imageName ||
+              ''
+          ).trim();
           const optImgFp = getImageFingerprint(optimisticUserPrompt.imageUrl);
-          const inMessages = messages.some((m) => {
+          const optCreatedMs = optimisticUserPrompt.created_at
+            ? new Date(optimisticUserPrompt.created_at).getTime()
+            : Date.now();
+          const recentMessagesSlice = messages.slice(-8);
+          const inMessages = recentMessagesSlice.some((m) => {
             if (!m || m.role !== 'user') return false;
+            const mTime = m.created_at ? new Date(m.created_at).getTime() : 0;
+            if (mTime > 0 && optCreatedMs > 0 && mTime < optCreatedMs - 15000) {
+              return false;
+            }
             const parsedM = parseMessageForChat(m.content);
-            if (optTxt && String(parsedM.text || '').trim() === optTxt) return true;
+            if (optimisticUserPrompt.userFile && optFileName) {
+              return Boolean(
+                parsedM.userFile &&
+                  String(parsedM.userFile.name || '').trim() === optFileName
+              );
+            }
             if (optImgFp && getImageFingerprint(parsedM.imageUrl) === optImgFp) return true;
+            if (optTxt && String(parsedM.text || '').trim() === optTxt) return true;
             return false;
           });
           const inQueued = latestQueuedTasks.some((q) => String(q || '').trim() === optTxt);
-          if (inMessages || inQueued || (!data.isRunning && !pendingUserMessage)) {
+          const ageMs = Date.now() - optCreatedMs;
+          const sendStillInFlight = typeof isChatSendInFlight !== 'undefined' && isChatSendInFlight;
+          if (
+            inMessages ||
+            (!optimisticUserPrompt.userFile && inQueued) ||
+            (!sendStillInFlight && ageMs > 8000 && !data.isRunning && !pendingUserMessage)
+          ) {
             optimisticUserPrompt = null;
           }
         }
@@ -5105,12 +5135,29 @@ export function renderWindfaceDashboardHtml(): string {
         const pendingImgUrl = String(activePending.imageUrl || activePending.imageDataUrl || '');
         const pendingFileType = String(activePending.fileType || (activePending.userFile && activePending.userFile.fileType) || '');
         const isPendingNonImageFile = Boolean(pendingFileType && pendingFileType !== 'image') || Boolean(activePending.userFile);
+        const pendingFileName = String(
+          (activePending.userFile && activePending.userFile.name) || activePending.imageName || ''
+        ).trim();
+        const pendingCreatedMs = activePending.created_at
+          ? new Date(activePending.created_at).getTime()
+          : Date.now();
         const pendingImgFp = getImageFingerprint(pendingImgUrl || (activePending.userFile && activePending.userFile.url) || '');
-        const alreadyInRaw = rawList.some((r) => {
+        const recentRawSlice = rawList.slice(-8);
+        const alreadyInRaw = recentRawSlice.some((r) => {
           if (!r || r.role !== 'user') return false;
+          const rTime = r.created_at ? new Date(r.created_at).getTime() : 0;
+          if (rTime > 0 && pendingCreatedMs > 0 && rTime < pendingCreatedMs - 15000) {
+            return false;
+          }
           const parsedR = parseMessageForChat(r.content, toolResultByCallId);
-          if (pendingTxt && String(parsedR.text || '').trim() === pendingTxt) return true;
+          if (isPendingNonImageFile && pendingFileName) {
+            return Boolean(
+              parsedR.userFile &&
+                String(parsedR.userFile.name || '').trim() === pendingFileName
+            );
+          }
           if (pendingImgFp && getImageFingerprint(parsedR.imageUrl || (parsedR.userFile && parsedR.userFile.url) || '') === pendingImgFp) return true;
+          if (pendingTxt && String(parsedR.text || '').trim() === pendingTxt) return true;
           return false;
         });
         if (!alreadyInRaw) {
@@ -7499,6 +7546,8 @@ export function renderWindfaceDashboardHtml(): string {
         }
       }
 
+      window.isChatSendInFlight = true;
+      isChatSendInFlight = true;
       try {
         const payload = {
           text,
@@ -7524,9 +7573,19 @@ export function renderWindfaceDashboardHtml(): string {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          throw new Error(errBody.error || 'Upload failed (' + res.status + ')');
+        }
         const data = await res.json();
         if (data.chatId) {
           activeChatId = Number(data.chatId);
+        }
+        if (data.fileUrl && attachedImage && attachedImage.name) {
+          localAttachmentObjectUrls.set(attachedImage.name, data.fileUrl);
+          if (optimisticUserPrompt && optimisticUserPrompt.userFile) {
+            optimisticUserPrompt.userFile.url = data.fileUrl;
+          }
         }
         if (isNudgeSubmission) {
           showToast('Saved to Nudges & running daily repetitive task!');
@@ -7534,12 +7593,17 @@ export function renderWindfaceDashboardHtml(): string {
         } else if (data.message && isBotSystemCommand) {
           showToast(data.message);
         }
+        isChatSendInFlight = false;
+        window.isChatSendInFlight = false;
         await pollChatState(activeChatId, false);
         if (attachedImage) {
           setTimeout(() => loadVaultDocuments(false), 3500);
         }
       } catch (err) {
-        showToast('Failed to send message.');
+        isChatSendInFlight = false;
+        window.isChatSendInFlight = false;
+        optimisticUserPrompt = null;
+        showToast(err && err.message ? err.message : 'Failed to send message.');
       }
     }
 
