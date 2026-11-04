@@ -182,6 +182,80 @@ export interface IncomingChatImage {
   mimeType: string;
   dataUrl: string;
   fileName?: string;
+  fileType?: 'image' | 'audio' | 'video' | 'pdf' | 'doc' | 'sheet' | 'archive' | 'file';
+  fileSize?: string;
+  textPreview?: string;
+  previewImageBase64?: string;
+  previewImageMimeType?: string;
+  sandboxFilePath?: string;
+}
+
+export function isImageAttachment(att?: IncomingChatImage): boolean {
+  if (!att) return false;
+  if (att.fileType && att.fileType !== 'image') return false;
+  return att.mimeType.toLowerCase().startsWith('image/');
+}
+
+export function buildMultimodalUserContentParts(text: string, att?: IncomingChatImage): any[] {
+  if (!att) {
+    return [{ type: 'text', text }];
+  }
+  if (isImageAttachment(att)) {
+    return [
+      { type: 'text', text },
+      {
+        type: 'image',
+        image: att.base64,
+        mediaType: att.mimeType,
+      },
+    ];
+  }
+
+  const metaDetails: string[] = [
+    `File Name: "${att.fileName || 'attached-file'}"`,
+    `MIME Type: ${att.mimeType || 'application/octet-stream'}`,
+    `Category: ${att.fileType || 'file'}`,
+  ];
+  if (att.fileSize) metaDetails.push(`Size: ${att.fileSize}`);
+  if (att.sandboxFilePath) {
+    metaDetails.push(`Staged in E2B Linux Sandbox at: "${att.sandboxFilePath}"`);
+  }
+
+  let enrichedText = `${text}\n\n[Attached File Metadata]: ${metaDetails.join(' | ')}`;
+  if (att.sandboxFilePath) {
+    enrichedText += `\n[E2B Sandbox File Access]: The attached file is saved inside the Linux sandbox at "${att.sandboxFilePath}". You can inspect, process, convert, transcribe, or upload it using 'run_bash' (e.g. ffprobe, ffmpeg, python3, pdftotext, file, etc.) or upload it to a web page file input in the browser.`;
+  }
+  if (att.textPreview && att.textPreview.trim()) {
+    enrichedText += `\n\n[Extracted Text Content from "${att.fileName || 'file'}"]:\n${att.textPreview.slice(0, 15000)}`;
+  }
+
+  const parts: any[] = [{ type: 'text', text: enrichedText }];
+  if (att.previewImageBase64) {
+    parts.push({
+      type: 'image',
+      image: att.previewImageBase64,
+      mediaType: att.previewImageMimeType || 'image/jpeg',
+    });
+  }
+  return parts;
+}
+
+export function buildSupabaseUserAttachmentBlock(att: IncomingChatImage): Record<string, any> {
+  if (isImageAttachment(att)) {
+    return {
+      type: 'user_image',
+      dataUrl: att.dataUrl,
+      fileName: att.fileName || 'shared-image.jpg',
+    };
+  }
+  return {
+    type: 'user_file',
+    dataUrl: att.dataUrl && att.dataUrl.length <= 8_500_000 ? att.dataUrl : '',
+    fileName: att.fileName || 'attached-file',
+    fileSize: att.fileSize || '',
+    fileType: att.fileType || 'file',
+    mimeType: att.mimeType || 'application/octet-stream',
+  };
 }
 
 const midTaskSteeringQueueByChat = new Map<number, string[]>();
@@ -701,17 +775,28 @@ export async function runAgentStep(
   // Keep only the last 2 clean user/assistant turns for immediate continuity; long-term context lives in the single Agent Memory box
   const messages: ModelMessage[] = compactHistoryForAgent(historyWithoutCurrentTurn, 2);
 
+  // If the user attached any file (audio, video, PDF, document, archive, or image), stage it in the E2B sandbox at /home/user/uploads/<fileName>
+  if (incomingImage && incomingImage.base64) {
+    try {
+      const safeName =
+        (incomingImage.fileName || 'attached-file')
+          .replace(/[^a-zA-Z0-9._-]/g, '_')
+          .replace(/^_+/, '') || 'attached-file';
+      const sandboxPath = `/home/user/uploads/${safeName}`;
+      await desktop.commands.run('mkdir -p /home/user/uploads', { timeoutMs: 5000 }).catch(() => {});
+      const fileBuf = Buffer.from(incomingImage.base64, 'base64');
+      await (desktop.files as any).write(sandboxPath, fileBuf);
+      incomingImage.sandboxFilePath = sandboxPath;
+      console.log(`[Agent] Staged user-attached file into E2B sandbox at ${sandboxPath} (${fileBuf.length} bytes)`);
+    } catch (stageErr: any) {
+      console.warn('[Agent] Could not stage attached file into E2B sandbox:', stageErr?.message || stageErr);
+    }
+  }
+
   const userTask: ModelMessage = incomingImage
     ? ({
         role: 'user',
-        content: [
-          { type: 'text', text: task },
-          {
-            type: 'image',
-            image: incomingImage.base64,
-            mediaType: incomingImage.mimeType,
-          },
-        ],
+        content: buildMultimodalUserContentParts(task, incomingImage),
         keepUserImage: true,
       } as any)
     : { role: 'user', content: task };
@@ -720,11 +805,7 @@ export async function runAgentStep(
     if (incomingImage) {
       await saveMessage(chatId, 'user', [
         { type: 'text', text: task },
-        {
-          type: 'user_image',
-          dataUrl: incomingImage.dataUrl,
-          fileName: incomingImage.fileName || 'shared-image.jpg',
-        },
+        buildSupabaseUserAttachmentBlock(incomingImage),
       ]);
     } else {
       await saveMessage(chatId, 'user', task);

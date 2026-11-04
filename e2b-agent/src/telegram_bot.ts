@@ -20,6 +20,9 @@ import {
   consumePreSuppliedPhone,
   extractUserSuppliedPhone,
   extractUserSuppliedOtp,
+  isImageAttachment,
+  buildMultimodalUserContentParts,
+  buildSupabaseUserAttachmentBlock,
   type IncomingChatImage,
 } from './agent';
 import { type AskUserMeta } from './tools/ask_user_tool';
@@ -824,18 +827,33 @@ if (!isTest) {
         const isSlashKairos = /^\/kairos(?:\s+|$)/i.test(rawText);
         const isNudgeMode = Boolean(body?.nudgeMode) || isSlashNudge;
         const incomingImage = parseIncomingImagePayload(
-          body?.imageDataUrl || body?.imageBase64,
-          body?.imageMimeType,
-          body?.imageName
+          body?.imageDataUrl || body?.imageBase64 || body?.fileDataUrl || body?.fileBase64,
+          body?.imageMimeType || body?.fileMimeType,
+          body?.imageName || body?.fileName,
+          body?.fileSize,
+          body?.fileType,
+          body?.textPreview,
+          body?.previewImageDataUrl
         );
         const cleanedNudgeText = isSlashNudge
           ? rawText.replace(/^\/(?:nudge|kairos)\s*/i, '').trim()
           : rawText;
+        let defaultAttachmentPrompt = '';
+        if (incomingImage) {
+          if (isImageAttachment(incomingImage)) {
+            defaultAttachmentPrompt =
+              'Please inspect this image I shared. Read all visible details, and if it is a document, ID card, address proof, or official record, save the details to my Vault.';
+          } else if (incomingImage.fileType === 'audio') {
+            defaultAttachmentPrompt = `I attached an audio file (${incomingImage.fileName || 'audio.mp3'}). Please inspect or process this audio file and help me with it.`;
+          } else if (incomingImage.fileType === 'video') {
+            defaultAttachmentPrompt = `I attached a video file (${incomingImage.fileName || 'video.mp4'}). Please inspect or process this video file and help me with it.`;
+          } else {
+            defaultAttachmentPrompt = `I attached a file (${incomingImage.fileName || 'attached-file'}). Please inspect its contents and help me with it, or save any important multi-field document details to my Vault.`;
+          }
+        }
         let text =
           (isSlashNudge ? cleanedNudgeText : rawText) ||
-          (incomingImage
-            ? 'Please inspect this image I shared. Read all visible details, and if it is a document, ID card, address proof, or official record, save the details to my Vault.'
-            : '');
+          defaultAttachmentPrompt;
         if (!text && !incomingImage) {
           sendJson(res, 400, { error: 'Please type a task after /nudge.' });
           return;
@@ -918,7 +936,9 @@ if (!isTest) {
               : isNudgeMode
               ? 'Nudge scheduled and sent to Windface agent.'
               : incomingImage
-              ? 'Image sent to Windface agent for inspection.'
+              ? isImageAttachment(incomingImage)
+                ? 'Image sent to Windface agent for inspection.'
+                : `File "${incomingImage.fileName || 'attachment'}" sent to Windface agent.`
               : 'Task sent to Windface agent.',
         });
         return;
@@ -1778,7 +1798,15 @@ export const pendingAskUserByChat = new Map<number, PendingAskUserPayload>();
 export const liveVncUrlByChat = new Map<number, string>();
 export const pendingUserMessageByChat = new Map<
   number,
-  { text: string; imageDataUrl?: string; imageName?: string; created_at: string }
+  {
+    text: string;
+    imageDataUrl?: string;
+    imageName?: string;
+    fileType?: string;
+    fileSize?: string;
+    mimeType?: string;
+    created_at: string;
+  }
 >();
 export const liveStepLogsByChat = new Map<number, string[]>();
 
@@ -1905,7 +1933,11 @@ export function normalizeAskUserPayload(
 export function parseIncomingImagePayload(
   rawDataUrlOrBase64?: unknown,
   rawMimeType?: unknown,
-  rawFileName?: unknown
+  rawFileName?: unknown,
+  rawFileSize?: unknown,
+  rawFileType?: unknown,
+  rawTextPreview?: unknown,
+  rawPreviewImageDataUrl?: unknown
 ): IncomingChatImage | undefined {
   if (typeof rawDataUrlOrBase64 !== 'string') return undefined;
   const trimmed = rawDataUrlOrBase64.trim();
@@ -1914,35 +1946,171 @@ export function parseIncomingImagePayload(
   const fileName =
     typeof rawFileName === 'string' && rawFileName.trim()
       ? rawFileName.trim()
-      : 'shared-image.jpg';
+      : 'shared-file';
 
-  const dataUrlMatch = trimmed.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/i);
-  if (dataUrlMatch) {
-    const mimeType = dataUrlMatch[1].toLowerCase();
-    const base64 = dataUrlMatch[2].replace(/\s+/g, '');
-    if (!base64) return undefined;
-    return {
-      base64,
-      mimeType,
-      dataUrl: `data:${mimeType};base64,${base64}`,
-      fileName,
-    };
+  const fileSize =
+    typeof rawFileSize === 'string' && rawFileSize.trim()
+      ? rawFileSize.trim()
+      : undefined;
+
+  let textPreview =
+    typeof rawTextPreview === 'string' && rawTextPreview.trim()
+      ? rawTextPreview.trim().slice(0, 28000)
+      : undefined;
+
+  let previewImageBase64: string | undefined;
+  let previewImageMimeType: string | undefined;
+  if (typeof rawPreviewImageDataUrl === 'string' && rawPreviewImageDataUrl.trim()) {
+    const prevMatch = rawPreviewImageDataUrl
+      .trim()
+      .match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/i);
+    if (prevMatch) {
+      previewImageMimeType = prevMatch[1].toLowerCase();
+      previewImageBase64 = prevMatch[2].replace(/\s+/g, '');
+    }
   }
 
-  const cleanBase64 = trimmed.replace(/\s+/g, '');
-  if (cleanBase64.length < 16) return undefined;
-  const mimeType =
-    typeof rawMimeType === 'string' && rawMimeType.trim().startsWith('image/')
-      ? rawMimeType.trim().toLowerCase()
-      : cleanBase64.startsWith('iVBOR')
-      ? 'image/png'
-      : 'image/jpeg';
+  const inferMimeAndType = (
+    providedMime: string,
+    name: string,
+    explicitType?: unknown
+  ): {
+    mimeType: string;
+    fileType: 'image' | 'audio' | 'video' | 'pdf' | 'doc' | 'sheet' | 'archive' | 'file';
+  } => {
+    const lowerName = (name || '').toLowerCase();
+    const ext = lowerName.includes('.') ? lowerName.split('.').pop() || '' : '';
+    let mime = (providedMime || '').trim().toLowerCase();
+
+    if (!mime || mime === 'application/octet-stream') {
+      if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg', 'avif'].includes(ext)) {
+        mime = ext === 'jpg' ? 'image/jpeg' : ext === 'svg' ? 'image/svg+xml' : `image/${ext}`;
+      } else if (['mp3', 'mpeg'].includes(ext)) {
+        mime = 'audio/mpeg';
+      } else if (['wav', 'ogg', 'm4a', 'aac', 'flac', 'opus', 'amr', 'wma'].includes(ext)) {
+        mime = ext === 'm4a' ? 'audio/mp4' : `audio/${ext}`;
+      } else if (['mp4', 'm4v', 'webm', 'mov', 'avi', 'mkv'].includes(ext)) {
+        mime = ext === 'mov' ? 'video/quicktime' : ext === 'mkv' ? 'video/x-matroska' : `video/${ext}`;
+      } else if (ext === 'pdf') {
+        mime = 'application/pdf';
+      } else if (ext === 'csv') {
+        mime = 'text/csv';
+      } else if (ext === 'json') {
+        mime = 'application/json';
+      } else if (['txt', 'md', 'log', 'yaml', 'yml', 'xml', 'html', 'js', 'ts', 'py', 'sh', 'sql'].includes(ext)) {
+        mime = 'text/plain';
+      } else if (['zip', 'tar', 'gz', 'tgz', 'rar', '7z'].includes(ext)) {
+        mime = 'application/zip';
+      } else if (['xls', 'xlsx'].includes(ext)) {
+        mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      } else if (['doc', 'docx'].includes(ext)) {
+        mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      } else {
+        mime = 'application/octet-stream';
+      }
+    }
+
+    const exp = typeof explicitType === 'string' ? explicitType.trim().toLowerCase() : '';
+    if (
+      exp === 'image' ||
+      exp === 'audio' ||
+      exp === 'video' ||
+      exp === 'pdf' ||
+      exp === 'doc' ||
+      exp === 'sheet' ||
+      exp === 'archive' ||
+      exp === 'file'
+    ) {
+      return { mimeType: mime, fileType: exp };
+    }
+
+    if (mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg', 'avif'].includes(ext)) {
+      return { mimeType: mime.startsWith('image/') ? mime : 'image/jpeg', fileType: 'image' };
+    }
+    if (
+      mime.startsWith('audio/') ||
+      ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus', 'wma'].includes(ext)
+    ) {
+      return { mimeType: mime.startsWith('audio/') ? mime : 'audio/mpeg', fileType: 'audio' };
+    }
+    if (
+      mime.startsWith('video/') ||
+      ['mp4', 'm4v', 'webm', 'mov', 'avi', 'mkv'].includes(ext)
+    ) {
+      return { mimeType: mime.startsWith('video/') ? mime : 'video/mp4', fileType: 'video' };
+    }
+    if (mime === 'application/pdf' || ext === 'pdf') {
+      return { mimeType: 'application/pdf', fileType: 'pdf' };
+    }
+    if (mime.includes('csv') || mime.includes('spreadsheet') || mime.includes('excel') || ['csv', 'xls', 'xlsx', 'tsv'].includes(ext)) {
+      return { mimeType: mime, fileType: 'sheet' };
+    }
+    if (mime.includes('zip') || mime.includes('tar') || mime.includes('compressed') || ['zip', 'tar', 'gz', 'tgz', 'rar', '7z'].includes(ext)) {
+      return { mimeType: mime, fileType: 'archive' };
+    }
+    if (
+      mime.startsWith('text/') ||
+      mime.includes('json') ||
+      mime.includes('word') ||
+      mime.includes('document') ||
+      ['txt', 'md', 'json', 'doc', 'docx', 'rtf', 'xml', 'yaml', 'yml', 'html', 'js', 'ts', 'py', 'sh', 'sql', 'log'].includes(ext)
+    ) {
+      return { mimeType: mime, fileType: 'doc' };
+    }
+    return { mimeType: mime, fileType: 'file' };
+  };
+
+  let base64 = '';
+  let detectedMime = typeof rawMimeType === 'string' ? rawMimeType.trim() : '';
+
+  const anyDataUrlMatch = trimmed.match(/^data:([^;,]+)?(?:;charset=[^;,]+)?;base64,([\s\S]+)$/i);
+  if (anyDataUrlMatch) {
+    if (anyDataUrlMatch[1]) {
+      detectedMime = anyDataUrlMatch[1].trim().toLowerCase();
+    }
+    base64 = anyDataUrlMatch[2].replace(/\s+/g, '');
+  } else {
+    base64 = trimmed.replace(/\s+/g, '');
+    if (!detectedMime) {
+      if (base64.startsWith('iVBOR')) detectedMime = 'image/png';
+      else if (base64.startsWith('/9j/')) detectedMime = 'image/jpeg';
+      else if (base64.startsWith('JVBERi0')) detectedMime = 'application/pdf';
+    }
+  }
+
+  if (!base64 || base64.length < 4) return undefined;
+
+  const { mimeType, fileType } = inferMimeAndType(detectedMime, fileName, rawFileType);
+
+  // Auto-decode UTF-8 text preview for text/code/csv/json files when not already extracted by client
+  if (!textPreview && (fileType === 'doc' || fileType === 'sheet')) {
+    const lowerName = fileName.toLowerCase();
+    const isTextLike =
+      mimeType.startsWith('text/') ||
+      mimeType.includes('json') ||
+      mimeType.includes('xml') ||
+      mimeType.includes('csv') ||
+      /\.(txt|md|csv|tsv|json|xml|yaml|yml|html|css|js|ts|tsx|jsx|py|sh|sql|log|ini|conf|env)$/i.test(lowerName);
+    if (isTextLike) {
+      try {
+        const decoded = Buffer.from(base64, 'base64').toString('utf8');
+        if (decoded && !decoded.includes('\u0000')) {
+          textPreview = decoded.slice(0, 24000);
+        }
+      } catch {}
+    }
+  }
 
   return {
-    base64: cleanBase64,
+    base64,
     mimeType,
-    dataUrl: `data:${mimeType};base64,${cleanBase64}`,
+    dataUrl: `data:${mimeType};base64,${base64}`,
     fileName,
+    fileType,
+    fileSize,
+    textPreview,
+    previewImageBase64,
+    previewImageMimeType,
   };
 }
 
@@ -2527,14 +2695,7 @@ Respond in strict JSON format:
             messages: [
               {
                 role: 'user',
-                content: [
-                  { type: 'text', text: midTaskPrompt },
-                  {
-                    type: 'image',
-                    image: incomingImage.base64,
-                    mediaType: incomingImage.mimeType,
-                  },
-                ],
+                content: buildMultimodalUserContentParts(midTaskPrompt, incomingImage),
               } as any,
             ],
           }
@@ -2656,11 +2817,7 @@ Respond in strict JSON format:
     if (incomingImage) {
       await saveMessage(chatId, 'user', [
         { type: 'text', text },
-        {
-          type: 'user_image',
-          dataUrl: incomingImage.dataUrl,
-          fileName: incomingImage.fileName || 'shared-image.jpg',
-        },
+        buildSupabaseUserAttachmentBlock(incomingImage),
       ]);
     } else {
       await saveMessage(chatId, 'user', text);
@@ -2689,11 +2846,7 @@ Respond in strict JSON format:
   if (incomingImage) {
     await saveMessage(chatId, 'user', [
       { type: 'text', text },
-      {
-        type: 'user_image',
-        dataUrl: incomingImage.dataUrl,
-        fileName: incomingImage.fileName || 'shared-image.jpg',
-      },
+      buildSupabaseUserAttachmentBlock(incomingImage),
     ]);
   } else {
     await saveMessage(chatId, 'user', text);
@@ -3054,11 +3207,7 @@ export async function processIncomingUserMessage(
     if (incomingImage) {
       await saveMessage(chatId, 'user', [
         { type: 'text', text },
-        {
-          type: 'user_image',
-          dataUrl: incomingImage.dataUrl,
-          fileName: incomingImage.fileName || 'shared-image.jpg',
-        },
+        buildSupabaseUserAttachmentBlock(incomingImage),
       ]);
     } else {
       await saveMessage(chatId, 'user', text);
@@ -3066,60 +3215,57 @@ export async function processIncomingUserMessage(
 
     let resolvedAnswer = text;
     if (incomingImage) {
-      try {
-        const visionExtract = await generateText({
-          model: routerModel,
-          messages: [
-            {
-              role: 'user',
-              content: [
-                {
-                  type: 'text',
-                  text: `The user replied to the agent's question with this image${rawText ? ` and caption "${rawText}"` : ''}.
-1. Read and transcribe all visible text, numbers, names, IDs, OTPs, or details in the image.
-2. If the image is an official document, ID card (Aadhaar, PAN, Passport, Driving Licence, Voter ID), address proof, or important personal record, also populate "vaultCard".
+      if (isImageAttachment(incomingImage) || incomingImage.previewImageBase64) {
+        try {
+          const visionExtract = await generateText({
+            model: routerModel,
+            messages: [
+              {
+                role: 'user',
+                content: buildMultimodalUserContentParts(
+                  `The user replied to the agent's question with this attachment${rawText ? ` and caption "${rawText}"` : ''}.
+1. Read and transcribe all visible text, numbers, names, IDs, OTPs, or details in the attachment.
+2. If the attachment is an official document, ID card (Aadhaar, PAN, Passport, Driving Licence, Voter ID), address proof, or important personal record, also populate "vaultCard".
 Respond in JSON: { "extractedSummary": "string with all extracted details", "vaultCard": null | { "heading": "string", "description": "string", "category": "government_id" | "address" | "personal_info" | "financial" | "official_record", "docType": "string", "holderName": "string", "identifierNumber": "string", "issuedBy": "string", "validUntil": "string", "fields": { "Key": "Value" }, "notes": "string" } }`,
-                },
-                {
-                  type: 'image',
-                  image: incomingImage.base64,
-                  mediaType: incomingImage.mimeType,
-                },
-              ],
-            } as any,
-          ],
-          maxOutputTokens: 2048,
-          abortSignal: AbortSignal.timeout(20000),
-        });
-        const cleanJson = visionExtract.text.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
-        const match = cleanJson.match(/\{[\s\S]*\}/);
-        if (match) {
-          const parsed = JSON.parse(match[0]);
-          if (parsed.vaultCard && parsed.vaultCard.heading) {
-            const vc = parsed.vaultCard;
-            upsertVaultDocument({
-              heading: vc.heading,
-              title: vc.heading,
-              description: vc.description || vc.docType || 'Extracted from image shared in chat',
-              category: vc.category || 'personal_info',
-              docType: vc.docType || 'Official Record',
-              holderName: vc.holderName || '',
-              identifierNumber: vc.identifierNumber || '',
-              issuedBy: vc.issuedBy || '',
-              validUntil: vc.validUntil || 'Active',
-              fields: vc.fields || {},
-              notes: vc.notes || 'Extracted from image shared in chat',
-              sourceImageDataUrl: incomingImage.dataUrl,
-              agentPermission: 'allowed',
-              createdBy: 'agent',
-            });
+                  incomingImage
+                ),
+              } as any,
+            ],
+            maxOutputTokens: 2048,
+            abortSignal: AbortSignal.timeout(20000),
+          });
+          const cleanJson = visionExtract.text.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+          const match = cleanJson.match(/\{[\s\S]*\}/);
+          if (match) {
+            const parsed = JSON.parse(match[0]);
+            if (parsed.vaultCard && parsed.vaultCard.heading) {
+              const vc = parsed.vaultCard;
+              upsertVaultDocument({
+                heading: vc.heading,
+                title: vc.heading,
+                description: vc.description || vc.docType || 'Extracted from attachment shared in chat',
+                category: vc.category || 'personal_info',
+                docType: vc.docType || 'Official Record',
+                holderName: vc.holderName || '',
+                identifierNumber: vc.identifierNumber || '',
+                issuedBy: vc.issuedBy || '',
+                validUntil: vc.validUntil || 'Active',
+                fields: vc.fields || {},
+                notes: vc.notes || 'Extracted from attachment shared in chat',
+                ...(isImageAttachment(incomingImage) ? { sourceImageDataUrl: incomingImage.dataUrl } : {}),
+                agentPermission: 'allowed',
+                createdBy: 'agent',
+              });
+            }
+            if (parsed.extractedSummary) {
+              resolvedAnswer = `${rawText ? rawText + '\n' : ''}[Details extracted from user-shared attachment]: ${parsed.extractedSummary}`;
+            }
           }
-          if (parsed.extractedSummary) {
-            resolvedAnswer = `${rawText ? rawText + '\n' : ''}[Details extracted from user-shared image]: ${parsed.extractedSummary}`;
-          }
+        } catch (err: any) {
+          console.warn('[Windface] Vision extraction on ask_user reply failed:', err?.message || err);
         }
-      } catch (err: any) {
-        console.warn('[Windface] Vision extraction on ask_user reply failed:', err?.message || err);
+      } else {
+        resolvedAnswer = `${rawText ? rawText + '\n' : ''}[User attached file: "${incomingImage.fileName}" (${incomingImage.mimeType}${incomingImage.fileSize ? `, ${incomingImage.fileSize}` : ''})${incomingImage.textPreview ? `\nExtracted Text Preview:\n${incomingImage.textPreview.slice(0, 4000)}` : ''}]`;
       }
     }
 
@@ -3178,26 +3324,36 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
 
   activeUsers.add(chatId);
   lastActivityByChat.set(chatId, Date.now());
-  setLatestUserSharedImage(incomingImage?.dataUrl);
+  setLatestUserSharedImage(
+    incomingImage && isImageAttachment(incomingImage) ? incomingImage.dataUrl : undefined
+  );
+  const attachStatusLabel = incomingImage
+    ? isImageAttachment(incomingImage)
+      ? 'Inspecting your shared image...'
+      : `Inspecting your attached ${incomingImage.fileType || 'file'} (${incomingImage.fileName || 'file'})...`
+    : 'Looking over your request...';
   pendingUserMessageByChat.set(chatId, {
     text,
-    ...(incomingImage ? { imageDataUrl: incomingImage.dataUrl, imageName: incomingImage.fileName } : {}),
+    ...(incomingImage
+      ? {
+          imageDataUrl: incomingImage.dataUrl,
+          imageName: incomingImage.fileName,
+          fileType: incomingImage.fileType,
+          fileSize: incomingImage.fileSize,
+          mimeType: incomingImage.mimeType,
+        }
+      : {}),
     created_at: new Date().toISOString(),
   });
-  liveStepLogsByChat.set(chatId, [
-    incomingImage ? 'Inspecting your shared image...' : 'Looking over your request...',
-  ]);
-  latestStatusByChat.set(
-    chatId,
-    incomingImage ? 'Inspecting your shared image...' : 'Looking over your request...'
-  );
+  liveStepLogsByChat.set(chatId, [attachStatusLabel]);
+  latestStatusByChat.set(chatId, attachStatusLabel);
   const context = { stop: false };
   stopFlags.set(chatId, context);
 
   try {
     clearIdleTimeout(chatId);
 
-    // ROUTER & MULTIMODAL IMAGE DOCUMENT ANALYZER STEP
+    // ROUTER & MULTIMODAL IMAGE / FILE DOCUMENT ANALYZER STEP
     const messages = await getMessages(chatId);
     const hasPriorUserMessages = messages.some((m) => m.role === 'user');
     const existingThread = getSortedChatThreads().find((t) => Number(t.chatId) === Number(chatId));
@@ -3210,11 +3366,7 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
     if (incomingImage) {
       await saveMessage(chatId, 'user', [
         { type: 'text', text },
-        {
-          type: 'user_image',
-          dataUrl: incomingImage.dataUrl,
-          fileName: incomingImage.fileName || 'shared-image.jpg',
-        },
+        buildSupabaseUserAttachmentBlock(incomingImage),
       ]);
     } else {
       await saveMessage(chatId, 'user', text);
@@ -3354,14 +3506,7 @@ Respond in strict JSON format:
                 messages: [
                   {
                     role: 'user',
-                    content: [
-                      { type: 'text', text: routerPrompt },
-                      {
-                        type: 'image',
-                        image: incomingImage.base64,
-                        mediaType: incomingImage.mimeType,
-                      },
-                    ],
+                    content: buildMultimodalUserContentParts(routerPrompt, incomingImage),
                   } as any,
                 ],
               }
@@ -3450,24 +3595,15 @@ Respond in strict JSON format:
         finalReply = `⚠️ Stealth Mode is active and prohibits deleting saved Vault records ("${routerDecision.deleteVaultCard}"). If you wish to delete this record, please click the '+' menu in the chat composer to revoke Stealth Mode, and try again.`;
       }
       if (!finalReply) {
+        const replyPromptWithVaultNote = `${text}${
+          savedVaultCardHeading
+            ? `\n\n[System Note: The document details from this attachment have been saved to the user's Vault under the card "${savedVaultCardHeading}". Mention this in your reply.]`
+            : ''
+        }`;
         const userTurnForReply: any = incomingImage
           ? {
               role: 'user',
-              content: [
-                {
-                  type: 'text',
-                  text: `${text}${
-                    savedVaultCardHeading
-                      ? `\n\n[System Note: The document details from this image have been saved to the user's Vault under the card "${savedVaultCardHeading}". Mention this in your reply.]`
-                      : ''
-                  }`,
-                },
-                {
-                  type: 'image',
-                  image: incomingImage.base64,
-                  mediaType: incomingImage.mimeType,
-                },
-              ],
+              content: buildMultimodalUserContentParts(replyPromptWithVaultNote, incomingImage),
             }
           : { role: 'user', content: text };
 
