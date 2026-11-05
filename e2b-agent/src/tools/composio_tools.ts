@@ -1,5 +1,8 @@
 import { tool } from 'ai';
 import { z } from 'zod';
+import { Buffer } from 'node:buffer';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   getEnrichedIntegrationsList,
   syncComposioConnectedAccounts,
@@ -9,7 +12,37 @@ import {
   getComposioActionsForApp,
 } from '../composio_service';
 
-export function getComposioTools() {
+export function getComposioTools(desktop?: any) {
+  const readSandboxOrLocalBytes = async (rawPath: string): Promise<Buffer | null> => {
+    const clean = String(rawPath || '').trim();
+    if (!clean) return null;
+
+    // 1. Check local filesystem first (e.g. /tmp/windface-uploads/...)
+    if (fs.existsSync(clean) && fs.statSync(clean).isFile()) {
+      return fs.readFileSync(clean);
+    }
+
+    // 2. Read from E2B sandbox if desktop handle is available
+    if (desktop && desktop.files) {
+      const candidates = [clean];
+      if (!clean.startsWith('/')) {
+        candidates.push(`/home/user/${clean}`, `/home/user/uploads/${clean}`);
+      } else if (!clean.startsWith('/home/user/uploads/')) {
+        candidates.push(`/home/user/uploads/${path.basename(clean)}`);
+      }
+      for (const candidate of candidates) {
+        try {
+          const bytes = await (desktop.files as any).read(candidate, { format: 'bytes' });
+          if (bytes && bytes.byteLength > 0) {
+            return Buffer.from(bytes);
+          }
+        } catch {}
+      }
+    }
+
+    return null;
+  };
+
   return {
     composio_list_connected_apps: tool({
       description:
@@ -189,15 +222,15 @@ export function getComposioTools() {
 
     composio_execute_action: tool({
       description:
-        'Execute a Composio action (e.g., "GMAIL_SEND_EMAIL", "GITHUB_CREATE_AN_ISSUE", "SLACK_SENDS_A_MESSAGE_TO_A_SLACK_CHANNEL", "NOTION_CREATE_NOTION_PAGE") using the user\'s connected integration account.',
+        'Execute a Composio action (e.g., "YOUTUBE_UPLOAD_VIDEO", "GMAIL_SEND_EMAIL", "GITHUB_CREATE_AN_ISSUE", "SLACK_SENDS_A_MESSAGE_TO_A_SLACK_CHANNEL", "NOTION_CREATE_NOTION_PAGE") using the user\'s connected integration account. For YOUTUBE_UPLOAD_VIDEO, pass a sandbox file path like "/home/user/output.mp4" in videoFilePath.',
       inputSchema: z.object({
         actionSlug: z
           .string()
-          .describe('The exact Composio action slug in uppercase (e.g., "GMAIL_SEND_EMAIL", "GITHUB_CREATE_AN_ISSUE", "GOOGLECALENDAR_CREATE_EVENT").'),
+          .describe('The exact Composio action slug in uppercase (e.g., "YOUTUBE_UPLOAD_VIDEO", "GMAIL_SEND_EMAIL", "GITHUB_CREATE_AN_ISSUE", "GOOGLECALENDAR_CREATE_EVENT").'),
         appId: z
           .string()
           .optional()
-          .describe('Optional app ID (e.g., "gmail", "github", "slack") corresponding to the action.'),
+          .describe('Optional app ID (e.g., "youtube", "gmail", "github", "slack") corresponding to the action.'),
         arguments: z
           .record(z.string(), z.any())
           .default({})
@@ -216,6 +249,7 @@ export function getComposioTools() {
           actionSlug,
           appId,
           arguments: actionArgs || {},
+          readFileBytes: readSandboxOrLocalBytes,
         });
         return JSON.stringify(res, null, 2);
       },

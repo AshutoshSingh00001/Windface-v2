@@ -3523,7 +3523,12 @@ export function syncChatThreadWithMessages(
       thread.title = meta.title;
       dirty = true;
     }
-    if (meta.messageCount !== thread.messageCount || meta.preview !== thread.preview || (!thread.aiGeneratedTitle && meta.tag !== thread.tag)) {
+    if (
+      meta.messageCount > 0 &&
+      (meta.messageCount !== thread.messageCount ||
+        meta.preview !== thread.preview ||
+        (!thread.aiGeneratedTitle && meta.tag !== thread.tag))
+    ) {
       thread.preview = meta.preview;
       if (!thread.aiGeneratedTitle || thread.tag === 'General') {
         thread.tag = meta.tag;

@@ -2595,7 +2595,6 @@ export function renderWindfaceDashboardHtml(): string {
           memSnap.fetched &&
           (!expectsMessages ||
             (Array.isArray(memSnap.messages) && memSnap.messages.length > 0) ||
-            (Array.isArray(memSnap.richEvents) && memSnap.richEvents.length > 0) ||
             memSnap.isRunning)
         ) {
           return memSnap;
@@ -2610,7 +2609,6 @@ export function renderWindfaceDashboardHtml(): string {
             parsed.fetched &&
             (!expectsMessages ||
               (Array.isArray(parsed.messages) && parsed.messages.length > 0) ||
-              (Array.isArray(parsed.richEvents) && parsed.richEvents.length > 0) ||
               parsed.isRunning)
           ) {
             chatSnapshotsByChatId.set(cid, parsed);
@@ -5602,7 +5600,6 @@ export function renderWindfaceDashboardHtml(): string {
 
       if (
         conversationTurns.length === 0 &&
-        events.length === 0 &&
         liveStepLogs.length === 0 &&
         !isRunning &&
         !optimisticUserPrompt

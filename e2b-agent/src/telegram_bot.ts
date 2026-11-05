@@ -20,6 +20,12 @@ import {
   consumePreSuppliedPhone,
   extractUserSuppliedPhone,
   extractUserSuppliedOtp,
+  isImageAttachment,
+  buildMultimodalUserContentParts,
+  buildSupabaseUserAttachmentBlock,
+  LOCAL_UPLOADS_DIR,
+  persistAttachmentToLocalUploads,
+  stageAttachmentInSandbox,
   type IncomingChatImage,
 } from './agent';
 import { type AskUserMeta } from './tools/ask_user_tool';
@@ -522,15 +528,29 @@ bot.on('polling_error', (err: any) => {
   }
 });
 
-function readJsonBody(req: http.IncomingMessage): Promise<any> {
+function readJsonBody(req: http.IncomingMessage, maxBytes = 200 * 1024 * 1024): Promise<any> {
   return new Promise((resolve) => {
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk.toString();
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    let exceeded = false;
+    req.on('data', (chunk: Buffer | string) => {
+      if (exceeded) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buf.length;
+      if (totalBytes > maxBytes) {
+        exceeded = true;
+        return;
+      }
+      chunks.push(buf);
     });
     req.on('end', () => {
+      if (exceeded || chunks.length === 0) {
+        resolve({});
+        return;
+      }
       try {
-        resolve(body ? JSON.parse(body) : {});
+        const bodyStr = Buffer.concat(chunks, totalBytes).toString('utf8');
+        resolve(bodyStr ? JSON.parse(bodyStr) : {});
       } catch {
         resolve({});
       }
@@ -817,6 +837,81 @@ if (!isTest) {
         return;
       }
 
+      if (pathname.startsWith('/api/uploads/') && (req.method === 'GET' || req.method === 'HEAD')) {
+        const rawFileParam = decodeURIComponent(pathname.slice('/api/uploads/'.length));
+        const safeFileParam = path.basename(rawFileParam);
+        const fullPath = path.join(LOCAL_UPLOADS_DIR, safeFileParam);
+        if (!safeFileParam || !fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
+          sendJson(res, 404, { error: 'Uploaded file not found.' });
+          return;
+        }
+        const stat = fs.statSync(fullPath);
+        const ext = (safeFileParam.split('.').pop() || '').toLowerCase();
+        const mimeByExt: Record<string, string> = {
+          mp3: 'audio/mpeg',
+          mpeg: 'audio/mpeg',
+          wav: 'audio/wav',
+          ogg: 'audio/ogg',
+          m4a: 'audio/mp4',
+          aac: 'audio/aac',
+          flac: 'audio/flac',
+          opus: 'audio/opus',
+          wma: 'audio/x-ms-wma',
+          mp4: 'video/mp4',
+          m4v: 'video/mp4',
+          webm: 'video/webm',
+          mov: 'video/quicktime',
+          avi: 'video/x-msvideo',
+          mkv: 'video/x-matroska',
+          png: 'image/png',
+          jpg: 'image/jpeg',
+          jpeg: 'image/jpeg',
+          webp: 'image/webp',
+          gif: 'image/gif',
+          svg: 'image/svg+xml',
+          pdf: 'application/pdf',
+          json: 'application/json',
+          csv: 'text/csv; charset=utf-8',
+          txt: 'text/plain; charset=utf-8',
+          md: 'text/plain; charset=utf-8',
+          zip: 'application/zip',
+        };
+        const contentType = mimeByExt[ext] || 'application/octet-stream';
+        const rangeHeader = req.headers.range;
+        if (rangeHeader && /^bytes=\d*-\d*$/i.test(rangeHeader)) {
+          const parts = rangeHeader.replace(/bytes=/i, '').split('-');
+          const start = parts[0] ? parseInt(parts[0], 10) : 0;
+          const end = parts[1] ? Math.min(parseInt(parts[1], 10), stat.size - 1) : stat.size - 1;
+          if (start >= 0 && start <= end && end < stat.size) {
+            res.writeHead(206, {
+              'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+              'Accept-Ranges': 'bytes',
+              'Content-Length': end - start + 1,
+              'Content-Type': contentType,
+              'Cache-Control': 'public, max-age=86400',
+            });
+            if (req.method === 'HEAD') {
+              res.end();
+              return;
+            }
+            fs.createReadStream(fullPath, { start, end }).pipe(res);
+            return;
+          }
+        }
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Content-Length': stat.size,
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'public, max-age=86400',
+        });
+        if (req.method === 'HEAD') {
+          res.end();
+          return;
+        }
+        fs.createReadStream(fullPath).pipe(res);
+        return;
+      }
+
       if (pathname === '/api/dashboard/chat/send' && req.method === 'POST') {
         const body = await readJsonBody(req);
         const rawText = String(body?.text || '').trim();
@@ -824,18 +919,33 @@ if (!isTest) {
         const isSlashKairos = /^\/kairos(?:\s+|$)/i.test(rawText);
         const isNudgeMode = Boolean(body?.nudgeMode) || isSlashNudge;
         const incomingImage = parseIncomingImagePayload(
-          body?.imageDataUrl || body?.imageBase64,
-          body?.imageMimeType,
-          body?.imageName
+          body?.imageDataUrl || body?.imageBase64 || body?.fileDataUrl || body?.fileBase64,
+          body?.imageMimeType || body?.fileMimeType,
+          body?.imageName || body?.fileName,
+          body?.fileSize,
+          body?.fileType,
+          body?.textPreview,
+          body?.previewImageDataUrl
         );
         const cleanedNudgeText = isSlashNudge
           ? rawText.replace(/^\/(?:nudge|kairos)\s*/i, '').trim()
           : rawText;
+        let defaultAttachmentPrompt = '';
+        if (incomingImage) {
+          if (isImageAttachment(incomingImage)) {
+            defaultAttachmentPrompt =
+              'Please inspect this image I shared. Read all visible details, and if it is a document, ID card, address proof, or official record, save the details to my Vault.';
+          } else if (incomingImage.fileType === 'audio') {
+            defaultAttachmentPrompt = `I attached an audio file (${incomingImage.fileName || 'audio.mp3'}). Please inspect or process this audio file and help me with it.`;
+          } else if (incomingImage.fileType === 'video') {
+            defaultAttachmentPrompt = `I attached a video file (${incomingImage.fileName || 'video.mp4'}). Please inspect or process this video file and help me with it.`;
+          } else {
+            defaultAttachmentPrompt = `I attached a file (${incomingImage.fileName || 'attached-file'}). Please inspect its contents and help me with it, or save any important multi-field document details to my Vault.`;
+          }
+        }
         let text =
           (isSlashNudge ? cleanedNudgeText : rawText) ||
-          (incomingImage
-            ? 'Please inspect this image I shared. Read all visible details, and if it is a document, ID card, address proof, or official record, save the details to my Vault.'
-            : '');
+          defaultAttachmentPrompt;
         if (!text && !incomingImage) {
           sendJson(res, 400, { error: 'Please type a task after /nudge.' });
           return;
@@ -845,6 +955,10 @@ if (!isTest) {
           Number(body?.chatId) > 0
             ? setActiveWebChatId(Number(body.chatId))
             : getActiveWebChatId(primaryChatId);
+
+        if (incomingImage) {
+          persistAttachmentToLocalUploads(incomingImage, chatId);
+        }
 
         let createdNudge: any = null;
         let agentTaskDirective: string | undefined = undefined;
@@ -893,6 +1007,26 @@ if (!isTest) {
         }
 
         const isStealthMode = Boolean(body?.stealthMode);
+        const isBotSystemCmd = /^\/(?:stop|reset)\b/i.test(displayUserText.trim());
+        if (!isBotSystemCmd && !activeUsers.has(chatId)) {
+          pendingUserMessageByChat.set(chatId, {
+            text: displayUserText,
+            ...(incomingImage
+              ? {
+                  imageDataUrl:
+                    incomingImage.publicUrl ||
+                    (incomingImage.dataUrl && incomingImage.dataUrl.length <= 15_000_000
+                      ? incomingImage.dataUrl
+                      : ''),
+                  imageName: incomingImage.fileName,
+                  fileType: incomingImage.fileType,
+                  fileSize: incomingImage.fileSize,
+                  mimeType: incomingImage.mimeType,
+                }
+              : {}),
+            created_at: new Date().toISOString(),
+          });
+        }
 
         // Fire and process asynchronously just like incoming Telegram updates
         processIncomingUserMessage(
@@ -909,6 +1043,7 @@ if (!isTest) {
         sendJson(res, 200, {
           ok: true,
           chatId,
+          fileUrl: incomingImage?.publicUrl || undefined,
           nudge: createdNudge,
           message:
             text === '/stop'
@@ -918,7 +1053,9 @@ if (!isTest) {
               : isNudgeMode
               ? 'Nudge scheduled and sent to Windface agent.'
               : incomingImage
-              ? 'Image sent to Windface agent for inspection.'
+              ? isImageAttachment(incomingImage)
+                ? 'Image sent to Windface agent for inspection.'
+                : `File "${incomingImage.fileName || 'attachment'}" sent to Windface agent.`
               : 'Task sent to Windface agent.',
         });
         return;
@@ -1758,6 +1895,7 @@ export const activeDesktops = new Map<number, Sandbox>();
 export const activeBrowsers = new Map<number, BrowserManager>();
 export const messageQueues = new Map<number, string[]>();
 export const queuedTaskImagesByChat = new Map<number, Array<IncomingChatImage | undefined>>();
+export const queuedTaskAlreadySavedByChat = new Map<number, boolean[]>();
 export const activeTaskByChat = new Map<number, string>();
 export const messageReactionsByChat = new Map<number, Record<string, string>>();
 export interface PendingAskUserPayload {
@@ -1778,7 +1916,15 @@ export const pendingAskUserByChat = new Map<number, PendingAskUserPayload>();
 export const liveVncUrlByChat = new Map<number, string>();
 export const pendingUserMessageByChat = new Map<
   number,
-  { text: string; imageDataUrl?: string; imageName?: string; created_at: string }
+  {
+    text: string;
+    imageDataUrl?: string;
+    imageName?: string;
+    fileType?: string;
+    fileSize?: string;
+    mimeType?: string;
+    created_at: string;
+  }
 >();
 export const liveStepLogsByChat = new Map<number, string[]>();
 
@@ -1905,7 +2051,11 @@ export function normalizeAskUserPayload(
 export function parseIncomingImagePayload(
   rawDataUrlOrBase64?: unknown,
   rawMimeType?: unknown,
-  rawFileName?: unknown
+  rawFileName?: unknown,
+  rawFileSize?: unknown,
+  rawFileType?: unknown,
+  rawTextPreview?: unknown,
+  rawPreviewImageDataUrl?: unknown
 ): IncomingChatImage | undefined {
   if (typeof rawDataUrlOrBase64 !== 'string') return undefined;
   const trimmed = rawDataUrlOrBase64.trim();
@@ -1914,36 +2064,182 @@ export function parseIncomingImagePayload(
   const fileName =
     typeof rawFileName === 'string' && rawFileName.trim()
       ? rawFileName.trim()
-      : 'shared-image.jpg';
+      : 'shared-file';
 
-  const dataUrlMatch = trimmed.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/i);
-  if (dataUrlMatch) {
-    const mimeType = dataUrlMatch[1].toLowerCase();
-    const base64 = dataUrlMatch[2].replace(/\s+/g, '');
-    if (!base64) return undefined;
-    return {
-      base64,
-      mimeType,
-      dataUrl: `data:${mimeType};base64,${base64}`,
-      fileName,
-    };
+  const fileSize =
+    typeof rawFileSize === 'string' && rawFileSize.trim()
+      ? rawFileSize.trim()
+      : undefined;
+
+  let textPreview =
+    typeof rawTextPreview === 'string' && rawTextPreview.trim()
+      ? rawTextPreview.trim().slice(0, 28000)
+      : undefined;
+
+  let previewImageBase64: string | undefined;
+  let previewImageMimeType: string | undefined;
+  if (typeof rawPreviewImageDataUrl === 'string' && rawPreviewImageDataUrl.trim()) {
+    const prevMatch = rawPreviewImageDataUrl
+      .trim()
+      .match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/i);
+    if (prevMatch) {
+      previewImageMimeType = prevMatch[1].toLowerCase();
+      previewImageBase64 = prevMatch[2].replace(/\s+/g, '');
+    }
   }
 
-  const cleanBase64 = trimmed.replace(/\s+/g, '');
-  if (cleanBase64.length < 16) return undefined;
-  const mimeType =
-    typeof rawMimeType === 'string' && rawMimeType.trim().startsWith('image/')
-      ? rawMimeType.trim().toLowerCase()
-      : cleanBase64.startsWith('iVBOR')
-      ? 'image/png'
-      : 'image/jpeg';
+  const inferMimeAndType = (
+    providedMime: string,
+    name: string,
+    explicitType?: unknown
+  ): {
+    mimeType: string;
+    fileType: 'image' | 'audio' | 'video' | 'pdf' | 'doc' | 'sheet' | 'archive' | 'file';
+  } => {
+    const lowerName = (name || '').toLowerCase();
+    const ext = lowerName.includes('.') ? lowerName.split('.').pop() || '' : '';
+    let mime = (providedMime || '').trim().toLowerCase();
 
-  return {
-    base64: cleanBase64,
-    mimeType,
-    dataUrl: `data:${mimeType};base64,${cleanBase64}`,
-    fileName,
+    if (!mime || mime === 'application/octet-stream') {
+      if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg', 'avif'].includes(ext)) {
+        mime = ext === 'jpg' ? 'image/jpeg' : ext === 'svg' ? 'image/svg+xml' : `image/${ext}`;
+      } else if (['mp3', 'mpeg'].includes(ext)) {
+        mime = 'audio/mpeg';
+      } else if (['wav', 'ogg', 'm4a', 'aac', 'flac', 'opus', 'amr', 'wma'].includes(ext)) {
+        mime = ext === 'm4a' ? 'audio/mp4' : `audio/${ext}`;
+      } else if (['mp4', 'm4v', 'webm', 'mov', 'avi', 'mkv'].includes(ext)) {
+        mime = ext === 'mov' ? 'video/quicktime' : ext === 'mkv' ? 'video/x-matroska' : `video/${ext}`;
+      } else if (ext === 'pdf') {
+        mime = 'application/pdf';
+      } else if (ext === 'csv') {
+        mime = 'text/csv';
+      } else if (ext === 'json') {
+        mime = 'application/json';
+      } else if (['txt', 'md', 'log', 'yaml', 'yml', 'xml', 'html', 'js', 'ts', 'py', 'sh', 'sql'].includes(ext)) {
+        mime = 'text/plain';
+      } else if (['zip', 'tar', 'gz', 'tgz', 'rar', '7z'].includes(ext)) {
+        mime = 'application/zip';
+      } else if (['xls', 'xlsx'].includes(ext)) {
+        mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      } else if (['doc', 'docx'].includes(ext)) {
+        mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      } else {
+        mime = 'application/octet-stream';
+      }
+    }
+
+    const exp = typeof explicitType === 'string' ? explicitType.trim().toLowerCase() : '';
+    if (
+      exp === 'image' ||
+      exp === 'audio' ||
+      exp === 'video' ||
+      exp === 'pdf' ||
+      exp === 'doc' ||
+      exp === 'sheet' ||
+      exp === 'archive' ||
+      exp === 'file'
+    ) {
+      return { mimeType: mime, fileType: exp };
+    }
+
+    if (mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg', 'avif'].includes(ext)) {
+      return { mimeType: mime.startsWith('image/') ? mime : 'image/jpeg', fileType: 'image' };
+    }
+    if (
+      mime.startsWith('audio/') ||
+      ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus', 'wma'].includes(ext)
+    ) {
+      return { mimeType: mime.startsWith('audio/') ? mime : 'audio/mpeg', fileType: 'audio' };
+    }
+    if (
+      mime.startsWith('video/') ||
+      ['mp4', 'm4v', 'webm', 'mov', 'avi', 'mkv'].includes(ext)
+    ) {
+      return { mimeType: mime.startsWith('video/') ? mime : 'video/mp4', fileType: 'video' };
+    }
+    if (mime === 'application/pdf' || ext === 'pdf') {
+      return { mimeType: 'application/pdf', fileType: 'pdf' };
+    }
+    if (mime.includes('csv') || mime.includes('spreadsheet') || mime.includes('excel') || ['csv', 'xls', 'xlsx', 'tsv'].includes(ext)) {
+      return { mimeType: mime, fileType: 'sheet' };
+    }
+    if (mime.includes('zip') || mime.includes('tar') || mime.includes('compressed') || ['zip', 'tar', 'gz', 'tgz', 'rar', '7z'].includes(ext)) {
+      return { mimeType: mime, fileType: 'archive' };
+    }
+    if (
+      mime.startsWith('text/') ||
+      mime.includes('json') ||
+      mime.includes('word') ||
+      mime.includes('document') ||
+      ['txt', 'md', 'json', 'doc', 'docx', 'rtf', 'xml', 'yaml', 'yml', 'html', 'js', 'ts', 'py', 'sh', 'sql', 'log'].includes(ext)
+    ) {
+      return { mimeType: mime, fileType: 'doc' };
+    }
+    return { mimeType: mime, fileType: 'file' };
   };
+
+  let base64 = '';
+  let detectedMime = typeof rawMimeType === 'string' ? rawMimeType.trim() : '';
+
+  // Fast O(1) header slicing so large files up to 100 MB (~134 MB base64) never run a full-string regex
+  const base64MarkerIdx = trimmed.startsWith('data:') ? trimmed.indexOf(';base64,') : -1;
+  if (base64MarkerIdx !== -1 && base64MarkerIdx < 256) {
+    const headerPart = trimmed.slice(5, base64MarkerIdx);
+    const rawMimeFromHeader = headerPart.split(';')[0]?.trim().toLowerCase();
+    if (rawMimeFromHeader) {
+      detectedMime = rawMimeFromHeader;
+    }
+    const rawB64 = trimmed.slice(base64MarkerIdx + 8);
+    base64 = /\s/.test(rawB64.slice(0, 512)) ? rawB64.replace(/\s+/g, '') : rawB64;
+  } else {
+    base64 = /\s/.test(trimmed.slice(0, 512)) ? trimmed.replace(/\s+/g, '') : trimmed;
+    if (!detectedMime) {
+      if (base64.startsWith('iVBOR')) detectedMime = 'image/png';
+      else if (base64.startsWith('/9j/')) detectedMime = 'image/jpeg';
+      else if (base64.startsWith('JVBERi0')) detectedMime = 'application/pdf';
+    }
+  }
+
+  if (!base64 || base64.length < 4) return undefined;
+
+  const { mimeType, fileType } = inferMimeAndType(detectedMime, fileName, rawFileType);
+
+  // Auto-decode UTF-8 text preview for text/code/csv/json files when not already extracted by client (up to 5 MB)
+  if (!textPreview && (fileType === 'doc' || fileType === 'sheet') && base64.length <= 7_000_000) {
+    const lowerName = fileName.toLowerCase();
+    const isTextLike =
+      mimeType.startsWith('text/') ||
+      mimeType.includes('json') ||
+      mimeType.includes('xml') ||
+      mimeType.includes('csv') ||
+      /\.(txt|md|csv|tsv|json|xml|yaml|yml|html|css|js|ts|tsx|jsx|py|sh|sql|log|ini|conf|env)$/i.test(lowerName);
+    if (isTextLike) {
+      try {
+        const decoded = Buffer.from(base64, 'base64').toString('utf8');
+        if (decoded && !decoded.includes('\u0000')) {
+          textPreview = decoded.slice(0, 24000);
+        }
+      } catch {}
+    }
+  }
+
+  const resolvedDataUrl =
+    trimmed.startsWith(`data:${mimeType};base64,`)
+      ? trimmed
+      : `data:${mimeType};base64,${base64}`;
+
+  const parsedAttachment: IncomingChatImage = {
+    base64,
+    mimeType,
+    dataUrl: resolvedDataUrl,
+    fileName,
+    fileType,
+    fileSize,
+    textPreview,
+    previewImageBase64,
+    previewImageMimeType,
+  };
+  return persistAttachmentToLocalUploads(parsedAttachment);
 }
 
 async function downloadTelegramImageAttachment(
@@ -2428,6 +2724,14 @@ export async function handleMidTaskIncomingMessage(
     recentHistoryText = formatRecentHistory(messages, 8);
   } catch {}
 
+  if (incomingImage) {
+    persistAttachmentToLocalUploads(incomingImage, chatId);
+    const activeDesktop = activeDesktops.get(chatId);
+    if (activeDesktop) {
+      await stageAttachmentInSandbox(activeDesktop, incomingImage, chatId).catch(() => {});
+    }
+  }
+
   let decision: {
     mode: 'ANSWER_MID_TASK' | 'STEER_ACTIVE_TASK' | 'QUEUE_NEW_TASK';
     reasoning?: string;
@@ -2449,11 +2753,12 @@ export async function handleMidTaskIncomingMessage(
     } | null;
     deleteVaultCard?: string | null;
   } = {
-    mode: looksLikeQuestion || incomingImage
-      ? 'ANSWER_MID_TASK'
-      : looksLikeSteering
-      ? 'STEER_ACTIVE_TASK'
-      : 'QUEUE_NEW_TASK',
+    mode:
+      looksLikeQuestion || (incomingImage && isImageAttachment(incomingImage))
+        ? 'ANSWER_MID_TASK'
+        : looksLikeSteering || (incomingImage && !isImageAttachment(incomingImage))
+        ? 'STEER_ACTIVE_TASK'
+        : 'QUEUE_NEW_TASK',
   };
 
   const midTaskPrompt = `${soulPrompt ? soulPrompt + '\n\n' : ''}You are Windface's parallel mid-task brain.
@@ -2477,14 +2782,20 @@ ${vaultPromptContext}
 ${recentHistoryText || '(No prior turns)'}
 
 [Incoming Mid-Task User Message]: "${text}"
-${incomingImage ? '[Attached Media]: The user attached an image in chat. Inspect all visible text and details carefully!' : ''}
+${
+  incomingImage
+    ? isImageAttachment(incomingImage)
+      ? `[Attached Media]: The user attached an image (${incomingImage.fileName || 'image'})${incomingImage.sandboxFilePath ? ` staged at "${incomingImage.sandboxFilePath}"` : ''}. Inspect all visible text and details carefully!`
+      : `[Attached File]: The user attached a ${incomingImage.fileType || 'file'} ("${incomingImage.fileName || 'attached-file'}", ${incomingImage.mimeType})${incomingImage.sandboxFilePath ? ` which is now staged in the E2B Linux sandbox at "${incomingImage.sandboxFilePath}"` : ''}.`
+    : ''
+}
 
 Decide which of the 3 modes in soul.md Section 9 applies:
 1. "ANSWER_MID_TASK":
    - Choose this if the user is asking ANY question (e.g. asking what step you're on, what prices/items you've seen so far, what's on the current page, a general question, a question about their Vault) OR if the user shared an image/document for their Vault or a simple fact for Agent Memory without requesting a separate browser task.
    - Provide a direct, warm, helpful answer in "reply" grounded in the Live Step Trail, Cached Browser State, Agent Memory, Vault cards, and Recent History. Never claim the task paused—reassure them briefly if relevant that you're still working on "${activeTask.slice(0, 50)}" while answering!
 2. "STEER_ACTIVE_TASK":
-   - Choose this if the user is interrupting to modify, refine, or change the direction of the CURRENTLY RUNNING task (e.g., "actually get 2 packets instead of 1", "get Amul Gold instead", "use my work address", "switch to Amazon instead", or giving a standing preference/rule).
+   - Choose this if the user is interrupting to modify, refine, or change the direction of the CURRENTLY RUNNING task OR providing an audio/video/document file that the running task needs (e.g., "actually get 2 packets instead of 1", "here is the audio file to attach", "use my work address", "switch to Amazon instead", or giving a standing preference/rule).
    - Populate "steeringDirective" with a clear, actionable instruction that will be injected into the running agent's next step immediately.
    - Populate "soulDirective" with a concise rule/preference line to record in soul.md Section 10 so the agent remembers this direction.
    - Provide a short, lively 1-sentence confirmation in "reply" (e.g. "Got it — switching to 2 packets right now while I'm on the page!").
@@ -2527,14 +2838,7 @@ Respond in strict JSON format:
             messages: [
               {
                 role: 'user',
-                content: [
-                  { type: 'text', text: midTaskPrompt },
-                  {
-                    type: 'image',
-                    image: incomingImage.base64,
-                    mediaType: incomingImage.mimeType,
-                  },
-                ],
+                content: buildMultimodalUserContentParts(midTaskPrompt, incomingImage),
               } as any,
             ],
           }
@@ -2616,6 +2920,11 @@ Respond in strict JSON format:
     updateSoulLiveDirective(decision.soulDirective);
   }
 
+  const stagedFileNotice =
+    incomingImage && incomingImage.sandboxFilePath
+      ? ` [User Attached File Staged in E2B Sandbox at "${incomingImage.sandboxFilePath}" (${incomingImage.fileName || 'file'}, ${incomingImage.mimeType})]`
+      : '';
+
   if (decision.mode === 'QUEUE_NEW_TASK') {
     finishMidTaskEval();
     let queue = messageQueues.get(chatId);
@@ -2631,6 +2940,18 @@ Respond in strict JSON format:
       console.log(`[MidTask] Skipping duplicate task queue entry: "${trimmed}"`);
       return { mode: 'QUEUE_NEW_TASK' };
     }
+
+    // Save the queued user message (and its audio/video/file attachment block) to Supabase immediately
+    // so it appears right away in the Chat UI and never disappears while waiting in the queue!
+    if (incomingImage) {
+      await saveMessage(chatId, 'user', [
+        { type: 'text', text },
+        buildSupabaseUserAttachmentBlock(incomingImage, chatId),
+      ]);
+    } else {
+      await saveMessage(chatId, 'user', text);
+    }
+
     queue.push(text);
 
     let imgQueue = queuedTaskImagesByChat.get(chatId);
@@ -2640,6 +2961,17 @@ Respond in strict JSON format:
     }
     imgQueue.push(incomingImage);
 
+    let savedQueue = queuedTaskAlreadySavedByChat.get(chatId);
+    if (!savedQueue) {
+      savedQueue = [];
+      queuedTaskAlreadySavedByChat.set(chatId, savedQueue);
+    }
+    savedQueue.push(true);
+
+    if (stagedFileNotice) {
+      enqueueMidTaskSteering(chatId, `${text}${stagedFileNotice}`);
+    }
+
     recordMessageReaction(chatId, text, '👍');
     if (messageId) {
       await reactThumbsUp(chatId, messageId);
@@ -2648,19 +2980,16 @@ Respond in strict JSON format:
   }
 
   if (decision.mode === 'STEER_ACTIVE_TASK') {
-    const directive = (decision.steeringDirective || text).trim();
+    const rawDirective = (decision.steeringDirective || text).trim();
+    const directive = `${rawDirective}${stagedFileNotice}`;
     const steerReply =
       (decision.reply || '').trim() ||
-      `Got it — adjusting my current task direction right now: "${directive}"`;
+      `Got it — adjusting my current task direction right now: "${rawDirective}"`;
 
     if (incomingImage) {
       await saveMessage(chatId, 'user', [
         { type: 'text', text },
-        {
-          type: 'user_image',
-          dataUrl: incomingImage.dataUrl,
-          fileName: incomingImage.fileName || 'shared-image.jpg',
-        },
+        buildSupabaseUserAttachmentBlock(incomingImage, chatId),
       ]);
     } else {
       await saveMessage(chatId, 'user', text);
@@ -2668,8 +2997,8 @@ Respond in strict JSON format:
     await saveMessage(chatId, 'assistant', steerReply);
 
     enqueueMidTaskSteering(chatId, directive);
-    updateSoulLiveDirective(decision.soulDirective || directive);
-    activeTaskByChat.set(chatId, `${activeTask} · [Updated: ${directive}]`);
+    updateSoulLiveDirective(decision.soulDirective || rawDirective);
+    activeTaskByChat.set(chatId, `${activeTask} · [Updated: ${rawDirective}]`);
     finishMidTaskEval();
 
     await safeSendMessage(bot, chatId, steerReply, messageId ? { reply_to_message_id: messageId } : undefined);
@@ -2686,14 +3015,14 @@ Respond in strict JSON format:
       : `I'm currently working on "${activeTask}" — right now I'm at: ${stepSummary}${urlInfo}.`;
   }
 
+  if (stagedFileNotice) {
+    enqueueMidTaskSteering(chatId, `${text}${stagedFileNotice}`);
+  }
+
   if (incomingImage) {
     await saveMessage(chatId, 'user', [
       { type: 'text', text },
-      {
-        type: 'user_image',
-        dataUrl: incomingImage.dataUrl,
-        fileName: incomingImage.fileName || 'shared-image.jpg',
-      },
+      buildSupabaseUserAttachmentBlock(incomingImage, chatId),
     ]);
   } else {
     await saveMessage(chatId, 'user', text);
@@ -3052,13 +3381,14 @@ export async function processIncomingUserMessage(
 
     // Persist the user's reply to Supabase immediately so it never disappears from the Chat UI!
     if (incomingImage) {
+      persistAttachmentToLocalUploads(incomingImage, chatId);
+      const activeDesktop = activeDesktops.get(chatId);
+      if (activeDesktop) {
+        await stageAttachmentInSandbox(activeDesktop, incomingImage, chatId).catch(() => {});
+      }
       await saveMessage(chatId, 'user', [
         { type: 'text', text },
-        {
-          type: 'user_image',
-          dataUrl: incomingImage.dataUrl,
-          fileName: incomingImage.fileName || 'shared-image.jpg',
-        },
+        buildSupabaseUserAttachmentBlock(incomingImage, chatId),
       ]);
     } else {
       await saveMessage(chatId, 'user', text);
@@ -3066,60 +3396,57 @@ export async function processIncomingUserMessage(
 
     let resolvedAnswer = text;
     if (incomingImage) {
-      try {
-        const visionExtract = await generateText({
-          model: routerModel,
-          messages: [
-            {
-              role: 'user',
-              content: [
-                {
-                  type: 'text',
-                  text: `The user replied to the agent's question with this image${rawText ? ` and caption "${rawText}"` : ''}.
-1. Read and transcribe all visible text, numbers, names, IDs, OTPs, or details in the image.
-2. If the image is an official document, ID card (Aadhaar, PAN, Passport, Driving Licence, Voter ID), address proof, or important personal record, also populate "vaultCard".
+      if (isImageAttachment(incomingImage) || incomingImage.previewImageBase64) {
+        try {
+          const visionExtract = await generateText({
+            model: routerModel,
+            messages: [
+              {
+                role: 'user',
+                content: buildMultimodalUserContentParts(
+                  `The user replied to the agent's question with this attachment${rawText ? ` and caption "${rawText}"` : ''}.
+1. Read and transcribe all visible text, numbers, names, IDs, OTPs, or details in the attachment.
+2. If the attachment is an official document, ID card (Aadhaar, PAN, Passport, Driving Licence, Voter ID), address proof, or important personal record, also populate "vaultCard".
 Respond in JSON: { "extractedSummary": "string with all extracted details", "vaultCard": null | { "heading": "string", "description": "string", "category": "government_id" | "address" | "personal_info" | "financial" | "official_record", "docType": "string", "holderName": "string", "identifierNumber": "string", "issuedBy": "string", "validUntil": "string", "fields": { "Key": "Value" }, "notes": "string" } }`,
-                },
-                {
-                  type: 'image',
-                  image: incomingImage.base64,
-                  mediaType: incomingImage.mimeType,
-                },
-              ],
-            } as any,
-          ],
-          maxOutputTokens: 2048,
-          abortSignal: AbortSignal.timeout(20000),
-        });
-        const cleanJson = visionExtract.text.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
-        const match = cleanJson.match(/\{[\s\S]*\}/);
-        if (match) {
-          const parsed = JSON.parse(match[0]);
-          if (parsed.vaultCard && parsed.vaultCard.heading) {
-            const vc = parsed.vaultCard;
-            upsertVaultDocument({
-              heading: vc.heading,
-              title: vc.heading,
-              description: vc.description || vc.docType || 'Extracted from image shared in chat',
-              category: vc.category || 'personal_info',
-              docType: vc.docType || 'Official Record',
-              holderName: vc.holderName || '',
-              identifierNumber: vc.identifierNumber || '',
-              issuedBy: vc.issuedBy || '',
-              validUntil: vc.validUntil || 'Active',
-              fields: vc.fields || {},
-              notes: vc.notes || 'Extracted from image shared in chat',
-              sourceImageDataUrl: incomingImage.dataUrl,
-              agentPermission: 'allowed',
-              createdBy: 'agent',
-            });
+                  incomingImage
+                ),
+              } as any,
+            ],
+            maxOutputTokens: 2048,
+            abortSignal: AbortSignal.timeout(20000),
+          });
+          const cleanJson = visionExtract.text.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+          const match = cleanJson.match(/\{[\s\S]*\}/);
+          if (match) {
+            const parsed = JSON.parse(match[0]);
+            if (parsed.vaultCard && parsed.vaultCard.heading) {
+              const vc = parsed.vaultCard;
+              upsertVaultDocument({
+                heading: vc.heading,
+                title: vc.heading,
+                description: vc.description || vc.docType || 'Extracted from attachment shared in chat',
+                category: vc.category || 'personal_info',
+                docType: vc.docType || 'Official Record',
+                holderName: vc.holderName || '',
+                identifierNumber: vc.identifierNumber || '',
+                issuedBy: vc.issuedBy || '',
+                validUntil: vc.validUntil || 'Active',
+                fields: vc.fields || {},
+                notes: vc.notes || 'Extracted from attachment shared in chat',
+                ...(isImageAttachment(incomingImage) ? { sourceImageDataUrl: incomingImage.dataUrl } : {}),
+                agentPermission: 'allowed',
+                createdBy: 'agent',
+              });
+            }
+            if (parsed.extractedSummary) {
+              resolvedAnswer = `${rawText ? rawText + '\n' : ''}[Details extracted from user-shared attachment${incomingImage.sandboxFilePath ? ` (staged at "${incomingImage.sandboxFilePath}")` : ''}]: ${parsed.extractedSummary}`;
+            }
           }
-          if (parsed.extractedSummary) {
-            resolvedAnswer = `${rawText ? rawText + '\n' : ''}[Details extracted from user-shared image]: ${parsed.extractedSummary}`;
-          }
+        } catch (err: any) {
+          console.warn('[Windface] Vision extraction on ask_user reply failed:', err?.message || err);
         }
-      } catch (err: any) {
-        console.warn('[Windface] Vision extraction on ask_user reply failed:', err?.message || err);
+      } else {
+        resolvedAnswer = `${rawText ? rawText + '\n' : ''}[User attached file: "${incomingImage.fileName}" (${incomingImage.mimeType}${incomingImage.fileSize ? `, ${incomingImage.fileSize}` : ''})${incomingImage.sandboxFilePath ? `, Staged in E2B Sandbox at: "${incomingImage.sandboxFilePath}"` : ''}${incomingImage.textPreview ? `\nExtracted Text Preview:\n${incomingImage.textPreview.slice(0, 4000)}` : ''}]`;
       }
     }
 
@@ -3165,6 +3492,7 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
       stopFlags.delete(chatId);
       messageQueues.delete(chatId);
       queuedTaskImagesByChat.delete(chatId);
+      queuedTaskAlreadySavedByChat.delete(chatId);
       activeTaskByChat.delete(chatId);
       clearMidTaskSteering(chatId);
     } else {
@@ -3178,26 +3506,47 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
 
   activeUsers.add(chatId);
   lastActivityByChat.set(chatId, Date.now());
-  setLatestUserSharedImage(incomingImage?.dataUrl);
+  if (incomingImage) {
+    persistAttachmentToLocalUploads(incomingImage, chatId);
+    const existingWarmDesktop = activeDesktops.get(chatId);
+    if (existingWarmDesktop) {
+      void stageAttachmentInSandbox(existingWarmDesktop, incomingImage, chatId).catch(() => {});
+    }
+  }
+  setLatestUserSharedImage(
+    incomingImage && isImageAttachment(incomingImage) ? incomingImage.dataUrl : undefined
+  );
+  const attachStatusLabel = incomingImage
+    ? isImageAttachment(incomingImage)
+      ? 'Inspecting your shared image...'
+      : `Inspecting your attached ${incomingImage.fileType || 'file'} (${incomingImage.fileName || 'file'})...`
+    : 'Looking over your request...';
   pendingUserMessageByChat.set(chatId, {
     text,
-    ...(incomingImage ? { imageDataUrl: incomingImage.dataUrl, imageName: incomingImage.fileName } : {}),
+    ...(incomingImage
+      ? {
+          imageDataUrl:
+            incomingImage.publicUrl ||
+            (incomingImage.dataUrl && incomingImage.dataUrl.length <= 15_000_000
+              ? incomingImage.dataUrl
+              : ''),
+          imageName: incomingImage.fileName,
+          fileType: incomingImage.fileType,
+          fileSize: incomingImage.fileSize,
+          mimeType: incomingImage.mimeType,
+        }
+      : {}),
     created_at: new Date().toISOString(),
   });
-  liveStepLogsByChat.set(chatId, [
-    incomingImage ? 'Inspecting your shared image...' : 'Looking over your request...',
-  ]);
-  latestStatusByChat.set(
-    chatId,
-    incomingImage ? 'Inspecting your shared image...' : 'Looking over your request...'
-  );
+  liveStepLogsByChat.set(chatId, [attachStatusLabel]);
+  latestStatusByChat.set(chatId, attachStatusLabel);
   const context = { stop: false };
   stopFlags.set(chatId, context);
 
   try {
     clearIdleTimeout(chatId);
 
-    // ROUTER & MULTIMODAL IMAGE DOCUMENT ANALYZER STEP
+    // ROUTER & MULTIMODAL IMAGE / FILE DOCUMENT ANALYZER STEP
     const messages = await getMessages(chatId);
     const hasPriorUserMessages = messages.some((m) => m.role === 'user');
     const existingThread = getSortedChatThreads().find((t) => Number(t.chatId) === Number(chatId));
@@ -3210,11 +3559,7 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
     if (incomingImage) {
       await saveMessage(chatId, 'user', [
         { type: 'text', text },
-        {
-          type: 'user_image',
-          dataUrl: incomingImage.dataUrl,
-          fileName: incomingImage.fileName || 'shared-image.jpg',
-        },
+        buildSupabaseUserAttachmentBlock(incomingImage, chatId),
       ]);
     } else {
       await saveMessage(chatId, 'user', text);
@@ -3354,14 +3699,7 @@ Respond in strict JSON format:
                 messages: [
                   {
                     role: 'user',
-                    content: [
-                      { type: 'text', text: routerPrompt },
-                      {
-                        type: 'image',
-                        image: incomingImage.base64,
-                        mediaType: incomingImage.mimeType,
-                      },
-                    ],
+                    content: buildMultimodalUserContentParts(routerPrompt, incomingImage),
                   } as any,
                 ],
               }
@@ -3378,17 +3716,17 @@ Respond in strict JSON format:
           const match = cleanJson.match(/\{[\s\S]*\}/);
           if (match) {
             routerDecision = JSON.parse(match[0]);
-          } else if (cleanJson.includes('CONVERSATION') || incomingImage) {
+          } else if (cleanJson.includes('CONVERSATION') || (incomingImage && isImageAttachment(incomingImage))) {
             routerDecision = { type: 'CONVERSATION', reply: '' };
           }
         } catch {
-          if (routerResponse.text.includes('CONVERSATION') || incomingImage) {
+          if (routerResponse.text.includes('CONVERSATION') || (incomingImage && isImageAttachment(incomingImage))) {
             routerDecision = { type: 'CONVERSATION', reply: '' };
           }
         }
       } catch (routerErr: any) {
         console.warn('[Router] Router LLM call failed or timed out:', routerErr?.message || routerErr);
-        if (incomingImage) {
+        if (incomingImage && isImageAttachment(incomingImage)) {
           routerDecision = { type: 'CONVERSATION', reply: '' };
         }
       }
@@ -3450,24 +3788,15 @@ Respond in strict JSON format:
         finalReply = `⚠️ Stealth Mode is active and prohibits deleting saved Vault records ("${routerDecision.deleteVaultCard}"). If you wish to delete this record, please click the '+' menu in the chat composer to revoke Stealth Mode, and try again.`;
       }
       if (!finalReply) {
+        const replyPromptWithVaultNote = `${text}${
+          savedVaultCardHeading
+            ? `\n\n[System Note: The document details from this attachment have been saved to the user's Vault under the card "${savedVaultCardHeading}". Mention this in your reply.]`
+            : ''
+        }`;
         const userTurnForReply: any = incomingImage
           ? {
               role: 'user',
-              content: [
-                {
-                  type: 'text',
-                  text: `${text}${
-                    savedVaultCardHeading
-                      ? `\n\n[System Note: The document details from this image have been saved to the user's Vault under the card "${savedVaultCardHeading}". Mention this in your reply.]`
-                      : ''
-                  }`,
-                },
-                {
-                  type: 'image',
-                  image: incomingImage.base64,
-                  mediaType: incomingImage.mimeType,
-                },
-              ],
+              content: buildMultimodalUserContentParts(replyPromptWithVaultNote, incomingImage),
             }
           : { role: 'user', content: text };
 
@@ -3647,11 +3976,11 @@ Respond in strict JSON format:
 
     let currentTask: string | undefined = effectiveAgentTaskOverride || text;
     let currentTaskImage: IncomingChatImage | undefined = incomingImage;
-    let isFirstLoopTurn = true;
+    let currentTaskAlreadySaved = true;
 
     while (currentTask && !context.stop) {
-      const userMessageAlreadySavedForThisTurn = isFirstLoopTurn;
-      isFirstLoopTurn = false;
+      const userMessageAlreadySavedForThisTurn = currentTaskAlreadySaved;
+      currentTaskAlreadySaved = false;
       upiQrDeliveredInTurn = false;
       const cleanStatusLabel = (userMessageAlreadySavedForThisTurn ? text : currentTask).replace(/^\[NUDGES MODE[^\]]*\]:\s*/i, '').split('\n')[0].trim();
       activeTaskByChat.set(chatId, cleanStatusLabel || currentTask);
@@ -3958,12 +4287,15 @@ Respond in strict JSON format:
 
       const queue = messageQueues.get(chatId);
       const imgQueue = queuedTaskImagesByChat.get(chatId);
+      const savedQueue = queuedTaskAlreadySavedByChat.get(chatId);
       if (queue && queue.length > 0 && !context.stop) {
         currentTask = queue.shift();
         currentTaskImage = imgQueue && imgQueue.length > 0 ? imgQueue.shift() : undefined;
+        currentTaskAlreadySaved = savedQueue && savedQueue.length > 0 ? Boolean(savedQueue.shift()) : false;
       } else {
         currentTask = undefined;
         currentTaskImage = undefined;
+        currentTaskAlreadySaved = false;
       }
     }
   } catch (err: any) {

@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const rawSupabaseUrl = (process.env.SUPABASE_URL || '').trim();
 const SUPABASE_URL = /^https?:\/\//i.test(rawSupabaseUrl)
@@ -15,7 +17,273 @@ import type { ModelMessage } from 'ai';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
+// ============================================================================
+// SUPABASE CIRCUIT BREAKER & PERSISTENT LOCAL FALLBACK STORE
+// Guarantees 0ms read/write chat persistence even when Supabase is restricted
+// (e.g. exceed_egress_quota) or unreachable, and prevents repeated slow timeouts.
+// ============================================================================
+const LOCAL_MESSAGES_STORE_PATH = path.resolve(process.cwd(), '.windface-messages-store.json');
+const DASHBOARD_STORE_PATH = path.resolve(process.cwd(), '.windface-dashboard-store.json');
+
+interface LocalMessageRow {
+  id: number;
+  chat_id: number;
+  role: string;
+  content: any;
+  created_at: string;
+}
+
+interface LocalUserRow {
+  chat_id: number;
+  sandbox_id: string | null;
+  created_at: string;
+}
+
+interface PersistedLocalSupabaseStore {
+  nextId: number;
+  users: Record<string, LocalUserRow>;
+  messagesByChatId: Record<string, LocalMessageRow[]>;
+}
+
+let supabaseCircuitOpenUntil = 0;
+let lastSupabaseCircuitLogAt = 0;
+let cachedPrimaryChatId: number | null = null;
+
+export function isSupabaseCircuitOpen(): boolean {
+  return Date.now() < supabaseCircuitOpenUntil;
+}
+
+function recordSupabaseError(context: string, err: any): void {
+  const msg = String(err?.message || err?.details || JSON.stringify(err || '') || '');
+  const isQuotaOrRestriction =
+    msg.includes('exceed_egress_quota') ||
+    msg.includes('restricted') ||
+    msg.includes('fetch failed') ||
+    msg.includes('ECONNREFUSED') ||
+    msg.includes('ETIMEDOUT');
+
+  if (isQuotaOrRestriction) {
+    // Open circuit breaker for 5 minutes so we don't stall every request on a restricted Supabase project
+    supabaseCircuitOpenUntil = Date.now() + 5 * 60 * 1000;
+    if (Date.now() - lastSupabaseCircuitLogAt > 60_000) {
+      lastSupabaseCircuitLogAt = Date.now();
+      console.warn(
+        `[Supabase Fallback] Supabase project is restricted/unreachable (${msg.slice(0, 120)}). Using fast local persistence store.`
+      );
+    }
+  } else {
+    console.error(`[Supabase] ${context}:`, err);
+  }
+}
+
+const localStore: PersistedLocalSupabaseStore = {
+  nextId: 1000,
+  users: {},
+  messagesByChatId: {},
+};
+
+let saveLocalStoreTimer: NodeJS.Timeout | null = null;
+
+function flushLocalStoreToDiskSync(): void {
+  try {
+    fs.writeFileSync(LOCAL_MESSAGES_STORE_PATH, JSON.stringify(localStore), 'utf-8');
+  } catch (err) {
+    console.warn('[Supabase Fallback] Failed to write local messages store:', err);
+  }
+}
+
+function scheduleLocalStoreSave(): void {
+  if (saveLocalStoreTimer) return;
+  saveLocalStoreTimer = setTimeout(() => {
+    saveLocalStoreTimer = null;
+    flushLocalStoreToDiskSync();
+  }, 120);
+}
+
+function seedLocalStoreFromDashboardStoreIfNeeded(): void {
+  try {
+    if (!fs.existsSync(DASHBOARD_STORE_PATH)) return;
+    const rawDash = JSON.parse(fs.readFileSync(DASHBOARD_STORE_PATH, 'utf-8'));
+    const threads = Array.isArray(rawDash?.chatThreads) ? rawDash.chatThreads : [];
+    const richEvents = Array.isArray(rawDash?.richEvents) ? rawDash.richEvents : [];
+    let seededAny = false;
+
+    for (const thread of threads) {
+      const cid = Number(thread?.chatId);
+      if (!cid || cid <= 0) continue;
+      const existingMsgs = localStore.messagesByChatId[String(cid)] || [];
+      if (existingMsgs.length > 0) continue;
+
+      const threadEvents = richEvents
+        .filter((e: any) => Number(e?.chatId) === cid)
+        .sort((a: any, b: any) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
+
+      const hasTitle = thread.title && thread.title !== 'New Conversation';
+      const hasPreview = thread.preview && thread.preview !== 'Ask Windface any task...';
+      if (!hasTitle && !hasPreview && threadEvents.length === 0) continue;
+
+      const reconstructed: LocalMessageRow[] = [];
+      const baseTimeMs = thread.createdAt ? new Date(thread.createdAt).getTime() : Date.now() - 3600_000;
+
+      // 1. Initial user prompt inferred from thread title
+      if (hasTitle) {
+        reconstructed.push({
+          id: localStore.nextId++,
+          chat_id: cid,
+          role: 'user',
+          content: thread.title,
+          created_at: new Date(baseTimeMs).toISOString(),
+        });
+      }
+
+      // 2. Reconstruct rich events (photos, UPI QR cards, status updates) as assistant messages
+      for (let i = 0; i < threadEvents.length; i++) {
+        const ev = threadEvents[i];
+        const evIso = ev.createdAt || new Date(baseTimeMs + (i + 1) * 5000).toISOString();
+        if (ev.type === 'upi_qr' && ev.imageDataUrl) {
+          reconstructed.push({
+            id: localStore.nextId++,
+            chat_id: cid,
+            role: 'assistant',
+            content: [
+              {
+                type: 'assistant_upi_qr',
+                imageDataUrl: ev.imageDataUrl,
+                caption: ev.caption || 'UPI Payment QR',
+                upiUri: ev.upiUri || '',
+                payUrl: ev.payUrl || '',
+                gpayUrl: ev.gpayUrl || '',
+                phonepeUrl: ev.phonepeUrl || '',
+                paytmUrl: ev.paytmUrl || '',
+                payeeName: ev.payeeName || '',
+                payeeVpa: ev.payeeVpa || '',
+                amount: ev.amount || '',
+              },
+            ],
+            created_at: evIso,
+          });
+        } else if (ev.type === 'photo' && ev.imageDataUrl) {
+          const parts: any[] = [
+            {
+              type: 'assistant_image',
+              dataUrl: ev.imageDataUrl,
+              fileName: 'screenshot.jpg',
+              caption: ev.caption || '',
+            },
+          ];
+          if (ev.caption) {
+            parts.unshift({ type: 'text', text: ev.caption });
+          }
+          reconstructed.push({
+            id: localStore.nextId++,
+            chat_id: cid,
+            role: 'assistant',
+            content: parts,
+            created_at: evIso,
+          });
+        } else if (ev.type === 'status' && ev.text) {
+          reconstructed.push({
+            id: localStore.nextId++,
+            chat_id: cid,
+            role: 'assistant',
+            content: ev.text,
+            created_at: evIso,
+          });
+        }
+      }
+
+      // 3. Final assistant summary if preview exists and isn't already the last message
+      if (hasPreview) {
+        const lastMsg = reconstructed[reconstructed.length - 1];
+        const lastTxt = typeof lastMsg?.content === 'string' ? lastMsg.content : '';
+        if (!lastTxt || !lastTxt.includes(thread.preview.slice(0, 30))) {
+          reconstructed.push({
+            id: localStore.nextId++,
+            chat_id: cid,
+            role: 'assistant',
+            content: thread.preview,
+            created_at: thread.updatedAt || new Date().toISOString(),
+          });
+        }
+      }
+
+      if (reconstructed.length > 0) {
+        localStore.messagesByChatId[String(cid)] = reconstructed;
+        if (!localStore.users[String(cid)]) {
+          localStore.users[String(cid)] = {
+            chat_id: cid,
+            sandbox_id: null,
+            created_at: thread.createdAt || new Date().toISOString(),
+          };
+        }
+        seededAny = true;
+      }
+    }
+
+    if (seededAny) {
+      flushLocalStoreToDiskSync();
+    }
+  } catch (err) {
+    console.warn('[Supabase Fallback] Seed from dashboard store warning:', err);
+  }
+}
+
+(function initLocalSupabaseStore() {
+  try {
+    if (fs.existsSync(LOCAL_MESSAGES_STORE_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(LOCAL_MESSAGES_STORE_PATH, 'utf-8'));
+      if (parsed && typeof parsed === 'object') {
+        if (typeof parsed.nextId === 'number' && parsed.nextId > localStore.nextId) {
+          localStore.nextId = parsed.nextId;
+        }
+        if (parsed.users && typeof parsed.users === 'object') {
+          localStore.users = parsed.users;
+        }
+        if (parsed.messagesByChatId && typeof parsed.messagesByChatId === 'object') {
+          localStore.messagesByChatId = parsed.messagesByChatId;
+        }
+      }
+    }
+  } catch {}
+  seedLocalStoreFromDashboardStoreIfNeeded();
+})();
+
+function getLocalMessagesForChat(chatId: number): LocalMessageRow[] {
+  return localStore.messagesByChatId[String(chatId)] || [];
+}
+
+function appendLocalMessage(chatId: number, role: string, content: any): LocalMessageRow {
+  const key = String(chatId);
+  if (!localStore.messagesByChatId[key]) {
+    localStore.messagesByChatId[key] = [];
+  }
+  if (!localStore.users[key]) {
+    localStore.users[key] = {
+      chat_id: chatId,
+      sandbox_id: null,
+      created_at: new Date().toISOString(),
+    };
+  }
+  const row: LocalMessageRow = {
+    id: localStore.nextId++,
+    chat_id: chatId,
+    role,
+    content,
+    created_at: new Date().toISOString(),
+  };
+  localStore.messagesByChatId[key].push(row);
+  if (localStore.messagesByChatId[key].length > 350) {
+    localStore.messagesByChatId[key] = localStore.messagesByChatId[key].slice(-350);
+  }
+  scheduleLocalStoreSave();
+  return row;
+}
+
 export async function getSession(chatId: number): Promise<string | null> {
+  const localSandbox = localStore.users[String(chatId)]?.sandbox_id || null;
+  if (isSupabaseCircuitOpen()) {
+    return localSandbox;
+  }
   try {
     const { data, error } = await supabase
       .from('telegram_users')
@@ -24,13 +292,21 @@ export async function getSession(chatId: number): Promise<string | null> {
       .maybeSingle();
 
     if (error) {
-      console.error('[Supabase] Error getting session:', error);
-      return null;
+      recordSupabaseError('Error getting session', error);
+      return localSandbox;
     }
-    return data?.sandbox_id || null;
+    const resolved = data?.sandbox_id || localSandbox;
+    if (resolved) {
+      localStore.users[String(chatId)] = {
+        chat_id: chatId,
+        sandbox_id: resolved,
+        created_at: localStore.users[String(chatId)]?.created_at || new Date().toISOString(),
+      };
+    }
+    return resolved;
   } catch (err) {
-    console.error('[Supabase] getSession exception:', err);
-    return null;
+    recordSupabaseError('getSession exception', err);
+    return localSandbox;
   }
 }
 
@@ -56,26 +332,39 @@ export function invalidateSupabaseContextCache(chatId?: number): void {
 }
 
 export async function createSession(chatId: number, sandboxId: string): Promise<void> {
+  localStore.users[String(chatId)] = {
+    chat_id: chatId,
+    sandbox_id: sandboxId,
+    created_at: localStore.users[String(chatId)]?.created_at || new Date().toISOString(),
+  };
+  scheduleLocalStoreSave();
+  invalidateSupabaseContextCache(chatId);
+
+  if (isSupabaseCircuitOpen()) return;
   try {
-    invalidateSupabaseContextCache(chatId);
     const { error } = await supabase
       .from('telegram_users')
       .upsert({ chat_id: chatId, sandbox_id: sandboxId }, { onConflict: 'chat_id' });
 
     if (error) {
-      console.error('[Supabase] Error creating session in telegram_users:', error);
+      recordSupabaseError('Error creating session in telegram_users', error);
     }
   } catch (err) {
-    console.error('[Supabase] createSession exception:', err);
+    recordSupabaseError('createSession exception', err);
   }
 }
 
 export async function clearSandboxSession(chatId: number): Promise<void> {
+  if (localStore.users[String(chatId)]) {
+    localStore.users[String(chatId)].sandbox_id = null;
+    scheduleLocalStoreSave();
+  }
+  invalidateSupabaseContextCache(chatId);
+  if (isSupabaseCircuitOpen()) return;
   try {
-    invalidateSupabaseContextCache(chatId);
     await supabase.from('telegram_users').update({ sandbox_id: null }).eq('chat_id', chatId);
   } catch (err) {
-    console.error('[Supabase] clearSandboxSession exception:', err);
+    recordSupabaseError('clearSandboxSession exception', err);
   }
 }
 
@@ -83,22 +372,26 @@ function sortMessagesDeterministically<T extends { id?: number | string; created
   chronologicalRows: T[]
 ): T[] {
   return chronologicalRows.slice().sort((a, b) => {
+    const tA = a?.created_at ? new Date(a.created_at).getTime() : 0;
+    const tB = b?.created_at ? new Date(b.created_at).getTime() : 0;
+    if (tA > 0 && tB > 0 && Math.abs(tA - tB) > 5) {
+      return tA - tB;
+    }
     const idA = a?.id !== undefined && a?.id !== null ? Number(a.id) : NaN;
     const idB = b?.id !== undefined && b?.id !== null ? Number(b.id) : NaN;
     if (Number.isFinite(idA) && Number.isFinite(idB) && idA !== idB) {
       return idA - idB;
     }
-    const tA = a?.created_at ? new Date(a.created_at).getTime() : 0;
-    const tB = b?.created_at ? new Date(b.created_at).getTime() : 0;
-    if (tA !== tB) {
-      return tA - tB;
-    }
-    return 0;
+    return tA - tB;
   });
 }
 
 export async function getMessages(chatId: number): Promise<ModelMessage[]> {
   if (chatId <= 0) return [];
+  const localRows = getLocalMessagesForChat(chatId);
+  if (isSupabaseCircuitOpen()) {
+    return normalizeModelMessages(sortMessagesDeterministically(localRows));
+  }
   try {
     const { data, error } = await supabase
       .from('telegram_messages')
@@ -108,14 +401,19 @@ export async function getMessages(chatId: number): Promise<ModelMessage[]> {
       .limit(200);
 
     if (error) {
-      console.error('[Supabase] Error retrieving messages:', error);
-      return [];
+      recordSupabaseError('Error retrieving messages', error);
+      return normalizeModelMessages(sortMessagesDeterministically(localRows));
     }
-    const chronological = sortMessagesDeterministically((data || []).slice().reverse());
-    return normalizeModelMessages(chronological);
+    const remoteRows = (data || []).slice().reverse();
+    if (remoteRows.length > 0) {
+      localStore.messagesByChatId[String(chatId)] = remoteRows as LocalMessageRow[];
+      scheduleLocalStoreSave();
+      return normalizeModelMessages(sortMessagesDeterministically(remoteRows));
+    }
+    return normalizeModelMessages(sortMessagesDeterministically(localRows));
   } catch (err) {
-    console.error('[Supabase] getMessages exception:', err);
-    return [];
+    recordSupabaseError('getMessages exception', err);
+    return normalizeModelMessages(sortMessagesDeterministically(localRows));
   }
 }
 
@@ -124,61 +422,73 @@ const ensuredUserChatIds = new Set<number>();
 
 export async function saveMessage(chatId: number, role: string, content: any): Promise<void> {
   if (chatId <= 0) return;
+
+  const MAX_SAVED_TOOL_CHARS = 15000;
+  const clampSavedText = (s: string): string =>
+    s.length > MAX_SAVED_TOOL_CHARS
+      ? `${s.slice(0, MAX_SAVED_TOOL_CHARS)}\n...[truncated tool output from ${s.length} chars]`
+      : s;
+
+  let cleanContent = content;
+  if (Array.isArray(content)) {
+    cleanContent = content
+      .filter((c: any) => c && c.type !== 'image')
+      .map((c: any) => {
+        if (c && c.type === 'tool-result') {
+          if (!c.output || typeof c.output !== 'object' || !c.output.type) {
+            const val =
+              c.output !== undefined
+                ? c.output
+                : c.result !== undefined
+                ? c.result
+                : c.error !== undefined
+                ? c.error
+                : '';
+            return {
+              type: 'tool-result',
+              toolCallId: c.toolCallId,
+              toolName: c.toolName,
+              output:
+                typeof val === 'string'
+                  ? { type: 'text', value: clampSavedText(val) }
+                  : { type: 'json', value: val !== undefined ? val : null },
+            };
+          } else if (c.output.type === 'text') {
+            return {
+              ...c,
+              output: { type: 'text', value: clampSavedText(String(c.output.value ?? '')) },
+            };
+          }
+        }
+        return c;
+      });
+  }
+
+  // 1. Always append to local in-memory + disk store IMMEDIATELY (0ms latency)
+  appendLocalMessage(chatId, role, cleanContent);
   invalidateSupabaseContextCache(chatId);
+
+  // 2. If Supabase circuit breaker is open, return immediately without network delay
+  if (isSupabaseCircuitOpen()) {
+    return;
+  }
 
   const prevPromise = chatSaveQueues.get(chatId) || Promise.resolve();
   const nextPromise = prevPromise
     .catch(() => {})
     .then(async () => {
+      if (isSupabaseCircuitOpen()) return;
       try {
-        invalidateSupabaseContextCache(chatId);
-        // Ensure telegram_users row exists to satisfy foreign key constraint
         if (!ensuredUserChatIds.has(chatId)) {
-          await supabase
+          const { error: uErr } = await supabase
             .from('telegram_users')
             .upsert({ chat_id: chatId }, { onConflict: 'chat_id', ignoreDuplicates: true });
-          ensuredUserChatIds.add(chatId);
-        }
-
-        const MAX_SAVED_TOOL_CHARS = 15000;
-        const clampSavedText = (s: string): string =>
-          s.length > MAX_SAVED_TOOL_CHARS
-            ? `${s.slice(0, MAX_SAVED_TOOL_CHARS)}\n...[truncated tool output from ${s.length} chars]`
-            : s;
-
-        let cleanContent = content;
-        if (Array.isArray(content)) {
-          cleanContent = content
-            .filter((c: any) => c && c.type !== 'image')
-            .map((c: any) => {
-              if (c && c.type === 'tool-result') {
-                if (!c.output || typeof c.output !== 'object' || !c.output.type) {
-                  const val =
-                    c.output !== undefined
-                      ? c.output
-                      : c.result !== undefined
-                      ? c.result
-                      : c.error !== undefined
-                      ? c.error
-                      : '';
-                  return {
-                    type: 'tool-result',
-                    toolCallId: c.toolCallId,
-                    toolName: c.toolName,
-                    output:
-                      typeof val === 'string'
-                        ? { type: 'text', value: clampSavedText(val) }
-                        : { type: 'json', value: val !== undefined ? val : null },
-                  };
-                } else if (c.output.type === 'text') {
-                  return {
-                    ...c,
-                    output: { type: 'text', value: clampSavedText(String(c.output.value ?? '')) },
-                  };
-                }
-              }
-              return c;
-            });
+          if (uErr) {
+            recordSupabaseError('Error upserting telegram_users', uErr);
+            if (isSupabaseCircuitOpen()) return;
+          } else {
+            ensuredUserChatIds.add(chatId);
+          }
         }
 
         const { error } = await supabase
@@ -186,23 +496,11 @@ export async function saveMessage(chatId: number, role: string, content: any): P
           .insert({ chat_id: chatId, role, content: cleanContent });
 
         if (error) {
-          // If foreign key failed because telegram_users row was deleted, re-upsert and retry once
-          ensuredUserChatIds.delete(chatId);
-          await supabase
-            .from('telegram_users')
-            .upsert({ chat_id: chatId }, { onConflict: 'chat_id', ignoreDuplicates: true });
-          const retry = await supabase
-            .from('telegram_messages')
-            .insert({ chat_id: chatId, role, content: cleanContent });
-          if (retry.error) {
-            console.error('[Supabase] Failed to insert message:', retry.error);
-          } else {
-            ensuredUserChatIds.add(chatId);
-          }
+          recordSupabaseError('Failed to insert message', error);
         }
         invalidateSupabaseContextCache(chatId);
       } catch (err) {
-        console.error('[Supabase] saveMessage exception:', err);
+        recordSupabaseError('saveMessage exception', err);
       }
     });
 
@@ -211,13 +509,17 @@ export async function saveMessage(chatId: number, role: string, content: any): P
 }
 
 export async function resetSession(chatId: number): Promise<void> {
+  delete localStore.messagesByChatId[String(chatId)];
+  delete localStore.users[String(chatId)];
+  scheduleLocalStoreSave();
+  invalidateSupabaseContextCache(chatId);
+  ensuredUserChatIds.delete(chatId);
+  if (isSupabaseCircuitOpen()) return;
   try {
-    invalidateSupabaseContextCache(chatId);
-    ensuredUserChatIds.delete(chatId);
     await supabase.from('telegram_messages').delete().eq('chat_id', chatId);
     await supabase.from('telegram_users').delete().eq('chat_id', chatId);
   } catch (err) {
-    console.error('[Supabase] resetSession exception:', err);
+    recordSupabaseError('resetSession exception', err);
   }
 }
 
@@ -294,8 +596,18 @@ let dedicatedConversationsTableState: 'unknown' | 'available' | 'unavailable' = 
 let dedicatedWebsiteLoginsTableState: 'unknown' | 'available' | 'unavailable' = 'unknown';
 
 export async function getPrimaryChatId(): Promise<number> {
+  if (cachedPrimaryChatId && cachedPrimaryChatId > 0) {
+    return cachedPrimaryChatId;
+  }
+  const localChatIds = Object.keys(localStore.messagesByChatId)
+    .map((k) => Number(k))
+    .filter((id) => id > 0 && id < 999990);
+  if (isSupabaseCircuitOpen()) {
+    cachedPrimaryChatId = localChatIds[0] || 6101507807;
+    return cachedPrimaryChatId;
+  }
   try {
-    const { data: msgRow } = await supabase
+    const { data: msgRow, error: msgErr } = await supabase
       .from('telegram_messages')
       .select('chat_id')
       .neq('chat_id', VAULT_STORAGE_CHAT_ID)
@@ -311,11 +623,18 @@ export async function getPrimaryChatId(): Promise<number> {
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
+
+    if (msgErr) {
+      recordSupabaseError('getPrimaryChatId msgRow error', msgErr);
+      cachedPrimaryChatId = localChatIds[0] || 6101507807;
+      return cachedPrimaryChatId;
+    }
     if (msgRow?.chat_id && Number(msgRow.chat_id) > 0) {
-      return Number(msgRow.chat_id);
+      cachedPrimaryChatId = Number(msgRow.chat_id);
+      return cachedPrimaryChatId;
     }
 
-    const { data: userRow } = await supabase
+    const { data: userRow, error: uErr } = await supabase
       .from('telegram_users')
       .select('chat_id')
       .neq('chat_id', VAULT_STORAGE_CHAT_ID)
@@ -325,13 +644,17 @@ export async function getPrimaryChatId(): Promise<number> {
       .neq('chat_id', NUDGES_STORAGE_CHAT_ID)
       .limit(1)
       .maybeSingle();
-    if (userRow?.chat_id && Number(userRow.chat_id) > 0) {
-      return Number(userRow.chat_id);
+    if (uErr) {
+      recordSupabaseError('getPrimaryChatId userRow error', uErr);
+    } else if (userRow?.chat_id && Number(userRow.chat_id) > 0) {
+      cachedPrimaryChatId = Number(userRow.chat_id);
+      return cachedPrimaryChatId;
     }
   } catch (err) {
-    console.error('[Supabase] getPrimaryChatId exception:', err);
+    recordSupabaseError('getPrimaryChatId exception', err);
   }
-  return 6101507807;
+  cachedPrimaryChatId = localChatIds[0] || 6101507807;
+  return cachedPrimaryChatId;
 }
 
 export async function getSupabaseContextSnapshot(chatId?: number): Promise<{
@@ -341,16 +664,34 @@ export async function getSupabaseContextSnapshot(chatId?: number): Promise<{
   messages: Array<{ id?: number | string; chat_id: number; role: string; content: any; created_at?: string }>;
 }> {
   const resolvedChatId = chatId && chatId > 0 ? chatId : await getPrimaryChatId();
+  const buildLocalSnapshot = () => {
+    const localMsgs = sortMessagesDeterministically(getLocalMessagesForChat(resolvedChatId));
+    const localUsers = Object.values(localStore.users);
+    return {
+      activeChatId: resolvedChatId,
+      totalMessageCount: localMsgs.length,
+      users: localUsers,
+      messages: localMsgs,
+    };
+  };
+
+  if (isSupabaseCircuitOpen()) {
+    return buildLocalSnapshot();
+  }
+
   try {
-    // Wait for any in-flight message saves for this chatId before reading snapshot
     const pendingSave = chatSaveQueues.get(resolvedChatId);
     if (pendingSave) {
-      await Promise.race([pendingSave.catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+      await Promise.race([pendingSave.catch(() => {}), new Promise((r) => setTimeout(r, 400))]);
     } else {
       const cached = contextSnapshotCacheByChatId.get(resolvedChatId);
-      if (cached && Date.now() - cached.fetchedAt < 15000) {
+      if (cached && Date.now() - cached.fetchedAt < 45000) {
         return cached.snapshot;
       }
+    }
+
+    if (isSupabaseCircuitOpen()) {
+      return buildLocalSnapshot();
     }
 
     const [usersRes, msgsRes] = await Promise.all([
@@ -372,18 +713,32 @@ export async function getSupabaseContextSnapshot(chatId?: number): Promise<{
         .neq('role', WEBSITE_LOGINS_STORAGE_ROLE)
         .neq('role', NUDGES_STORAGE_ROLE)
         .order('created_at', { ascending: false })
-        .limit(300),
+        .limit(150),
     ]);
 
-    const chronologicalMessages = sortMessagesDeterministically(
+    if (usersRes.error || msgsRes.error) {
+      recordSupabaseError('getSupabaseContextSnapshot query error', usersRes.error || msgsRes.error);
+      return buildLocalSnapshot();
+    }
+
+    const remoteMessages = sortMessagesDeterministically(
       ((msgsRes.data || []) as any[]).slice().reverse()
     );
+    const localMessages = getLocalMessagesForChat(resolvedChatId);
+    const effectiveMessages = remoteMessages.length >= localMessages.length ? remoteMessages : localMessages;
+    if (remoteMessages.length > 0 && remoteMessages.length >= localMessages.length) {
+      localStore.messagesByChatId[String(resolvedChatId)] = remoteMessages as LocalMessageRow[];
+      scheduleLocalStoreSave();
+    }
 
     const snapshot = {
       activeChatId: resolvedChatId,
-      totalMessageCount: typeof msgsRes.count === 'number' ? msgsRes.count : chronologicalMessages.length,
-      users: (usersRes.data || []) as any[],
-      messages: chronologicalMessages,
+      totalMessageCount:
+        typeof msgsRes.count === 'number' && msgsRes.count > effectiveMessages.length
+          ? msgsRes.count
+          : effectiveMessages.length,
+      users: ((usersRes.data || []) as any[]).length > 0 ? ((usersRes.data || []) as any[]) : Object.values(localStore.users),
+      messages: effectiveMessages,
     };
     contextSnapshotCacheByChatId.set(resolvedChatId, {
       fetchedAt: Date.now(),
@@ -391,17 +746,13 @@ export async function getSupabaseContextSnapshot(chatId?: number): Promise<{
     });
     return snapshot;
   } catch (err) {
-    console.error('[Supabase] getSupabaseContextSnapshot exception:', err);
-    return {
-      activeChatId: resolvedChatId,
-      totalMessageCount: 0,
-      users: [],
-      messages: [],
-    };
+    recordSupabaseError('getSupabaseContextSnapshot exception', err);
+    return buildLocalSnapshot();
   }
 }
 
 export async function fetchConversationsFromSupabase(): Promise<SupabaseConversationRecord[]> {
+  if (isSupabaseCircuitOpen()) return [];
   const byChatId = new Map<number, SupabaseConversationRecord>();
 
   // 1. Try dedicated windface_conversations table first if not known unavailable
@@ -412,7 +763,17 @@ export async function fetchConversationsFromSupabase(): Promise<SupabaseConversa
         .select('*')
         .order('updated_at', { ascending: false })
         .limit(100);
-      if (!error && Array.isArray(data)) {
+      if (error) {
+        recordSupabaseError('fetchConversationsFromSupabase windface_conversations', error);
+        if (isSupabaseCircuitOpen()) return [];
+        if (
+          error.code === '42P01' ||
+          String(error.message || '').includes('does not exist') ||
+          String(error.message || '').includes('schema cache')
+        ) {
+          dedicatedConversationsTableState = 'unavailable';
+        }
+      } else if (Array.isArray(data)) {
         dedicatedConversationsTableState = 'available';
         for (const row of data) {
           const cid = Number(row.chat_id);
@@ -431,13 +792,13 @@ export async function fetchConversationsFromSupabase(): Promise<SupabaseConversa
             richEvents: Array.isArray(row.rich_events) ? row.rich_events : [],
           });
         }
-      } else if (error && (error.code === '42P01' || String(error.message || '').includes('does not exist') || String(error.message || '').includes('schema cache'))) {
-        dedicatedConversationsTableState = 'unavailable';
       }
     } catch {
       dedicatedConversationsTableState = 'unavailable';
     }
   }
+
+  if (isSupabaseCircuitOpen()) return Array.from(byChatId.values());
 
   // 2. Also load from telegram_messages (CONVERSATIONS_STORAGE_CHAT_ID)
   try {
@@ -449,7 +810,11 @@ export async function fetchConversationsFromSupabase(): Promise<SupabaseConversa
       .order('created_at', { ascending: false })
       .limit(150);
 
-    if (!error && Array.isArray(data)) {
+    if (error) {
+      recordSupabaseError('fetchConversationsFromSupabase telegram_messages', error);
+      return Array.from(byChatId.values());
+    }
+    if (Array.isArray(data)) {
       for (const row of data) {
         const rec = row?.content;
         const cid = Number(rec?.chatId);
@@ -470,7 +835,7 @@ export async function fetchConversationsFromSupabase(): Promise<SupabaseConversa
       }
     }
   } catch (err) {
-    console.warn('[Supabase Conversations] fetchConversationsFromSupabase warning:', err);
+    recordSupabaseError('fetchConversationsFromSupabase warning', err);
   }
 
   return Array.from(byChatId.values());
@@ -478,8 +843,9 @@ export async function fetchConversationsFromSupabase(): Promise<SupabaseConversa
 
 export async function saveConversationToSupabase(record: SupabaseConversationRecord): Promise<boolean> {
   if (!record || !record.chatId || Number(record.chatId) <= 0) return false;
+  if (isSupabaseCircuitOpen()) return true;
   const cid = Number(record.chatId);
-  const boundedRichEvents = Array.isArray(record.richEvents) ? record.richEvents.slice(-20) : [];
+  const boundedRichEvents = Array.isArray(record.richEvents) ? record.richEvents.slice(-10) : [];
   const normalizedRecord: SupabaseConversationRecord = {
     chatId: cid,
     title: String(record.title || 'New Conversation').trim(),
@@ -495,15 +861,19 @@ export async function saveConversationToSupabase(record: SupabaseConversationRec
   };
 
   try {
-    // Ensure both the conversation's own chat_id and the metadata storage chat_id exist in telegram_users
-    await supabase.from('telegram_users').upsert(
+    const { error: uErr } = await supabase.from('telegram_users').upsert(
       [
         { chat_id: cid },
         { chat_id: CONVERSATIONS_STORAGE_CHAT_ID },
       ],
       { onConflict: 'chat_id', ignoreDuplicates: true }
     );
-    ensuredUserChatIds.add(cid);
+    if (uErr) {
+      recordSupabaseError('saveConversationToSupabase upsert users', uErr);
+      if (isSupabaseCircuitOpen()) return false;
+    } else {
+      ensuredUserChatIds.add(cid);
+    }
 
     if (dedicatedConversationsTableState !== 'unavailable') {
       try {
@@ -531,18 +901,25 @@ export async function saveConversationToSupabase(record: SupabaseConversationRec
           String(tblErr.message || '').includes('schema cache')
         ) {
           dedicatedConversationsTableState = 'unavailable';
+        } else {
+          recordSupabaseError('saveConversationToSupabase windface_conversations', tblErr);
+          if (isSupabaseCircuitOpen()) return false;
         }
       } catch {
         dedicatedConversationsTableState = 'unavailable';
       }
     }
 
-    // Remove previous metadata rows for this chatId in CONVERSATIONS_STORAGE_CHAT_ID
-    const { data: existingRows } = await supabase
+    const { data: existingRows, error: selErr } = await supabase
       .from('telegram_messages')
       .select('id, content')
       .eq('chat_id', CONVERSATIONS_STORAGE_CHAT_ID)
       .eq('role', CONVERSATIONS_STORAGE_ROLE);
+
+    if (selErr) {
+      recordSupabaseError('saveConversationToSupabase select', selErr);
+      return false;
+    }
 
     const matchingIds = (existingRows || [])
       .filter((r: any) => Number(r?.content?.chatId) === cid)
@@ -559,12 +936,12 @@ export async function saveConversationToSupabase(record: SupabaseConversationRec
     });
 
     if (error) {
-      console.error('[Supabase Conversations] Error saving conversation metadata:', error);
+      recordSupabaseError('Error saving conversation metadata', error);
       return false;
     }
     return true;
   } catch (err) {
-    console.error('[Supabase Conversations] saveConversationToSupabase exception:', err);
+    recordSupabaseError('saveConversationToSupabase exception', err);
     return false;
   }
 }
@@ -572,6 +949,8 @@ export async function saveConversationToSupabase(record: SupabaseConversationRec
 export async function deleteConversationFromSupabase(chatId: number): Promise<boolean> {
   if (!chatId || Number(chatId) <= 0) return false;
   const cid = Number(chatId);
+  await clearChatHistoryFromSupabase(cid);
+  if (isSupabaseCircuitOpen()) return true;
   try {
     if (dedicatedConversationsTableState !== 'unavailable') {
       try {
@@ -579,11 +958,16 @@ export async function deleteConversationFromSupabase(chatId: number): Promise<bo
       } catch {}
     }
 
-    const { data: existingRows } = await supabase
+    const { data: existingRows, error } = await supabase
       .from('telegram_messages')
       .select('id, content')
       .eq('chat_id', CONVERSATIONS_STORAGE_CHAT_ID)
       .eq('role', CONVERSATIONS_STORAGE_ROLE);
+
+    if (error) {
+      recordSupabaseError('deleteConversationFromSupabase select', error);
+      return true;
+    }
 
     const matchingIds = (existingRows || [])
       .filter((r: any) => Number(r?.content?.chatId) === cid)
@@ -592,16 +976,15 @@ export async function deleteConversationFromSupabase(chatId: number): Promise<bo
     if (matchingIds.length > 0) {
       await supabase.from('telegram_messages').delete().in('id', matchingIds);
     }
-
-    await clearChatHistoryFromSupabase(cid);
     return true;
   } catch (err) {
-    console.error('[Supabase Conversations] deleteConversationFromSupabase exception:', err);
+    recordSupabaseError('deleteConversationFromSupabase exception', err);
     return false;
   }
 }
 
 export async function fetchAgentMemoryFromSupabase(): Promise<{ content: string; updatedAt: string } | null> {
+  if (isSupabaseCircuitOpen()) return null;
   try {
     const { data, error } = await supabase
       .from('telegram_messages')
@@ -613,7 +996,7 @@ export async function fetchAgentMemoryFromSupabase(): Promise<{ content: string;
       .maybeSingle();
 
     if (error) {
-      console.error('[Supabase Memory] Error fetching agent memory:', error);
+      recordSupabaseError('Error fetching agent memory', error);
       return null;
     }
     if (!data) return null;
@@ -633,17 +1016,22 @@ export async function fetchAgentMemoryFromSupabase(): Promise<{ content: string;
     }
     return null;
   } catch (err) {
-    console.error('[Supabase Memory] fetchAgentMemoryFromSupabase exception:', err);
+    recordSupabaseError('fetchAgentMemoryFromSupabase exception', err);
     return null;
   }
 }
 
 export async function saveAgentMemoryToSupabase(content: string, updatedAt?: string): Promise<boolean> {
+  if (isSupabaseCircuitOpen()) return true;
   const ts = updatedAt || new Date().toISOString();
   try {
-    await supabase
+    const { error: uErr } = await supabase
       .from('telegram_users')
       .upsert({ chat_id: MEMORY_STORAGE_CHAT_ID }, { onConflict: 'chat_id', ignoreDuplicates: true });
+    if (uErr) {
+      recordSupabaseError('saveAgentMemoryToSupabase upsert user', uErr);
+      if (isSupabaseCircuitOpen()) return false;
+    }
 
     await supabase
       .from('telegram_messages')
@@ -658,17 +1046,18 @@ export async function saveAgentMemoryToSupabase(content: string, updatedAt?: str
     });
 
     if (error) {
-      console.error('[Supabase Memory] Error saving agent memory:', error);
+      recordSupabaseError('Error saving agent memory', error);
       return false;
     }
     return true;
   } catch (err) {
-    console.error('[Supabase Memory] saveAgentMemoryToSupabase exception:', err);
+    recordSupabaseError('saveAgentMemoryToSupabase exception', err);
     return false;
   }
 }
 
 export async function clearAgentMemoryFromSupabase(): Promise<boolean> {
+  if (isSupabaseCircuitOpen()) return true;
   try {
     await supabase
       .from('telegram_messages')
@@ -677,15 +1066,18 @@ export async function clearAgentMemoryFromSupabase(): Promise<boolean> {
       .eq('role', MEMORY_STORAGE_ROLE);
     return true;
   } catch (err) {
-    console.error('[Supabase Memory] clearAgentMemoryFromSupabase exception:', err);
+    recordSupabaseError('clearAgentMemoryFromSupabase exception', err);
     return false;
   }
 }
 
 export async function clearChatHistoryFromSupabase(chatId: number): Promise<boolean> {
+  delete localStore.messagesByChatId[String(chatId)];
+  scheduleLocalStoreSave();
+  invalidateSupabaseContextCache(chatId);
+  if (isSupabaseCircuitOpen()) return true;
   try {
-    invalidateSupabaseContextCache(chatId);
-    await supabase
+    const { error } = await supabase
       .from('telegram_messages')
       .delete()
       .eq('chat_id', chatId)
@@ -694,14 +1086,18 @@ export async function clearChatHistoryFromSupabase(chatId: number): Promise<bool
       .neq('role', CONVERSATIONS_STORAGE_ROLE)
       .neq('role', WEBSITE_LOGINS_STORAGE_ROLE)
       .neq('role', NUDGES_STORAGE_ROLE);
+    if (error) {
+      recordSupabaseError('clearChatHistoryFromSupabase error', error);
+    }
     return true;
   } catch (err) {
-    console.error('[Supabase] clearChatHistoryFromSupabase exception:', err);
+    recordSupabaseError('clearChatHistoryFromSupabase exception', err);
     return false;
   }
 }
 
 export async function fetchVaultCardsFromSupabase(): Promise<any[]> {
+  if (isSupabaseCircuitOpen()) return [];
   try {
     const { data, error } = await supabase
       .from('telegram_messages')
@@ -712,7 +1108,7 @@ export async function fetchVaultCardsFromSupabase(): Promise<any[]> {
       .limit(200);
 
     if (error) {
-      console.error('[Supabase Vault] Error fetching vault cards:', error);
+      recordSupabaseError('Error fetching vault cards', error);
       return [];
     }
 
@@ -730,24 +1126,32 @@ export async function fetchVaultCardsFromSupabase(): Promise<any[]> {
     }
     return Array.from(cardsById.values());
   } catch (err) {
-    console.error('[Supabase Vault] fetchVaultCardsFromSupabase exception:', err);
+    recordSupabaseError('fetchVaultCardsFromSupabase exception', err);
     return [];
   }
 }
 
 export async function saveVaultCardToSupabase(card: any): Promise<boolean> {
   if (!card || !card.id) return false;
+  if (isSupabaseCircuitOpen()) return true;
   try {
-    await supabase
+    const { error: uErr } = await supabase
       .from('telegram_users')
       .upsert({ chat_id: VAULT_STORAGE_CHAT_ID }, { onConflict: 'chat_id', ignoreDuplicates: true });
+    if (uErr) {
+      recordSupabaseError('saveVaultCardToSupabase upsert user', uErr);
+      if (isSupabaseCircuitOpen()) return false;
+    }
 
-    // Remove any older duplicate rows for this card.id in Supabase
-    const { data: existingRows } = await supabase
+    const { data: existingRows, error: selErr } = await supabase
       .from('telegram_messages')
       .select('id, content')
       .eq('chat_id', VAULT_STORAGE_CHAT_ID)
       .eq('role', VAULT_STORAGE_ROLE);
+    if (selErr) {
+      recordSupabaseError('saveVaultCardToSupabase select', selErr);
+      return false;
+    }
 
     const matchingIds = (existingRows || [])
       .filter((r: any) => r?.content?.id === card.id)
@@ -764,24 +1168,30 @@ export async function saveVaultCardToSupabase(card: any): Promise<boolean> {
     });
 
     if (error) {
-      console.error('[Supabase Vault] Error saving vault card:', error);
+      recordSupabaseError('Error saving vault card', error);
       return false;
     }
     return true;
   } catch (err) {
-    console.error('[Supabase Vault] saveVaultCardToSupabase exception:', err);
+    recordSupabaseError('saveVaultCardToSupabase exception', err);
     return false;
   }
 }
 
 export async function deleteVaultCardFromSupabase(cardId: string): Promise<boolean> {
   if (!cardId) return false;
+  if (isSupabaseCircuitOpen()) return true;
   try {
-    const { data: existingRows } = await supabase
+    const { data: existingRows, error } = await supabase
       .from('telegram_messages')
       .select('id, content')
       .eq('chat_id', VAULT_STORAGE_CHAT_ID)
       .eq('role', VAULT_STORAGE_ROLE);
+
+    if (error) {
+      recordSupabaseError('deleteVaultCardFromSupabase select', error);
+      return false;
+    }
 
     const matchingIds = (existingRows || [])
       .filter((r: any) => r?.content?.id === cardId)
@@ -792,15 +1202,15 @@ export async function deleteVaultCardFromSupabase(cardId: string): Promise<boole
     }
     return true;
   } catch (err) {
-    console.error('[Supabase Vault] deleteVaultCardFromSupabase exception:', err);
+    recordSupabaseError('deleteVaultCardFromSupabase exception', err);
     return false;
   }
 }
 
 export async function fetchWebsiteLoginsFromSupabase(): Promise<SupabaseWebsiteLoginRecord[]> {
+  if (isSupabaseCircuitOpen()) return [];
   const byDomain = new Map<string, SupabaseWebsiteLoginRecord>();
 
-  // 1. Try dedicated windface_website_logins table first if not known unavailable
   if (dedicatedWebsiteLoginsTableState !== 'unavailable') {
     try {
       const { data, error } = await supabase
@@ -809,7 +1219,17 @@ export async function fetchWebsiteLoginsFromSupabase(): Promise<SupabaseWebsiteL
         .order('updated_at', { ascending: false })
         .limit(200);
 
-      if (!error && Array.isArray(data)) {
+      if (error) {
+        recordSupabaseError('fetchWebsiteLoginsFromSupabase table', error);
+        if (isSupabaseCircuitOpen()) return [];
+        if (
+          error.code === '42P01' ||
+          String(error.message || '').includes('does not exist') ||
+          String(error.message || '').includes('schema cache')
+        ) {
+          dedicatedWebsiteLoginsTableState = 'unavailable';
+        }
+      } else if (Array.isArray(data)) {
         dedicatedWebsiteLoginsTableState = 'available';
         for (const row of data) {
           const dom = String(row.domain || '').trim().toLowerCase();
@@ -838,20 +1258,14 @@ export async function fetchWebsiteLoginsFromSupabase(): Promise<SupabaseWebsiteL
             updatedAt: row.updated_at || new Date().toISOString(),
           });
         }
-      } else if (
-        error &&
-        (error.code === '42P01' ||
-          String(error.message || '').includes('does not exist') ||
-          String(error.message || '').includes('schema cache'))
-      ) {
-        dedicatedWebsiteLoginsTableState = 'unavailable';
       }
     } catch {
       dedicatedWebsiteLoginsTableState = 'unavailable';
     }
   }
 
-  // 2. Also load from telegram_messages (WEBSITE_LOGINS_STORAGE_CHAT_ID)
+  if (isSupabaseCircuitOpen()) return Array.from(byDomain.values());
+
   try {
     const { data, error } = await supabase
       .from('telegram_messages')
@@ -861,7 +1275,11 @@ export async function fetchWebsiteLoginsFromSupabase(): Promise<SupabaseWebsiteL
       .order('created_at', { ascending: false })
       .limit(200);
 
-    if (!error && Array.isArray(data)) {
+    if (error) {
+      recordSupabaseError('fetchWebsiteLoginsFromSupabase telegram_messages', error);
+      return Array.from(byDomain.values());
+    }
+    if (Array.isArray(data)) {
       for (const row of data) {
         const rec = row?.content;
         const dom = String(rec?.domain || '').trim().toLowerCase();
@@ -892,7 +1310,7 @@ export async function fetchWebsiteLoginsFromSupabase(): Promise<SupabaseWebsiteL
       }
     }
   } catch (err) {
-    console.warn('[Supabase Website Logins] fetchWebsiteLoginsFromSupabase warning:', err);
+    recordSupabaseError('fetchWebsiteLoginsFromSupabase warning', err);
   }
 
   return Array.from(byDomain.values());
@@ -901,6 +1319,7 @@ export async function fetchWebsiteLoginsFromSupabase(): Promise<SupabaseWebsiteL
 export async function saveWebsiteLoginToSupabase(record: SupabaseWebsiteLoginRecord): Promise<boolean> {
   const dom = String(record?.domain || '').trim().toLowerCase();
   if (!dom) return false;
+  if (isSupabaseCircuitOpen()) return true;
 
   const normalized: SupabaseWebsiteLoginRecord = {
     domain: dom,
@@ -929,9 +1348,13 @@ export async function saveWebsiteLoginToSupabase(record: SupabaseWebsiteLoginRec
   };
 
   try {
-    await supabase
+    const { error: uErr } = await supabase
       .from('telegram_users')
       .upsert({ chat_id: WEBSITE_LOGINS_STORAGE_CHAT_ID }, { onConflict: 'chat_id', ignoreDuplicates: true });
+    if (uErr) {
+      recordSupabaseError('saveWebsiteLoginToSupabase upsert user', uErr);
+      if (isSupabaseCircuitOpen()) return false;
+    }
 
     if (dedicatedWebsiteLoginsTableState !== 'unavailable') {
       try {
@@ -969,11 +1392,15 @@ export async function saveWebsiteLoginToSupabase(record: SupabaseWebsiteLoginRec
       }
     }
 
-    const { data: existingRows } = await supabase
+    const { data: existingRows, error: selErr } = await supabase
       .from('telegram_messages')
       .select('id, content')
       .eq('chat_id', WEBSITE_LOGINS_STORAGE_CHAT_ID)
       .eq('role', WEBSITE_LOGINS_STORAGE_ROLE);
+    if (selErr) {
+      recordSupabaseError('saveWebsiteLoginToSupabase select', selErr);
+      return false;
+    }
 
     const matchingIds = (existingRows || [])
       .filter((r: any) => String(r?.content?.domain || '').trim().toLowerCase() === dom)
@@ -990,12 +1417,12 @@ export async function saveWebsiteLoginToSupabase(record: SupabaseWebsiteLoginRec
     });
 
     if (error) {
-      console.error('[Supabase Website Logins] Error saving website login credential:', error);
+      recordSupabaseError('Error saving website login credential', error);
       return false;
     }
     return true;
   } catch (err) {
-    console.error('[Supabase Website Logins] saveWebsiteLoginToSupabase exception:', err);
+    recordSupabaseError('saveWebsiteLoginToSupabase exception', err);
     return false;
   }
 }
@@ -1003,6 +1430,7 @@ export async function saveWebsiteLoginToSupabase(record: SupabaseWebsiteLoginRec
 export async function deleteWebsiteLoginFromSupabase(domain: string): Promise<boolean> {
   const dom = String(domain || '').trim().toLowerCase();
   if (!dom) return false;
+  if (isSupabaseCircuitOpen()) return true;
   try {
     if (dedicatedWebsiteLoginsTableState !== 'unavailable') {
       try {
@@ -1010,11 +1438,16 @@ export async function deleteWebsiteLoginFromSupabase(domain: string): Promise<bo
       } catch {}
     }
 
-    const { data: existingRows } = await supabase
+    const { data: existingRows, error } = await supabase
       .from('telegram_messages')
       .select('id, content')
       .eq('chat_id', WEBSITE_LOGINS_STORAGE_CHAT_ID)
       .eq('role', WEBSITE_LOGINS_STORAGE_ROLE);
+
+    if (error) {
+      recordSupabaseError('deleteWebsiteLoginFromSupabase select', error);
+      return false;
+    }
 
     const matchingIds = (existingRows || [])
       .filter((r: any) => String(r?.content?.domain || '').trim().toLowerCase() === dom)
@@ -1025,12 +1458,13 @@ export async function deleteWebsiteLoginFromSupabase(domain: string): Promise<bo
     }
     return true;
   } catch (err) {
-    console.error('[Supabase Website Logins] deleteWebsiteLoginFromSupabase exception:', err);
+    recordSupabaseError('deleteWebsiteLoginFromSupabase exception', err);
     return false;
   }
 }
 
 export async function fetchNudgesFromSupabase(): Promise<SupabaseNudgeRecord[]> {
+  if (isSupabaseCircuitOpen()) return [];
   try {
     const { data, error } = await supabase
       .from('telegram_messages')
@@ -1041,7 +1475,7 @@ export async function fetchNudgesFromSupabase(): Promise<SupabaseNudgeRecord[]> 
       .limit(200);
 
     if (error) {
-      console.error('[Supabase Nudges] Error fetching nudges:', error);
+      recordSupabaseError('Error fetching nudges', error);
       return [];
     }
 
@@ -1095,23 +1529,32 @@ export async function fetchNudgesFromSupabase(): Promise<SupabaseNudgeRecord[]> 
     }
     return Array.from(nudgesById.values());
   } catch (err) {
-    console.error('[Supabase Nudges] fetchNudgesFromSupabase exception:', err);
+    recordSupabaseError('fetchNudgesFromSupabase exception', err);
     return [];
   }
 }
 
 export async function saveNudgeToSupabase(nudge: SupabaseNudgeRecord): Promise<boolean> {
   if (!nudge || !nudge.id) return false;
+  if (isSupabaseCircuitOpen()) return true;
   try {
-    await supabase
+    const { error: uErr } = await supabase
       .from('telegram_users')
       .upsert({ chat_id: NUDGES_STORAGE_CHAT_ID }, { onConflict: 'chat_id', ignoreDuplicates: true });
+    if (uErr) {
+      recordSupabaseError('saveNudgeToSupabase upsert user', uErr);
+      if (isSupabaseCircuitOpen()) return false;
+    }
 
-    const { data: existingRows } = await supabase
+    const { data: existingRows, error: selErr } = await supabase
       .from('telegram_messages')
       .select('id, content')
       .eq('chat_id', NUDGES_STORAGE_CHAT_ID)
       .eq('role', NUDGES_STORAGE_ROLE);
+    if (selErr) {
+      recordSupabaseError('saveNudgeToSupabase select', selErr);
+      return false;
+    }
 
     const matchingIds = (existingRows || [])
       .filter((r: any) => String(r?.content?.id || '') === String(nudge.id))
@@ -1128,24 +1571,30 @@ export async function saveNudgeToSupabase(nudge: SupabaseNudgeRecord): Promise<b
     });
 
     if (error) {
-      console.error('[Supabase Nudges] Error saving nudge:', error);
+      recordSupabaseError('Error saving nudge', error);
       return false;
     }
     return true;
   } catch (err) {
-    console.error('[Supabase Nudges] saveNudgeToSupabase exception:', err);
+    recordSupabaseError('saveNudgeToSupabase exception', err);
     return false;
   }
 }
 
 export async function deleteNudgeFromSupabase(nudgeId: string): Promise<boolean> {
   if (!nudgeId) return false;
+  if (isSupabaseCircuitOpen()) return true;
   try {
-    const { data: existingRows } = await supabase
+    const { data: existingRows, error } = await supabase
       .from('telegram_messages')
       .select('id, content')
       .eq('chat_id', NUDGES_STORAGE_CHAT_ID)
       .eq('role', NUDGES_STORAGE_ROLE);
+
+    if (error) {
+      recordSupabaseError('deleteNudgeFromSupabase select', error);
+      return false;
+    }
 
     const matchingIds = (existingRows || [])
       .filter((r: any) => String(r?.content?.id || '') === String(nudgeId))
@@ -1156,8 +1605,9 @@ export async function deleteNudgeFromSupabase(nudgeId: string): Promise<boolean>
     }
     return true;
   } catch (err) {
-    console.error('[Supabase Nudges] deleteNudgeFromSupabase exception:', err);
+    recordSupabaseError('deleteNudgeFromSupabase exception', err);
     return false;
   }
 }
+
 
