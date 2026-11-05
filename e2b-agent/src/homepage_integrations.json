@@ -47,7 +47,7 @@
    {
     "name": "YouTube",
     "slug": "youtube",
-    "desc": "Upload videos, manage channel & playlists, search videos, fetch stats",
+    "desc": "Search videos, fetch channel stats, read playlists",
     "domain": "youtube.com"
    },
    {

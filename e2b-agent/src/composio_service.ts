@@ -1,6 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { Buffer } from 'node:buffer';
 import {
   getOAuthIntegrations,
   connectOAuthIntegration,
@@ -364,143 +361,10 @@ const RAW_COMPOSIO_APPS: ComposioCatalogApp[] = [
     name: 'YouTube',
     category: 'Google Workspace',
     authMode: 'OAUTH2',
-    description: 'Upload videos to your YouTube channel, update video titles/descriptions/thumbnails, search videos, inspect channel analytics, and manage playlists.',
-    scopes: ['youtube.upload', 'youtube', 'youtube.force-ssl', 'youtube.readonly', 'youtubepartner'],
+    description: 'Search YouTube videos, inspect channel analytics, manage playlists, and retrieve video captions.',
+    scopes: ['youtube.readonly', 'youtube.force-ssl'],
     authUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
     popularActions: [
-      {
-        slug: 'YOUTUBE_UPLOAD_VIDEO',
-        name: 'Upload Video to YouTube',
-        appId: 'youtube',
-        appName: 'YouTube',
-        description: 'Upload a video file (.mp4, .mov, .webm) from the E2B sandbox (e.g. "/home/user/output.mp4" or "/home/user/uploads/video.mp4") directly to the user\'s connected YouTube channel with title, description, tags, categoryId, and privacyStatus.',
-        parameters: {
-          videoFilePath: {
-            type: 'string',
-            description: 'Absolute path to the video file in the E2B sandbox (e.g. "/home/user/output.mp4" or "/home/user/uploads/video.mp4") or a Composio S3 file object { name, mimetype, s3key }. Passing a sandbox file path string automatically stages and uploads the video.',
-            required: true,
-          },
-          title: {
-            type: 'string',
-            description: 'Video title on YouTube (max 100 characters)',
-            required: true,
-          },
-          description: {
-            type: 'string',
-            description: 'Detailed video description on YouTube',
-            required: true,
-          },
-          tags: {
-            type: 'array',
-            description: 'List of string tags for the video (e.g. ["spiritual", "bhajan", "pasupati"])',
-            required: true,
-          },
-          categoryId: {
-            type: 'string',
-            description: 'YouTube category ID string (default "22" for People & Blogs, "10" for Music, "27" for Education)',
-            required: true,
-            default: '22',
-          },
-          privacyStatus: {
-            type: 'string',
-            description: 'Video visibility: "public", "unlisted", or "private" (default "public")',
-            required: true,
-            default: 'public',
-          },
-        },
-        sampleArgs: {
-          videoFilePath: '/home/user/output.mp4',
-          title: 'Pasupati Adhyatm Special Presentation',
-          description: 'Uploaded via Windface AI Agent.',
-          tags: ['pasupati', 'adhyatm', 'devotional'],
-          categoryId: '22',
-          privacyStatus: 'public',
-        },
-      },
-      {
-        slug: 'YOUTUBE_MULTIPART_UPLOAD_VIDEO',
-        name: 'Multipart Upload Video to YouTube',
-        appId: 'youtube',
-        appName: 'YouTube',
-        description: 'Upload a video file to the user\'s YouTube channel using multipart upload (accepts a sandbox path like "/home/user/output.mp4" in videoFile or videoFilePath).',
-        parameters: {
-          videoFile: {
-            type: 'string',
-            description: 'Absolute path to the video file in the E2B sandbox (e.g. "/home/user/output.mp4") or Composio S3 object { name, mimetype, s3key }.',
-            required: true,
-          },
-          title: {
-            type: 'string',
-            description: 'Video title on YouTube (max 100 characters)',
-            required: true,
-          },
-          description: {
-            type: 'string',
-            description: 'Detailed video description on YouTube',
-            required: true,
-          },
-          tags: {
-            type: 'array',
-            description: 'List of string tags for the video',
-            required: true,
-          },
-          categoryId: {
-            type: 'string',
-            description: 'YouTube category ID string (default "22")',
-            required: true,
-            default: '22',
-          },
-          privacyStatus: {
-            type: 'string',
-            description: 'Video visibility: "public", "unlisted", or "private" (default "public")',
-            required: true,
-            default: 'public',
-          },
-        },
-        sampleArgs: {
-          videoFile: '/home/user/output.mp4',
-          title: 'New Channel Upload',
-          description: 'Uploaded via Windface AI Agent.',
-          tags: ['youtube', 'video'],
-          categoryId: '22',
-          privacyStatus: 'public',
-        },
-      },
-      {
-        slug: 'YOUTUBE_UPDATE_VIDEO',
-        name: 'Update YouTube Video Metadata',
-        appId: 'youtube',
-        appName: 'YouTube',
-        description: 'Update the title, description, tags, category_id, or privacy_status of an existing YouTube video.',
-        parameters: {
-          video_id: { type: 'string', description: 'The 11-character YouTube video ID', required: true },
-          title: { type: 'string', description: 'Updated video title (max 100 chars)', required: false },
-          description: { type: 'string', description: 'Updated video description', required: false },
-          tags: { type: 'array', description: 'Updated array of string tags', required: false },
-          category_id: { type: 'string', description: 'YouTube category ID (e.g. "22")', required: false },
-          privacy_status: { type: 'string', description: '"public", "unlisted", or "private"', required: false },
-        },
-        sampleArgs: {
-          video_id: 'dQw4w9WgXcQ',
-          title: 'Updated Video Title',
-          privacy_status: 'public',
-        },
-      },
-      {
-        slug: 'YOUTUBE_UPDATE_THUMBNAIL',
-        name: 'Update YouTube Video Thumbnail',
-        appId: 'youtube',
-        appName: 'YouTube',
-        description: 'Set a custom thumbnail image for an uploaded YouTube video.',
-        parameters: {
-          videoId: { type: 'string', description: 'The 11-character YouTube video ID', required: true },
-          thumbnailUrl: { type: 'string', description: 'URL or path to the thumbnail image (.jpg or .png)', required: true },
-        },
-        sampleArgs: {
-          videoId: 'dQw4w9WgXcQ',
-          thumbnailUrl: 'https://example.com/thumbnail.jpg',
-        },
-      },
       {
         slug: 'YOUTUBE_SEARCH_YOU_TUBE',
         name: 'Search YouTube Videos',
@@ -3535,145 +3399,6 @@ export async function searchComposioActions(params: {
 }
 
 /**
- * Stages a local or E2B sandbox file buffer into Composio's Remote Workbench S3 storage
- * via `COMPOSIO_REMOTE_WORKBENCH` (`upload_local_file`), returning the `{ name, mimetype, s3key }`
- * object required by Composio file-upload actions such as `YOUTUBE_UPLOAD_VIDEO` and `YOUTUBE_MULTIPART_UPLOAD_VIDEO`.
- */
-async function stageFileToComposioS3(
-  rawFilePath: string,
-  readFileBytes?: (filePath: string) => Promise<Buffer | null>
-): Promise<{ name: string; mimetype: string; s3key: string }> {
-  const cleanPath = String(rawFilePath || '').trim();
-  if (!cleanPath) {
-    throw new Error('Empty video file path provided for upload.');
-  }
-
-  let fileBuffer: Buffer | null = null;
-
-  // 1. Try reading via provided sandbox/local reader callback first
-  if (readFileBytes) {
-    try {
-      fileBuffer = await readFileBytes(cleanPath);
-    } catch {}
-  }
-
-  // 2. Fallback to local filesystem check if not yet loaded
-  if (!fileBuffer || fileBuffer.length === 0) {
-    if (fs.existsSync(cleanPath) && fs.statSync(cleanPath).isFile()) {
-      fileBuffer = fs.readFileSync(cleanPath);
-    } else {
-      const base = path.basename(cleanPath);
-      const localUploadsRoot = '/tmp/windface-uploads';
-      if (fs.existsSync(localUploadsRoot)) {
-        const subdirs = fs.readdirSync(localUploadsRoot);
-        for (const sub of subdirs) {
-          const candidate = path.join(localUploadsRoot, sub, base);
-          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-            fileBuffer = fs.readFileSync(candidate);
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  if (!fileBuffer || fileBuffer.length === 0) {
-    throw new Error(
-      `Could not read video file at "${cleanPath}" from the E2B sandbox or local disk. Make sure the file exists (e.g. rendered via ffmpeg to /home/user/output.mp4) before calling YOUTUBE_UPLOAD_VIDEO.`
-    );
-  }
-
-  const safeName =
-    path
-      .basename(cleanPath)
-      .replace(/[^a-zA-Z0-9._-]/g, '_')
-      .slice(-90) || 'video.mp4';
-  const ext = path.extname(safeName).toLowerCase();
-  const mimeMap: Record<string, string> = {
-    '.mp4': 'video/mp4',
-    '.m4v': 'video/mp4',
-    '.mov': 'video/quicktime',
-    '.webm': 'video/webm',
-    '.mkv': 'video/x-matroska',
-    '.avi': 'video/x-msvideo',
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.png': 'image/png',
-    '.webp': 'image/webp',
-  };
-  const mimetype = mimeMap[ext] || 'video/mp4';
-
-  // Write the buffer in 1.5MB chunks into COMPOSIO_REMOTE_WORKBENCH and call upload_local_file
-  const chunkSize = 1500 * 1024; // 1.5 MB raw (~2.0 MB base64) per chunk
-  const totalChunks = Math.max(1, Math.ceil(fileBuffer.length / chunkSize));
-  const workbenchPath = `/home/user/${safeName}`;
-  let s3key = '';
-
-  for (let i = 0; i < totalChunks; i++) {
-    const slice = fileBuffer.subarray(i * chunkSize, Math.min(fileBuffer.length, (i + 1) * chunkSize));
-    const b64 = slice.toString('base64');
-    const mode = i === 0 ? 'wb' : 'ab';
-    const isLast = i === totalChunks - 1;
-
-    const pyCode = isLast
-      ? `import base64, json
-with open(${JSON.stringify(workbenchPath)}, ${JSON.stringify(mode)}) as f:
-    f.write(base64.b64decode(${JSON.stringify(b64)}))
-res, err = upload_local_file(${JSON.stringify(workbenchPath)})
-if err:
-    raise RuntimeError(str(err))
-print("WINDFACE_S3_RESULT:" + json.dumps(res))
-`
-      : `import base64
-with open(${JSON.stringify(workbenchPath)}, ${JSON.stringify(mode)}) as f:
-    f.write(base64.b64decode(${JSON.stringify(b64)}))
-print("CHUNK_OK_${i}")
-`;
-
-    const wbRes = await callComposioMcpTool(
-      'COMPOSIO_REMOTE_WORKBENCH',
-      {
-        code_to_execute: pyCode,
-        timeout: 60,
-      },
-      65000
-    );
-
-    if (isLast) {
-      const stdout = String(wbRes?.data?.stdout || '');
-      const stderr = String(wbRes?.data?.stderr || wbRes?.data?.error || wbRes?.error || '');
-      const markerIdx = stdout.indexOf('WINDFACE_S3_RESULT:');
-      if (markerIdx !== -1) {
-        const jsonLine = stdout.slice(markerIdx + 'WINDFACE_S3_RESULT:'.length).trim().split(/\r?\n/)[0];
-        try {
-          const parsed = JSON.parse(jsonLine);
-          if (parsed && typeof parsed.s3key === 'string' && parsed.s3key.trim()) {
-            s3key = parsed.s3key.trim();
-          }
-        } catch {}
-      }
-      if (!s3key) {
-        const match = stdout.match(/Reference S3 Key \(s3key\):\s*([^\s\r\n]+)/i);
-        if (match && match[1]) {
-          s3key = match[1].trim();
-        }
-      }
-      if (!s3key) {
-        throw new Error(
-          `Failed to stage video file "${safeName}" to Composio S3 storage. Details: ${stderr || stdout || 'No s3key returned'}`
-        );
-      }
-    }
-  }
-
-  return {
-    name: safeName,
-    mimetype,
-    s3key,
-  };
-}
-
-/**
  * Executes a Composio action by slug with structured arguments via Composio MCP (`COMPOSIO_MULTI_EXECUTE_TOOL`).
  * If the toolkit is not yet connected on Composio, returns a clear error along with an instant
  * Composio Hosted Auth Link so the user can connect it in one click.
@@ -3682,7 +3407,6 @@ export async function executeComposioAction(params: {
   actionSlug: string;
   arguments: Record<string, any>;
   appId?: string;
-  readFileBytes?: (filePath: string) => Promise<Buffer | null>;
 }): Promise<{
   ok: boolean;
   actionSlug: string;
@@ -3725,89 +3449,10 @@ export async function executeComposioAction(params: {
 
   const appId = matchedApp?.id || params.appId || 'unknown';
   const appName = matchedApp?.name || appId;
-  const inputArgs: Record<string, any> =
-    params.arguments && typeof params.arguments === 'object'
-      ? { ...params.arguments }
-      : {};
+  const inputArgs = params.arguments && typeof params.arguments === 'object' ? params.arguments : {};
 
   // Execute live against Composio MCP (`COMPOSIO_MULTI_EXECUTE_TOOL`)
   try {
-    const isYouTubeUpload =
-      cleanSlug === 'YOUTUBE_UPLOAD_VIDEO' || cleanSlug === 'YOUTUBE_MULTIPART_UPLOAD_VIDEO';
-
-    if (isYouTubeUpload) {
-      // Automatically bridge local/E2B sandbox video file path to Composio S3 { name, mimetype, s3key }
-      const rawFileCandidate =
-        inputArgs.videoFilePath ??
-        inputArgs.videoFile ??
-        inputArgs.file_path ??
-        inputArgs.filePath ??
-        inputArgs.video_file_path;
-
-      let s3FileObj: { name: string; mimetype: string; s3key: string } | null = null;
-      if (typeof rawFileCandidate === 'string' && rawFileCandidate.trim()) {
-        s3FileObj = await stageFileToComposioS3(rawFileCandidate.trim(), params.readFileBytes);
-      } else if (rawFileCandidate && typeof rawFileCandidate === 'object') {
-        const existingKey = String(rawFileCandidate.s3key || rawFileCandidate.s3_key || '').trim();
-        const candidatePath = String(
-          rawFileCandidate.path || rawFileCandidate.filePath || rawFileCandidate.name || ''
-        ).trim();
-        if (
-          existingKey &&
-          !existingKey.startsWith('/') &&
-          (existingKey.includes('session_scope/') || existingKey.includes('/files/'))
-        ) {
-          s3FileObj = {
-            name: String(rawFileCandidate.name || 'video.mp4'),
-            mimetype: String(rawFileCandidate.mimetype || 'video/mp4'),
-            s3key: existingKey,
-          };
-        } else if (existingKey.startsWith('/') || candidatePath.startsWith('/')) {
-          s3FileObj = await stageFileToComposioS3(
-            existingKey.startsWith('/') ? existingKey : candidatePath,
-            params.readFileBytes
-          );
-        }
-      }
-
-      if (s3FileObj) {
-        if (cleanSlug === 'YOUTUBE_UPLOAD_VIDEO') {
-          inputArgs.videoFilePath = s3FileObj;
-          delete inputArgs.videoFile;
-        } else {
-          inputArgs.videoFile = s3FileObj;
-          delete inputArgs.videoFilePath;
-        }
-      }
-      delete inputArgs.file_path;
-      delete inputArgs.filePath;
-      delete inputArgs.video_file_path;
-
-      // Normalize required YouTube video metadata fields
-      inputArgs.title = String(inputArgs.title || 'Uploaded Video').slice(0, 100);
-      inputArgs.description = String(inputArgs.description ?? inputArgs.title ?? '');
-      inputArgs.categoryId = String(inputArgs.categoryId || inputArgs.category_id || '22');
-      delete inputArgs.category_id;
-
-      const rawPriv = String(
-        inputArgs.privacyStatus || inputArgs.privacy_status || 'public'
-      ).toLowerCase();
-      inputArgs.privacyStatus = ['public', 'private', 'unlisted'].includes(rawPriv)
-        ? rawPriv
-        : 'public';
-      delete inputArgs.privacy_status;
-
-      if (typeof inputArgs.tags === 'string') {
-        inputArgs.tags = inputArgs.tags
-          .split(',')
-          .map((t: string) => t.trim())
-          .filter(Boolean);
-      } else if (!Array.isArray(inputArgs.tags)) {
-        inputArgs.tags = ['youtube', 'video'];
-      }
-    }
-
-    const execTimeoutMs = isYouTubeUpload ? 120000 : 25000;
     const execRes = await callComposioMcpTool(
       'COMPOSIO_MULTI_EXECUTE_TOOL',
       {
@@ -3819,7 +3464,7 @@ export async function executeComposioAction(params: {
         ],
         sync_response_to_workbench: false,
       },
-      execTimeoutMs
+      25000
     );
 
     const toolResult = execRes?.data?.results?.[0];
@@ -3903,7 +3548,7 @@ const APP_TASK_KEYWORDS: Record<string, RegExp> = {
   googlesheets: /\b(?:google\s*sheets?|spreadsheet\s+rows?)\b/i,
   googlemeet: /\b(?:google\s*meet|meet\s+link|meeting\s+space)\b/i,
   googletasks: /\b(?:google\s*tasks?)\b/i,
-  youtube: /\b(?:youtube|upload\s+(?:a\s+|the\s+|this\s+)?video|post\s+(?:a\s+|the\s+|this\s+)?video|publish\s+(?:a\s+|the\s+|this\s+)?video|youtube\s+channel|youtube\s+video|youtube\s+short)\b/i,
+  youtube: /\b(?:youtube)\b/i,
   github: /\b(?:github|pull\s+requests?|github\s+issues?|github\s+repo(?:sitory)?)\b/i,
   gitlab: /\b(?:gitlab|merge\s+requests?)\b/i,
   bitbucket: /\b(?:bitbucket)\b/i,

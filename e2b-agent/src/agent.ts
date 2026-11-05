@@ -163,14 +163,8 @@ Available Tool Categories:
    - Use 'desktop_screenshot' to capture the desktop when needed.
 
 5. Composio 50-App Integration Tools ('composio_list_connected_apps', 'composio_search_actions', 'composio_execute_action', 'composio_initiate_connection'):
-   - Direct API integration with the 50 most popular SaaS applications (YouTube, Gmail, Google Calendar, Google Drive, Google Docs, Google Sheets, GitHub, GitLab, Slack, Discord, Notion, Linear, Jira, Asana, Trello, HubSpot, Salesforce, Stripe, Shopify, X/Twitter, LinkedIn, Spotify, Figma, etc.).
+   - Direct API integration with the 50 most popular SaaS applications (Gmail, Google Calendar, Google Drive, Google Docs, Google Sheets, GitHub, GitLab, Slack, Discord, Notion, Linear, Jira, Asana, Trello, HubSpot, Salesforce, Stripe, Shopify, X/Twitter, LinkedIn, Spotify, Figma, etc.).
    - Check connected Composio apps FIRST on every prompt. If a connected app clearly fulfills the task, execute it immediately with 'composio_execute_action'. If not connected or if the integration does not clearly fulfill the task, immediately fall back to the E2B VM tools without delay.
-   - 🎬 YOUTUBE VIDEO UPLOAD PERMISSION ('YOUTUBE_UPLOAD_VIDEO', 'YOUTUBE_MULTIPART_UPLOAD_VIDEO', 'YOUTUBE_UPDATE_VIDEO', 'YOUTUBE_UPDATE_THUMBNAIL'):
-     * The connected YouTube integration HAS FULL VIDEO UPLOAD PERMISSION ('youtube.upload', 'youtube', 'youtube.force-ssl'). NEVER claim that YouTube only has read-only or search permissions!
-     * To upload any video in the sandbox to the user's YouTube channel, call 'composio_execute_action' with 'actionSlug: "YOUTUBE_UPLOAD_VIDEO"' and pass the sandbox file path directly in 'videoFilePath' (e.g., 'videoFilePath: "/home/user/output.mp4"'), along with 'title', 'description', 'tags' (array of strings), 'categoryId' (default '"22"'), and 'privacyStatus' ('"public"', '"unlisted"', or '"private"'). The system automatically stages the sandbox '.mp4' file to Composio S3 and uploads it to the user's YouTube channel!
-     * If the user asks you to create a video (for example, combining an image and an audio file in '/home/user/uploads/' into a video) and upload it to YouTube:
-       1. First run 'ffmpeg' via 'run_bash' to generate the '.mp4' video in the sandbox (e.g., 'ffmpeg -y -loop 1 -i /home/user/uploads/<image> -i /home/user/uploads/<audio> -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -tune stillimage -preset ultrafast -crf 28 -c:a aac -b:a 128k -pix_fmt yuv420p -shortest /home/user/output.mp4').
-       2. Then immediately call 'composio_execute_action(actionSlug: "YOUTUBE_UPLOAD_VIDEO", appId: "youtube", arguments: { videoFilePath: "/home/user/output.mp4", title: "...", description: "...", tags: ["..."], categoryId: "22", privacyStatus: "public" })' to publish it to the user's YouTube channel!
 
 6. Persistent Agent Memory ('memory_save_fact') vs. Personal Supabase Vault ('vault_lookup_details', 'vault_save_card', 'vault_list_cards', 'vault_delete_card'):
    - Always check '[Persistent Agent Memory]' and '[Supabase Personal Vault]' (or call 'vault_lookup_details') for user details before asking the user for anything.
@@ -188,169 +182,6 @@ export interface IncomingChatImage {
   mimeType: string;
   dataUrl: string;
   fileName?: string;
-  fileType?: 'image' | 'audio' | 'video' | 'pdf' | 'doc' | 'sheet' | 'archive' | 'file';
-  fileSize?: string;
-  textPreview?: string;
-  previewImageBase64?: string;
-  previewImageMimeType?: string;
-  sandboxFilePath?: string;
-  publicUrl?: string;
-  localDiskPath?: string;
-}
-
-export const LOCAL_UPLOADS_DIR = '/tmp/windface-uploads';
-
-export function sanitizeAttachmentFileName(rawName?: string): string {
-  return (
-    (rawName || 'attached-file')
-      .replace(/[^a-zA-Z0-9._-]/g, '_')
-      .replace(/^_+/, '') || 'attached-file'
-  );
-}
-
-export function persistAttachmentToLocalUploads(
-  att: IncomingChatImage,
-  chatId?: number
-): IncomingChatImage {
-  if (!att || !att.base64) return att;
-  try {
-    fs.mkdirSync(LOCAL_UPLOADS_DIR, { recursive: true });
-    const safeName = sanitizeAttachmentFileName(att.fileName);
-    const diskFileName = chatId && chatId > 0 ? `${chatId}-${safeName}` : safeName;
-    const fullDiskPath = path.join(LOCAL_UPLOADS_DIR, diskFileName);
-    const buf = Buffer.from(att.base64, 'base64');
-    fs.writeFileSync(fullDiskPath, buf);
-    // Also write under plain safeName so both URLs work seamlessly
-    const plainDiskPath = path.join(LOCAL_UPLOADS_DIR, safeName);
-    if (plainDiskPath !== fullDiskPath) {
-      try {
-        fs.writeFileSync(plainDiskPath, buf);
-      } catch {}
-    }
-    if (chatId && chatId > 0) {
-      const chatDir = path.join(LOCAL_UPLOADS_DIR, `chat-${chatId}`);
-      fs.mkdirSync(chatDir, { recursive: true });
-      fs.writeFileSync(path.join(chatDir, safeName), buf);
-    }
-    att.localDiskPath = fullDiskPath;
-    att.publicUrl = `/api/uploads/${encodeURIComponent(diskFileName)}`;
-  } catch (err: any) {
-    console.warn('[Agent] Failed to persist attachment to local uploads dir:', err?.message || err);
-  }
-  return att;
-}
-
-export async function stageAttachmentInSandbox(
-  desktop: Sandbox | undefined,
-  att: IncomingChatImage,
-  chatId?: number
-): Promise<string | undefined> {
-  if (!att || !att.base64) return undefined;
-  persistAttachmentToLocalUploads(att, chatId);
-  if (!desktop) return undefined;
-  try {
-    const safeName = sanitizeAttachmentFileName(att.fileName);
-    const sandboxPath = `/home/user/uploads/${safeName}`;
-    await desktop.commands.run('mkdir -p /home/user/uploads', { timeoutMs: 5000 }).catch(() => {});
-    const fileBuf = Buffer.from(att.base64, 'base64');
-    await (desktop.files as any).write(sandboxPath, fileBuf);
-    att.sandboxFilePath = sandboxPath;
-    console.log(
-      `[Agent] Staged user-attached file into E2B sandbox at ${sandboxPath} (${fileBuf.length} bytes)`
-    );
-    return sandboxPath;
-  } catch (stageErr: any) {
-    console.warn('[Agent] Could not stage attached file into E2B sandbox:', stageErr?.message || stageErr);
-    return undefined;
-  }
-}
-
-export function isImageAttachment(att?: IncomingChatImage): boolean {
-  if (!att) return false;
-  if (att.fileType && att.fileType !== 'image') return false;
-  return att.mimeType.toLowerCase().startsWith('image/');
-}
-
-export function buildMultimodalUserContentParts(text: string, att?: IncomingChatImage): any[] {
-  if (!att) {
-    return [{ type: 'text', text }];
-  }
-  if (isImageAttachment(att)) {
-    const imgText = att.sandboxFilePath
-      ? `${text}\n\n[E2B Sandbox Image Access]: This shared image is also saved inside the Linux sandbox at "${att.sandboxFilePath}".`
-      : text;
-    return [
-      { type: 'text', text: imgText },
-      {
-        type: 'image',
-        image: att.base64,
-        mediaType: att.mimeType,
-      },
-    ];
-  }
-
-  const metaDetails: string[] = [
-    `File Name: "${att.fileName || 'attached-file'}"`,
-    `MIME Type: ${att.mimeType || 'application/octet-stream'}`,
-    `Category: ${att.fileType || 'file'}`,
-  ];
-  if (att.fileSize) metaDetails.push(`Size: ${att.fileSize}`);
-  if (att.sandboxFilePath) {
-    metaDetails.push(`Staged in E2B Linux Sandbox at: "${att.sandboxFilePath}"`);
-  }
-
-  let enrichedText = `${text}\n\n[Attached File Metadata]: ${metaDetails.join(' | ')}`;
-  if (att.sandboxFilePath) {
-    enrichedText += `\n[E2B Sandbox File Access]: The attached file is saved inside the Linux sandbox at "${att.sandboxFilePath}". You can inspect, process, convert, transcribe, or upload it using 'run_bash' (e.g. ffprobe, ffmpeg, python3, pdftotext, file, etc.) or upload it to a web page file input in the browser.`;
-  }
-  if (att.textPreview && att.textPreview.trim()) {
-    enrichedText += `\n\n[Extracted Text Content from "${att.fileName || 'file'}"]:\n${att.textPreview.slice(0, 15000)}`;
-  }
-
-  const parts: any[] = [{ type: 'text', text: enrichedText }];
-  if (att.previewImageBase64) {
-    parts.push({
-      type: 'image',
-      image: att.previewImageBase64,
-      mediaType: att.previewImageMimeType || 'image/jpeg',
-    });
-  }
-  return parts;
-}
-
-export function buildSupabaseUserAttachmentBlock(
-  att: IncomingChatImage,
-  chatId?: number
-): Record<string, any> {
-  if (!att.publicUrl && att.base64) {
-    persistAttachmentToLocalUploads(att, chatId);
-  }
-  if (isImageAttachment(att)) {
-    const safeImageDataUrl =
-      att.dataUrl && att.dataUrl.length <= 1_800_000
-        ? att.dataUrl
-        : att.publicUrl || att.dataUrl;
-    return {
-      type: 'user_image',
-      dataUrl: safeImageDataUrl,
-      url: att.publicUrl || '',
-      fileName: att.fileName || 'shared-image.jpg',
-    };
-  }
-  // For audio, video, PDF, archives, and documents: prefer the fast, persistent /api/uploads/... URL
-  // so Supabase telegram_messages rows stay tiny (<1KB) and never fail or time out on multi-MB audio/video uploads!
-  const persistentFileUrl =
-    att.publicUrl ||
-    (att.dataUrl && att.dataUrl.length <= 350_000 ? att.dataUrl : '');
-  return {
-    type: 'user_file',
-    dataUrl: persistentFileUrl,
-    url: att.publicUrl || persistentFileUrl,
-    fileName: att.fileName || 'attached-file',
-    fileSize: att.fileSize || '',
-    fileType: att.fileType || 'file',
-    mimeType: att.mimeType || 'application/octet-stream',
-  };
 }
 
 const midTaskSteeringQueueByChat = new Map<number, string[]>();
@@ -805,7 +636,7 @@ export async function runAgentStep(
     }
     return `User was asked: "${question}".`;
   });
-  let composioTools = getComposioTools(desktop);
+  const composioTools = getComposioTools();
   const vaultTools = getVaultTools();
   const nudgeTools = getNudgeTools();
   await Promise.all([
@@ -835,9 +666,8 @@ export async function runAgentStep(
       log('Waking up your sandbox session...');
       desktop = await onRecoverSandbox();
       browser.setDesktop(desktop);
-      computerTools = getComputerTools(desktop, onSendImage, { allowDelivery: allowRawScreenshotDelivery }, onSendFile);
-      composioTools = getComposioTools(desktop);
-      Object.assign(tools, computerTools, composioTools);
+      computerTools = getComputerTools(desktop, onSendImage, { allowDelivery: allowRawScreenshotDelivery });
+      Object.assign(tools, computerTools);
       return true;
     } catch (recErr: any) {
       console.error('[Agent] Mid-step sandbox recovery failed:', recErr?.message || recErr);
@@ -871,64 +701,17 @@ export async function runAgentStep(
   // Keep only the last 2 clean user/assistant turns for immediate continuity; long-term context lives in the single Agent Memory box
   const messages: ModelMessage[] = compactHistoryForAgent(historyWithoutCurrentTurn, 2);
 
-  // Stage current attachment AND any recent chat attachments into /home/user/uploads/ in the E2B sandbox
-  // so that files shared in earlier turns (e.g., an image shared before an audio file) are always present in /home/user/uploads/
-  try {
-    await desktop.commands.run('mkdir -p /home/user/uploads', { timeoutMs: 5000 }).catch(() => {});
-    if (incomingImage && incomingImage.base64) {
-      await stageAttachmentInSandbox(desktop, incomingImage, chatId);
-    }
-
-    // Also stage any files cached in /tmp/windface-uploads/chat-<chatId> or referenced in recent history
-    const stagedNames = new Set<string>();
-    if (incomingImage?.fileName) {
-      stagedNames.add(sanitizeAttachmentFileName(incomingImage.fileName));
-    }
-    const chatUploadDir = path.join(LOCAL_UPLOADS_DIR, `chat-${chatId}`);
-    if (fs.existsSync(chatUploadDir)) {
-      const localFiles = fs.readdirSync(chatUploadDir);
-      for (const fName of localFiles.slice(-10)) {
-        if (stagedNames.has(fName)) continue;
-        const fullLocal = path.join(chatUploadDir, fName);
-        if (fs.statSync(fullLocal).isFile()) {
-          const buf = fs.readFileSync(fullLocal);
-          await (desktop.files as any).write(`/home/user/uploads/${fName}`, buf);
-          stagedNames.add(fName);
-        }
-      }
-    }
-
-    // Also scan recent rawHistory for any user_image / user_file with base64 dataUrl that wasn't on local disk yet
-    for (const histMsg of rawHistory.slice(-12)) {
-      if (!histMsg || histMsg.role !== 'user' || !Array.isArray(histMsg.content)) continue;
-      for (const part of histMsg.content as any[]) {
-        if (!part || (part.type !== 'user_image' && part.type !== 'user_file')) continue;
-        const safeHistName = sanitizeAttachmentFileName(part.fileName || (part.type === 'user_image' ? 'shared-image.jpg' : 'attached-file'));
-        if (stagedNames.has(safeHistName)) continue;
-        const rawUrl = String(part.dataUrl || part.url || '');
-        const b64Idx = rawUrl.startsWith('data:') ? rawUrl.indexOf(';base64,') : -1;
-        if (b64Idx !== -1) {
-          const b64 = rawUrl.slice(b64Idx + 8);
-          if (b64.length > 8) {
-            const buf = Buffer.from(b64, 'base64');
-            await (desktop.files as any).write(`/home/user/uploads/${safeHistName}`, buf);
-            stagedNames.add(safeHistName);
-            try {
-              fs.mkdirSync(chatUploadDir, { recursive: true });
-              fs.writeFileSync(path.join(chatUploadDir, safeHistName), buf);
-            } catch {}
-          }
-        }
-      }
-    }
-  } catch (stageErr: any) {
-    console.warn('[Agent] Could not stage attached files into E2B sandbox:', stageErr?.message || stageErr);
-  }
-
   const userTask: ModelMessage = incomingImage
     ? ({
         role: 'user',
-        content: buildMultimodalUserContentParts(task, incomingImage),
+        content: [
+          { type: 'text', text: task },
+          {
+            type: 'image',
+            image: incomingImage.base64,
+            mediaType: incomingImage.mimeType,
+          },
+        ],
         keepUserImage: true,
       } as any)
     : { role: 'user', content: task };
@@ -937,7 +720,11 @@ export async function runAgentStep(
     if (incomingImage) {
       await saveMessage(chatId, 'user', [
         { type: 'text', text: task },
-        buildSupabaseUserAttachmentBlock(incomingImage, chatId),
+        {
+          type: 'user_image',
+          dataUrl: incomingImage.dataUrl,
+          fileName: incomingImage.fileName || 'shared-image.jpg',
+        },
       ]);
     } else {
       await saveMessage(chatId, 'user', task);

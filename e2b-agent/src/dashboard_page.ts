@@ -430,33 +430,22 @@ export function renderWindfaceDashboardHtml(): string {
           <!-- Google AI Studio Style Floating Question Modal on Top of the Type Box -->
           <div id="ask-user-floating-dock" class="pointer-events-auto hidden w-[896px] max-w-full mx-auto mb-2.5 z-30 transition-all duration-200"></div>
 
-          <!-- Attached Image / Audio / Video / Any File Preview Bar -->
-          <div id="chat-image-preview-bar" class="pointer-events-auto hidden w-[896px] max-w-full mx-auto mb-2 px-3 py-2.5 rounded-2xl glass-card flex flex-col gap-2 shadow-md">
-            <div class="flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0">
-                <img id="chat-image-preview-thumb" src="" alt="Attached preview" class="w-11 h-11 rounded-xl object-cover border border-zinc-200/80 shrink-0 bg-zinc-100" />
-                <div id="chat-file-preview-badge" class="hidden w-11 h-11 rounded-xl border border-zinc-200/80 shrink-0 bg-zinc-900 text-white flex flex-col items-center justify-center font-bold text-[10px] tracking-wider uppercase select-none">
-                  <span id="chat-file-preview-ext">FILE</span>
-                </div>
-                <div class="min-w-0">
-                  <div class="flex items-center gap-2">
-                    <div id="chat-image-preview-name" class="text-xs font-semibold text-zinc-900 truncate">document.jpg</div>
-                    <span id="chat-file-preview-size" class="hidden text-[10px] font-medium text-zinc-500 bg-zinc-100 px-1.5 py-0.5 rounded-md shrink-0"></span>
-                  </div>
-                  <div id="chat-image-preview-sub" class="text-[11px] text-zinc-500 truncate">Windface will read this attachment &amp; stage it in the sandbox if needed</div>
-                </div>
+          <!-- Attached Image Preview Bar -->
+          <div id="chat-image-preview-bar" class="pointer-events-auto hidden w-[896px] max-w-full mx-auto mb-2 px-3 py-2 rounded-2xl glass-card flex items-center justify-between gap-3 shadow-md">
+            <div class="flex items-center gap-3 min-w-0">
+              <img id="chat-image-preview-thumb" src="" alt="Attached image" class="w-11 h-11 rounded-xl object-cover border border-zinc-200/80 shrink-0 bg-zinc-100" />
+              <div class="min-w-0">
+                <div id="chat-image-preview-name" class="text-xs font-semibold text-zinc-900 truncate">document.jpg</div>
+                <div class="text-[11px] text-zinc-500">Windface will read this image &amp; auto-save any ID or document details to Vault</div>
               </div>
-              <button
-                type="button"
-                onclick="clearChatImageAttachment()"
-                class="px-2.5 py-1 text-xs font-semibold glass-btn text-zinc-700 hover:text-rose-600 rounded-lg shrink-0 cursor-pointer"
-              >
-                Remove
-              </button>
             </div>
-            <div id="chat-audio-preview-wrap" class="hidden w-full pt-0.5">
-              <audio id="chat-audio-preview-player" controls preload="metadata" class="w-full h-8"></audio>
-            </div>
+            <button
+              type="button"
+              onclick="clearChatImageAttachment()"
+              class="px-2.5 py-1 text-xs font-semibold glass-btn text-zinc-700 hover:text-rose-600 rounded-lg shrink-0"
+            >
+              Remove
+            </button>
           </div>
 
           <form
@@ -513,7 +502,7 @@ export function renderWindfaceDashboardHtml(): string {
                 <input
                   type="file"
                   id="chat-image-input"
-                  accept="image/*,audio/*,video/*,.mp3,.mp4,.wav,.m4a,.ogg,.aac,.flac,.webm,.mov,.mkv"
+                  accept="image/*"
                   class="hidden"
                   onchange="handleChatImageSelected(event)"
                 />
@@ -616,7 +605,7 @@ export function renderWindfaceDashboardHtml(): string {
                       <svg class="w-4 h-4 text-zinc-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
                       </svg>
-                      <span class="truncate">Upload or add any file</span>
+                      <span class="truncate">Upload or add files</span>
                     </div>
                   </button>
 
@@ -642,7 +631,7 @@ export function renderWindfaceDashboardHtml(): string {
                       <circle cx="9" cy="9" r="2"/>
                       <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
                     </svg>
-                    <span class="truncate">Photos, audio &amp; video</span>
+                    <span class="truncate">Photos &amp; media</span>
                   </button>
 
                   <div class="my-1 border-t border-zinc-100"></div>
@@ -3773,7 +3762,6 @@ export function renderWindfaceDashboardHtml(): string {
           richSteps: [],
           imageUrl: '',
           imageName: '',
-          userFile: null,
           assistantImages: [],
           hasScreenshotTool: false,
           askUserPrompt: stringAskPrompt,
@@ -3787,7 +3775,6 @@ export function renderWindfaceDashboardHtml(): string {
         let finishSummary = '';
         let imageUrl = '';
         let imageName = '';
-        let userFile = null;
         const assistantImages = [];
         const assistantFiles = [];
         const assistantUpiCards = [];
@@ -3810,34 +3797,6 @@ export function renderWindfaceDashboardHtml(): string {
           } else if ((item.type === 'user_image' || item.type === 'image') && (item.dataUrl || item.image)) {
             imageUrl = String(item.dataUrl || item.image);
             imageName = String(item.fileName || 'Shared Image');
-          } else if (item.type === 'user_file' && (item.dataUrl || item.url || item.fileName || item.name)) {
-            const rawName = String(item.fileName || item.name || 'attached-file');
-            const ext = rawName.split('.').pop()?.toLowerCase() || '';
-            let fType = String(item.fileType || '').toLowerCase();
-            if (!fType) {
-              if (ext === 'pdf') fType = 'pdf';
-              else if (/^(?:mp3|wav|ogg|m4a|aac|flac|opus|wma)$/.test(ext)) fType = 'audio';
-              else if (/^(?:mp4|webm|mov|mkv|avi|m4v)$/.test(ext)) fType = 'video';
-              else if (/^(?:zip|tar|gz|rar|7z)$/.test(ext)) fType = 'archive';
-              else if (/^(?:csv|xls|xlsx|tsv)$/.test(ext)) fType = 'sheet';
-              else if (/^(?:doc|docx|txt|md|rtf|json|xml|yaml|yml|py|js|ts|html|css|sh|sql)$/.test(ext)) fType = 'doc';
-              else fType = 'file';
-            }
-            const safeFallbackName =
-              rawName.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^_+/, '') || 'attached-file';
-            const resolvedUrl = String(
-              item.dataUrl ||
-                item.url ||
-                (typeof localAttachmentObjectUrls !== 'undefined' ? localAttachmentObjectUrls.get(rawName) || '' : '') ||
-                '/api/uploads/' + encodeURIComponent(safeFallbackName)
-            );
-            userFile = {
-              url: resolvedUrl,
-              name: rawName,
-              size: String(item.fileSize || item.size || ''),
-              fileType: fType,
-              mimeType: String(item.mimeType || ''),
-            };
           } else if (item.type === 'assistant_image' && item.dataUrl) {
             assistantImages.push({
               url: String(item.dataUrl),
@@ -4051,15 +4010,15 @@ export function renderWindfaceDashboardHtml(): string {
         const steps = richSteps.map((s) => s.title);
 
         if (finishSummary) {
-          return { text: finishSummary, steps, richSteps, imageUrl, imageName, userFile, assistantImages, assistantFiles, assistantUpiCards, hasScreenshotTool, hasFinishTool, askUserPrompt };
+          return { text: finishSummary, steps, richSteps, imageUrl, imageName, assistantImages, assistantFiles, assistantUpiCards, hasScreenshotTool, hasFinishTool, askUserPrompt };
         }
         if (richSteps.length > 0) {
-          return { text: '', steps, richSteps, imageUrl, imageName, userFile, assistantImages, assistantFiles, assistantUpiCards, hasScreenshotTool, hasFinishTool, askUserPrompt };
+          return { text: '', steps, richSteps, imageUrl, imageName, assistantImages, assistantFiles, assistantUpiCards, hasScreenshotTool, hasFinishTool, askUserPrompt };
         }
-        return { text: combinedText, steps: [], richSteps: [], imageUrl, imageName, userFile, assistantImages, assistantFiles, assistantUpiCards, hasScreenshotTool, hasFinishTool, askUserPrompt };
+        return { text: combinedText, steps: [], richSteps: [], imageUrl, imageName, assistantImages, assistantFiles, assistantUpiCards, hasScreenshotTool, hasFinishTool, askUserPrompt };
       }
 
-      return { text: '', steps: [], richSteps: [], imageUrl: '', imageName: '', userFile: null, assistantImages: [], assistantFiles: [], assistantUpiCards: [], hasScreenshotTool: false, hasFinishTool: false, askUserPrompt: null };
+      return { text: '', steps: [], richSteps: [], imageUrl: '', imageName: '', assistantImages: [], assistantFiles: [], assistantUpiCards: [], hasScreenshotTool: false, hasFinishTool: false, askUserPrompt: null };
     }
 
     function formatMessageContent(content) {
@@ -4789,8 +4748,6 @@ export function renderWindfaceDashboardHtml(): string {
       }
     }
 
-    var isChatSendInFlight = false;
-
     async function pollChatState(explicitChatId = null, isThreadSwitch = false) {
       if (isChatPollInFlight && !isThreadSwitch) {
         return;
@@ -4844,41 +4801,16 @@ export function renderWindfaceDashboardHtml(): string {
 
         if (optimisticUserPrompt) {
           const optTxt = String(optimisticUserPrompt.text || '').trim();
-          const optFileName = String(
-            (optimisticUserPrompt.userFile && optimisticUserPrompt.userFile.name) ||
-              optimisticUserPrompt.imageName ||
-              ''
-          ).trim();
           const optImgFp = getImageFingerprint(optimisticUserPrompt.imageUrl);
-          const optCreatedMs = optimisticUserPrompt.created_at
-            ? new Date(optimisticUserPrompt.created_at).getTime()
-            : Date.now();
-          const recentMessagesSlice = messages.slice(-8);
-          const inMessages = recentMessagesSlice.some((m) => {
+          const inMessages = messages.some((m) => {
             if (!m || m.role !== 'user') return false;
-            const mTime = m.created_at ? new Date(m.created_at).getTime() : 0;
-            if (mTime > 0 && optCreatedMs > 0 && mTime < optCreatedMs - 15000) {
-              return false;
-            }
             const parsedM = parseMessageForChat(m.content);
-            if (optimisticUserPrompt.userFile && optFileName) {
-              return Boolean(
-                parsedM.userFile &&
-                  String(parsedM.userFile.name || '').trim() === optFileName
-              );
-            }
-            if (optImgFp && getImageFingerprint(parsedM.imageUrl) === optImgFp) return true;
             if (optTxt && String(parsedM.text || '').trim() === optTxt) return true;
+            if (optImgFp && getImageFingerprint(parsedM.imageUrl) === optImgFp) return true;
             return false;
           });
           const inQueued = latestQueuedTasks.some((q) => String(q || '').trim() === optTxt);
-          const ageMs = Date.now() - optCreatedMs;
-          const sendStillInFlight = typeof isChatSendInFlight !== 'undefined' && isChatSendInFlight;
-          if (
-            inMessages ||
-            (!optimisticUserPrompt.userFile && inQueued) ||
-            (!sendStillInFlight && ageMs > 8000 && !data.isRunning && !pendingUserMessage)
-          ) {
+          if (inMessages || inQueued || (!data.isRunning && !pendingUserMessage)) {
             optimisticUserPrompt = null;
           }
         }
@@ -5130,34 +5062,15 @@ export function renderWindfaceDashboardHtml(): string {
       }
 
       const activePending = pendingUserMessage || optimisticUserPrompt;
-      if (activePending && (activePending.text || activePending.imageUrl || activePending.imageDataUrl || activePending.userFile)) {
+      if (activePending && (activePending.text || activePending.imageUrl || activePending.imageDataUrl)) {
         const pendingTxt = String(activePending.text || '').trim();
         const pendingImgUrl = String(activePending.imageUrl || activePending.imageDataUrl || '');
-        const pendingFileType = String(activePending.fileType || (activePending.userFile && activePending.userFile.fileType) || '');
-        const isPendingNonImageFile = Boolean(pendingFileType && pendingFileType !== 'image') || Boolean(activePending.userFile);
-        const pendingFileName = String(
-          (activePending.userFile && activePending.userFile.name) || activePending.imageName || ''
-        ).trim();
-        const pendingCreatedMs = activePending.created_at
-          ? new Date(activePending.created_at).getTime()
-          : Date.now();
-        const pendingImgFp = getImageFingerprint(pendingImgUrl || (activePending.userFile && activePending.userFile.url) || '');
-        const recentRawSlice = rawList.slice(-8);
-        const alreadyInRaw = recentRawSlice.some((r) => {
+        const pendingImgFp = getImageFingerprint(pendingImgUrl);
+        const alreadyInRaw = rawList.some((r) => {
           if (!r || r.role !== 'user') return false;
-          const rTime = r.created_at ? new Date(r.created_at).getTime() : 0;
-          if (rTime > 0 && pendingCreatedMs > 0 && rTime < pendingCreatedMs - 15000) {
-            return false;
-          }
           const parsedR = parseMessageForChat(r.content, toolResultByCallId);
-          if (isPendingNonImageFile && pendingFileName) {
-            return Boolean(
-              parsedR.userFile &&
-                String(parsedR.userFile.name || '').trim() === pendingFileName
-            );
-          }
-          if (pendingImgFp && getImageFingerprint(parsedR.imageUrl || (parsedR.userFile && parsedR.userFile.url) || '') === pendingImgFp) return true;
           if (pendingTxt && String(parsedR.text || '').trim() === pendingTxt) return true;
+          if (pendingImgFp && getImageFingerprint(parsedR.imageUrl) === pendingImgFp) return true;
           return false;
         });
         if (!alreadyInRaw) {
@@ -5165,25 +5078,7 @@ export function renderWindfaceDashboardHtml(): string {
           if (activePending.text) {
             pendingContent.push({ type: 'text', text: activePending.text });
           }
-          if (activePending.userFile) {
-            pendingContent.push({
-              type: 'user_file',
-              dataUrl: activePending.userFile.url,
-              fileName: activePending.userFile.name || 'Attached File',
-              fileType: activePending.userFile.fileType || 'file',
-              fileSize: activePending.userFile.size || '',
-              mimeType: activePending.userFile.mimeType || '',
-            });
-          } else if (pendingImgUrl && isPendingNonImageFile) {
-            pendingContent.push({
-              type: 'user_file',
-              dataUrl: pendingImgUrl,
-              fileName: activePending.imageName || 'Attached File',
-              fileType: pendingFileType || 'file',
-              fileSize: activePending.fileSize || '',
-              mimeType: activePending.mimeType || '',
-            });
-          } else if (pendingImgUrl) {
+          if (pendingImgUrl) {
             pendingContent.push({
               type: 'user_image',
               dataUrl: pendingImgUrl,
@@ -5254,9 +5149,9 @@ export function renderWindfaceDashboardHtml(): string {
 
         if (m.role === 'user') {
           const parsedUser = parseMessageForChat(m.content, toolResultByCallId);
-          if (!parsedUser.text && !parsedUser.imageUrl && !parsedUser.userFile) continue;
+          if (!parsedUser.text && !parsedUser.imageUrl) continue;
           const cleanUserTxt = String(parsedUser.text || '').trim();
-          const userImgFp = getImageFingerprint(parsedUser.imageUrl || (parsedUser.userFile && parsedUser.userFile.url) || '');
+          const userImgFp = getImageFingerprint(parsedUser.imageUrl);
 
           // Flush any accumulated assistant turn before starting the new user turn
           finalizeUnifiedAssistantTurn(currentAssistantTurn, conversationTurns, true);
@@ -5267,7 +5162,7 @@ export function renderWindfaceDashboardHtml(): string {
             prevTurn &&
             prevTurn.type === 'user' &&
             String(prevTurn.text || '').trim() === cleanUserTxt &&
-            getImageFingerprint(prevTurn.imageUrl || (prevTurn.userFile && prevTurn.userFile.url) || '') === userImgFp
+            getImageFingerprint(prevTurn.imageUrl) === userImgFp
           ) {
             continue;
           }
@@ -5282,7 +5177,6 @@ export function renderWindfaceDashboardHtml(): string {
             text: parsedUser.text,
             imageUrl: parsedUser.imageUrl || '',
             imageName: parsedUser.imageName || '',
-            userFile: parsedUser.userFile || null,
             reaction: latestMessageReactions[cleanUserTxt] || '',
             started_at: m.created_at,
             created_at: m.created_at,
@@ -5825,14 +5719,11 @@ export function renderWindfaceDashboardHtml(): string {
       }
 
       function renderSingleFileCard(fObj) {
-        if (!fObj || (!fObj.url && !fObj.name)) return '';
+        if (!fObj || !fObj.url) return '';
         const rawName = String(fObj.name || 'document.dat');
         const ext = rawName.split('.').pop()?.toUpperCase() || 'FILE';
         const fileType = String(fObj.fileType || '').toLowerCase();
-        const resolvedUrl =
-          fObj.url ||
-          (typeof localAttachmentObjectUrls !== 'undefined' ? localAttachmentObjectUrls.get(rawName) || '' : '');
-        const safeUrl = escapeHtml(resolvedUrl);
+        const safeUrl = escapeHtml(fObj.url);
         const safeName = escapeHtml(rawName);
         const safeSize = escapeHtml(fObj.size || '');
 
@@ -5849,29 +5740,25 @@ export function renderWindfaceDashboardHtml(): string {
                     <div class="text-[11px] text-zinc-500">\${safeSize ? safeSize + ' · ' : ''}PDF Document</div>
                   </div>
                 </div>
-                \${
-                  safeUrl
-                    ? \`<div class="flex items-center gap-1.5 shrink-0">
-                        <a
-                          href="\${safeUrl}"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Open PDF in new tab"
-                          class="px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer"
-                        >
-                          View ↗
-                        </a>
-                        <a
-                          href="\${safeUrl}"
-                          download="\${safeName}"
-                          title="Download PDF"
-                          class="px-2.5 py-1 text-xs font-semibold text-white bg-zinc-900 hover:bg-black rounded-lg transition-colors cursor-pointer shadow-2xs"
-                        >
-                          Download
-                        </a>
-                      </div>\`
-                    : \`<span class="px-2.5 py-1 text-[11px] font-medium text-zinc-500 bg-zinc-100 rounded-lg shrink-0">Staged in VM</span>\`
-                }
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <a
+                    href="\${safeUrl}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Open PDF in new tab"
+                    class="px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer"
+                  >
+                    View ↗
+                  </a>
+                  <a
+                    href="\${safeUrl}"
+                    download="\${safeName}"
+                    title="Download PDF"
+                    class="px-2.5 py-1 text-xs font-semibold text-white bg-zinc-900 hover:bg-black rounded-lg transition-colors cursor-pointer shadow-2xs"
+                  >
+                    Download
+                  </a>
+                </div>
               </div>
             </div>
           \`;
@@ -5890,19 +5777,15 @@ export function renderWindfaceDashboardHtml(): string {
                     <div class="text-[11px] text-zinc-500">\${safeSize ? safeSize + ' · ' : ''}Audio File</div>
                   </div>
                 </div>
-                \${
-                  safeUrl
-                    ? \`<a
-                        href="\${safeUrl}"
-                        download="\${safeName}"
-                        class="px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors shrink-0"
-                      >
-                        Download
-                      </a>\`
-                    : \`<span class="px-2.5 py-1 text-[11px] font-medium text-zinc-500 bg-zinc-100 rounded-lg shrink-0">Staged in VM</span>\`
-                }
+                <a
+                  href="\${safeUrl}"
+                  download="\${safeName}"
+                  class="px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors shrink-0"
+                >
+                  Download
+                </a>
               </div>
-              \${safeUrl ? \`<audio controls preload="metadata" class="w-full h-8 mt-1 rounded-lg" src="\${safeUrl}"></audio>\` : ''}
+              <audio controls preload="metadata" class="w-full h-8 mt-1 rounded-lg" src="\${safeUrl}"></audio>
             </div>
           \`;
         }
@@ -5920,19 +5803,15 @@ export function renderWindfaceDashboardHtml(): string {
                     <div class="text-[11px] text-zinc-500">\${safeSize ? safeSize + ' · ' : ''}Video Clip</div>
                   </div>
                 </div>
-                \${
-                  safeUrl
-                    ? \`<a
-                        href="\${safeUrl}"
-                        download="\${safeName}"
-                        class="px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors shrink-0"
-                      >
-                        Download
-                      </a>\`
-                    : \`<span class="px-2.5 py-1 text-[11px] font-medium text-zinc-500 bg-zinc-100 rounded-lg shrink-0">Staged in VM</span>\`
-                }
+                <a
+                  href="\${safeUrl}"
+                  download="\${safeName}"
+                  class="px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors shrink-0"
+                >
+                  Download
+                </a>
               </div>
-              \${safeUrl ? \`<video controls playsinline preload="metadata" class="w-full max-h-64 rounded-xl bg-black object-contain mt-1" src="\${safeUrl}"></video>\` : ''}
+              <video controls playsinline preload="metadata" class="w-full max-h-64 rounded-xl bg-black object-contain mt-1" src="\${safeUrl}"></video>
             </div>
           \`;
         }
@@ -5948,18 +5827,14 @@ export function renderWindfaceDashboardHtml(): string {
                 <div class="text-[11px] text-zinc-500">\${safeSize ? safeSize + ' · ' : ''}\${escapeHtml(ext)} File</div>
               </div>
             </div>
-            \${
-              safeUrl
-                ? \`<a
-                    href="\${safeUrl}"
-                    download="\${safeName}"
-                    title="Download file"
-                    class="px-3 py-1 text-xs font-semibold text-zinc-800 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer shrink-0"
-                  >
-                    Download
-                  </a>\`
-                : \`<span class="px-2.5 py-1 text-[11px] font-medium text-zinc-500 bg-zinc-100 rounded-lg shrink-0">Staged in VM</span>\`
-            }
+            <a
+              href="\${safeUrl}"
+              download="\${safeName}"
+              title="Download file"
+              class="px-3 py-1 text-xs font-semibold text-zinc-800 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer shrink-0"
+            >
+              Download
+            </a>
           </div>
         \`;
       }
@@ -6102,7 +5977,6 @@ export function renderWindfaceDashboardHtml(): string {
                       </div>\`
                     : ''
                 }
-                \${turn.userFile ? \`<div class="w-full text-left">\${renderSingleFileCard(turn.userFile)}</div>\` : ''}
                 \${turn.text ? \`<div class="text-xs sm:text-sm whitespace-pre-wrap break-words leading-relaxed text-zinc-900">\${escapeHtml(turn.text)}</div>\` : ''}
               </div>
               \${
@@ -6391,7 +6265,6 @@ export function renderWindfaceDashboardHtml(): string {
     }
 
     let pendingChatImageAttachment = null;
-    const localAttachmentObjectUrls = new Map();
 
     function compressImageFileToDataUrl(file, maxDim = 1600, quality = 0.84) {
       return new Promise((resolve, reject) => {
@@ -6441,288 +6314,31 @@ export function renderWindfaceDashboardHtml(): string {
       });
     }
 
-    function formatHumanFileSize(bytes) {
-      const b = Number(bytes || 0);
-      if (!b || b <= 0) return '';
-      if (b < 1024) return b + ' B';
-      if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
-      return (b / (1024 * 1024)).toFixed(2) + ' MB';
-    }
-
-    function detectClientAttachmentCategory(file) {
-      const name = String(file?.name || '').toLowerCase();
-      const ext = name.includes('.') ? name.split('.').pop() || '' : '';
-      const mime = String(file?.type || '').toLowerCase();
-      if (mime.startsWith('image/') || /^(png|jpg|jpeg|webp|gif|bmp|svg|avif)$/.test(ext)) {
-        return { fileType: 'image', ext: ext || 'img', mimeType: mime || 'image/jpeg' };
-      }
-      if (mime.startsWith('audio/') || /^(mp3|wav|ogg|m4a|aac|flac|opus|wma|amr)$/.test(ext)) {
-        return {
-          fileType: 'audio',
-          ext: ext || 'mp3',
-          mimeType: mime || (ext === 'm4a' ? 'audio/mp4' : 'audio/mpeg'),
-        };
-      }
-      if (mime.startsWith('video/') || /^(mp4|webm|mov|mkv|avi|m4v)$/.test(ext)) {
-        return {
-          fileType: 'video',
-          ext: ext || 'mp4',
-          mimeType: mime || (ext === 'mov' ? 'video/quicktime' : 'video/mp4'),
-        };
-      }
-      if (mime === 'application/pdf' || ext === 'pdf') {
-        return { fileType: 'pdf', ext: 'pdf', mimeType: 'application/pdf' };
-      }
-      if (mime.includes('csv') || mime.includes('spreadsheet') || mime.includes('excel') || /^(csv|xls|xlsx|tsv)$/.test(ext)) {
-        return { fileType: 'sheet', ext: ext || 'csv', mimeType: mime || 'text/csv' };
-      }
-      if (mime.includes('zip') || mime.includes('tar') || mime.includes('compressed') || /^(zip|tar|gz|tgz|rar|7z)$/.test(ext)) {
-        return { fileType: 'archive', ext: ext || 'zip', mimeType: mime || 'application/zip' };
-      }
-      if (
-        mime.startsWith('text/') ||
-        mime.includes('json') ||
-        mime.includes('word') ||
-        mime.includes('document') ||
-        /^(txt|md|json|doc|docx|rtf|xml|yaml|yml|html|css|js|ts|tsx|jsx|py|sh|sql|log|ini|conf)$/.test(ext)
-      ) {
-        return { fileType: 'doc', ext: ext || 'doc', mimeType: mime || 'text/plain' };
-      }
-      return { fileType: 'file', ext: ext || 'file', mimeType: mime || 'application/octet-stream' };
-    }
-
-    function readGenericFileAsDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('Could not read file'));
-        reader.readAsDataURL(file);
-      });
-    }
-
-    function readTextPreviewIfApplicable(file, fileType, mimeType) {
-      return new Promise((resolve) => {
-        const name = String(file?.name || '').toLowerCase();
-        const isTextLike =
-          (fileType === 'doc' || fileType === 'sheet') &&
-          (mimeType.startsWith('text/') ||
-            mimeType.includes('json') ||
-            mimeType.includes('xml') ||
-            mimeType.includes('csv') ||
-            /\.(txt|md|csv|tsv|json|xml|yaml|yml|html|css|js|ts|tsx|jsx|py|sh|sql|log|ini|conf)$/i.test(name));
-        if (!isTextLike || file.size > 5 * 1024 * 1024) {
-          resolve('');
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = () => {
-          const txt = typeof reader.result === 'string' ? reader.result.slice(0, 24000) : '';
-          resolve(txt);
-        };
-        reader.onerror = () => resolve('');
-        reader.readAsText(file);
-      });
-    }
-
-    function extractVideoPreviewFrameDataUrl(file) {
-      return new Promise((resolve) => {
-        try {
-          const url = URL.createObjectURL(file);
-          const video = document.createElement('video');
-          let settled = false;
-          const finish = (dataUrl) => {
-            if (settled) return;
-            settled = true;
-            try {
-              URL.revokeObjectURL(url);
-            } catch {}
-            resolve(dataUrl || '');
-          };
-          const timer = setTimeout(() => finish(''), 4000);
-          video.preload = 'metadata';
-          video.muted = true;
-          video.playsInline = true;
-          video.onloadeddata = () => {
-            try {
-              video.currentTime = Math.min(0.5, (video.duration || 1) * 0.25);
-            } catch {
-              clearTimeout(timer);
-              finish('');
-            }
-          };
-          video.onseeked = () => {
-            try {
-              clearTimeout(timer);
-              const w = Math.min(video.videoWidth || 640, 800);
-              const h = Math.round(((video.videoHeight || 360) * w) / (video.videoWidth || 640));
-              const canvas = document.createElement('canvas');
-              canvas.width = w;
-              canvas.height = h;
-              const ctx = canvas.getContext('2d');
-              if (ctx) {
-                ctx.drawImage(video, 0, 0, w, h);
-                finish(canvas.toDataURL('image/jpeg', 0.78));
-                return;
-              }
-            } catch {}
-            finish('');
-          };
-          video.onerror = () => {
-            clearTimeout(timer);
-            finish('');
-          };
-          video.src = url;
-        } catch {
-          resolve('');
-        }
-      });
-    }
-
-    async function attachChatAnyFile(file) {
-      if (!file) return;
-      const maxBytes = 100 * 1024 * 1024; // 100 MB limit
-      if (file.size > maxBytes) {
-        showToast('File is too large (' + formatHumanFileSize(file.size) + '). Please attach files under 100 MB.');
+    async function attachChatImageFile(file) {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        showToast('Please select a valid image file (PNG, JPG, WEBP).');
         return;
       }
-      const { fileType, ext, mimeType } = detectClientAttachmentCategory(file);
-      const humanSize = formatHumanFileSize(file.size);
-
       try {
-        let blobObjectUrl = '';
-        try {
-          blobObjectUrl = URL.createObjectURL(file);
-          if (file.name) {
-            localAttachmentObjectUrls.set(file.name, blobObjectUrl);
-          }
-        } catch {}
-
-        let attachmentObj = null;
-        if (fileType === 'image') {
-          const processed = await compressImageFileToDataUrl(file);
-          attachmentObj = {
-            dataUrl: processed.dataUrl,
-            blobUrl: blobObjectUrl || processed.dataUrl,
-            mimeType: processed.mimeType || 'image/jpeg',
-            name: processed.name || file.name || 'shared-image.jpg',
-            fileType: 'image',
-            size: humanSize,
-            ext: ext.toUpperCase(),
-          };
-        } else {
-          const [rawDataUrl, textPreview, previewImageDataUrl] = await Promise.all([
-            readGenericFileAsDataUrl(file),
-            readTextPreviewIfApplicable(file, fileType, mimeType),
-            fileType === 'video' ? extractVideoPreviewFrameDataUrl(file) : Promise.resolve(''),
-          ]);
-          const safeFileName = file.name || 'attached-file.' + ext;
-          if (blobObjectUrl) {
-            localAttachmentObjectUrls.set(safeFileName, blobObjectUrl);
-          }
-          attachmentObj = {
-            dataUrl: rawDataUrl,
-            blobUrl: blobObjectUrl || rawDataUrl,
-            mimeType,
-            name: safeFileName,
-            fileType,
-            size: humanSize,
-            ext: ext.toUpperCase().slice(0, 5),
-            textPreview: textPreview || undefined,
-            previewImageDataUrl: previewImageDataUrl || undefined,
-          };
-        }
-
-        pendingChatImageAttachment = attachmentObj;
-
+        const processed = await compressImageFileToDataUrl(file);
+        pendingChatImageAttachment = processed;
         const bar = document.getElementById('chat-image-preview-bar');
         const thumb = document.getElementById('chat-image-preview-thumb');
-        const badge = document.getElementById('chat-file-preview-badge');
-        const extEl = document.getElementById('chat-file-preview-ext');
         const nameEl = document.getElementById('chat-image-preview-name');
-        const sizeEl = document.getElementById('chat-file-preview-size');
-        const subEl = document.getElementById('chat-image-preview-sub');
-        const audioWrap = document.getElementById('chat-audio-preview-wrap');
-        const audioPlayer = document.getElementById('chat-audio-preview-player');
-
-        if (nameEl) nameEl.textContent = attachmentObj.name;
-        if (sizeEl) {
-          if (attachmentObj.size) {
-            sizeEl.textContent = attachmentObj.size;
-            sizeEl.classList.remove('hidden');
-          } else {
-            sizeEl.classList.add('hidden');
-          }
-        }
-
-        if (attachmentObj.fileType === 'image') {
-          if (thumb) {
-            thumb.src = attachmentObj.dataUrl;
-            thumb.classList.remove('hidden');
-          }
-          if (badge) badge.classList.add('hidden');
-          if (audioWrap) audioWrap.classList.add('hidden');
-          if (subEl) subEl.textContent = 'Windface will read this image & auto-save any ID or document details to Vault';
-        } else if (attachmentObj.fileType === 'video' && attachmentObj.previewImageDataUrl) {
-          if (thumb) {
-            thumb.src = attachmentObj.previewImageDataUrl;
-            thumb.classList.remove('hidden');
-          }
-          if (badge) badge.classList.add('hidden');
-          if (audioWrap) audioWrap.classList.add('hidden');
-          if (subEl) subEl.textContent = 'Video attached · Windface will inspect & stage it in /home/user/uploads/';
-        } else {
-          if (thumb) {
-            thumb.src = '';
-            thumb.classList.add('hidden');
-          }
-          if (badge) {
-            badge.classList.remove('hidden');
-            badge.className =
-              'w-11 h-11 rounded-xl border shrink-0 flex flex-col items-center justify-center font-bold text-[10px] tracking-wider uppercase select-none ' +
-              (attachmentObj.fileType === 'audio'
-                ? 'bg-pink-50 text-[#ff477e] border-pink-200'
-                : attachmentObj.fileType === 'video'
-                ? 'bg-purple-50 text-purple-600 border-purple-200'
-                : attachmentObj.fileType === 'pdf'
-                ? 'bg-rose-50 text-rose-600 border-rose-200'
-                : attachmentObj.fileType === 'sheet'
-                ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
-                : 'bg-zinc-900 text-white border-zinc-800');
-          }
-          if (extEl) extEl.textContent = attachmentObj.ext || 'FILE';
-          if (attachmentObj.fileType === 'audio') {
-            if (audioWrap && audioPlayer) {
-              audioPlayer.src = attachmentObj.blobUrl || attachmentObj.dataUrl;
-              audioWrap.classList.remove('hidden');
-            }
-            if (subEl) subEl.textContent = 'Audio attached · Ready to send & stage in /home/user/uploads/';
-          } else {
-            if (audioWrap) audioWrap.classList.add('hidden');
-            if (subEl) {
-              subEl.textContent =
-                attachmentObj.fileType === 'pdf'
-                  ? 'PDF document attached · Ready to inspect & stage in /home/user/uploads/'
-                  : 'File attached · Ready to inspect & stage in /home/user/uploads/';
-            }
-          }
-        }
-
+        if (thumb) thumb.src = processed.dataUrl;
+        if (nameEl) nameEl.textContent = processed.name;
         if (bar) bar.classList.remove('hidden');
         const chatInput = document.getElementById('chat-input');
         if (chatInput) chatInput.focus();
       } catch (err) {
-        showToast('Failed to load file attachment.');
+        showToast('Failed to load image attachment.');
       }
-    }
-
-    async function attachChatImageFile(file) {
-      return attachChatAnyFile(file);
     }
 
     function handleChatImageSelected(event) {
       const file = event?.target?.files?.[0];
       if (file) {
-        attachChatAnyFile(file);
+        attachChatImageFile(file);
       }
     }
 
@@ -7314,7 +6930,34 @@ export function renderWindfaceDashboardHtml(): string {
     function handleChatFileSelected(event) {
       const file = event?.target?.files?.[0];
       if (!file) return;
-      attachChatAnyFile(file);
+      if (file.type && file.type.startsWith('image/')) {
+        attachChatImageFile(file);
+        return;
+      }
+      if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+        showToast('Attached PDF: ' + file.name);
+        const input = document.getElementById('chat-input');
+        if (input && !input.value.trim()) {
+          input.value = 'Review attached document: ' + file.name;
+          handleChatInputAutoResize(input);
+        }
+      } else {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const content = e.target?.result;
+          if (typeof content === 'string' && content.length < 20000) {
+            const input = document.getElementById('chat-input');
+            if (input) {
+              input.value = (input.value ? input.value + '\\n\\n' : '') + '[Attached file: ' + file.name + ']\\n' + content.slice(0, 4000);
+              handleChatInputAutoResize(input);
+            }
+            showToast('Loaded content from ' + file.name);
+          } else {
+            showToast('Attached file: ' + file.name);
+          }
+        };
+        reader.readAsText(file);
+      }
     }
 
     document.addEventListener('click', (e) => {
@@ -7339,15 +6982,6 @@ export function renderWindfaceDashboardHtml(): string {
       if (bar) bar.classList.add('hidden');
       const thumb = document.getElementById('chat-image-preview-thumb');
       if (thumb) thumb.src = '';
-      const audioWrap = document.getElementById('chat-audio-preview-wrap');
-      if (audioWrap) audioWrap.classList.add('hidden');
-      const audioPlayer = document.getElementById('chat-audio-preview-player');
-      if (audioPlayer) {
-        try {
-          audioPlayer.pause();
-          audioPlayer.removeAttribute('src');
-        } catch {}
-      }
     }
 
     document.addEventListener('paste', (e) => {
@@ -7356,34 +6990,15 @@ export function renderWindfaceDashboardHtml(): string {
       const items = e.clipboardData?.items;
       if (!items) return;
       for (const item of items) {
-        if (item.kind === 'file') {
+        if (item.type && item.type.startsWith('image/')) {
           const file = item.getAsFile();
           if (file) {
             e.preventDefault();
-            attachChatAnyFile(file);
-            showToast('Attached ' + (file.name || 'file') + ' from clipboard.');
+            attachChatImageFile(file);
+            showToast('Image attached from clipboard.');
             break;
           }
         }
-      }
-    });
-
-    document.addEventListener('dragover', (e) => {
-      const chatView = document.getElementById('view-chat');
-      if (!chatView || chatView.classList.contains('hidden')) return;
-      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
-        e.preventDefault();
-      }
-    });
-
-    document.addEventListener('drop', (e) => {
-      const chatView = document.getElementById('view-chat');
-      if (!chatView || chatView.classList.contains('hidden')) return;
-      const file = e.dataTransfer?.files?.[0];
-      if (file) {
-        e.preventDefault();
-        attachChatAnyFile(file);
-        showToast('Attached ' + file.name);
       }
     });
 
@@ -7503,35 +7118,16 @@ export function renderWindfaceDashboardHtml(): string {
       clearChatImageAttachment();
       updateSendOrStopButton(true);
 
-      const isAttachedImage = !attachedImage || !attachedImage.fileType || attachedImage.fileType === 'image';
       const displayPromptText =
         text ||
-        (attachedImage
-          ? isAttachedImage
-            ? 'Please inspect this image I shared. Read all visible details, and if it is a document, ID card, address proof, or official record, save the details to my Vault.'
-            : attachedImage.fileType === 'audio'
-            ? 'I attached an audio file (' + (attachedImage.name || 'audio.mp3') + '). Please inspect or process this audio file and help me with it.'
-            : attachedImage.fileType === 'video'
-            ? 'I attached a video file (' + (attachedImage.name || 'video.mp4') + '). Please inspect or process this video file and help me with it.'
-            : 'I attached a file (' + (attachedImage.name || 'attached-file') + '). Please inspect its contents and help me with it.'
-          : '');
+        'Please inspect this image I shared. Read all visible details, and if it is a document, ID card, address proof, or official record, save the details to my Vault.';
 
       const isBotSystemCommand = /^[/](?:stop|reset)\\b/i.test(text);
       if (!isBotSystemCommand) {
         optimisticUserPrompt = {
           text: displayPromptText,
-          imageUrl: attachedImage && isAttachedImage ? attachedImage.dataUrl : '',
+          imageUrl: attachedImage ? attachedImage.dataUrl : '',
           imageName: attachedImage ? attachedImage.name : '',
-          userFile:
-            attachedImage && !isAttachedImage
-              ? {
-                  url: attachedImage.blobUrl || attachedImage.dataUrl,
-                  name: attachedImage.name || 'Attached File',
-                  size: attachedImage.size || '',
-                  fileType: attachedImage.fileType || 'file',
-                  mimeType: attachedImage.mimeType || '',
-                }
-              : null,
           created_at: new Date().toISOString(),
         };
         if (lastChatDataSnapshot) {
@@ -7546,8 +7142,6 @@ export function renderWindfaceDashboardHtml(): string {
         }
       }
 
-      window.isChatSendInFlight = true;
-      isChatSendInFlight = true;
       try {
         const payload = {
           text,
@@ -7559,33 +7153,15 @@ export function renderWindfaceDashboardHtml(): string {
           payload.imageDataUrl = attachedImage.dataUrl;
           payload.imageMimeType = attachedImage.mimeType;
           payload.imageName = attachedImage.name;
-          payload.fileType = attachedImage.fileType || 'image';
-          payload.fileSize = attachedImage.size || '';
-          if (attachedImage.textPreview) {
-            payload.textPreview = attachedImage.textPreview;
-          }
-          if (attachedImage.previewImageDataUrl) {
-            payload.previewImageDataUrl = attachedImage.previewImageDataUrl;
-          }
         }
         const res = await fetch('/api/dashboard/chat/send', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) {
-          const errBody = await res.json().catch(() => ({}));
-          throw new Error(errBody.error || 'Upload failed (' + res.status + ')');
-        }
         const data = await res.json();
         if (data.chatId) {
           activeChatId = Number(data.chatId);
-        }
-        if (data.fileUrl && attachedImage && attachedImage.name) {
-          localAttachmentObjectUrls.set(attachedImage.name, data.fileUrl);
-          if (optimisticUserPrompt && optimisticUserPrompt.userFile) {
-            optimisticUserPrompt.userFile.url = data.fileUrl;
-          }
         }
         if (isNudgeSubmission) {
           showToast('Saved to Nudges & running daily repetitive task!');
@@ -7593,17 +7169,12 @@ export function renderWindfaceDashboardHtml(): string {
         } else if (data.message && isBotSystemCommand) {
           showToast(data.message);
         }
-        isChatSendInFlight = false;
-        window.isChatSendInFlight = false;
         await pollChatState(activeChatId, false);
         if (attachedImage) {
           setTimeout(() => loadVaultDocuments(false), 3500);
         }
       } catch (err) {
-        isChatSendInFlight = false;
-        window.isChatSendInFlight = false;
-        optimisticUserPrompt = null;
-        showToast(err && err.message ? err.message : 'Failed to send message.');
+        showToast('Failed to send message.');
       }
     }
 
