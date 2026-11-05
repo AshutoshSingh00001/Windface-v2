@@ -3,14 +3,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const rawSupabaseUrl = (process.env.SUPABASE_URL || '').trim();
-const SUPABASE_URL = /^https?:\/\//i.test(rawSupabaseUrl)
-  ? rawSupabaseUrl
-  : 'https://yypetxdjvwmelsocgfec.supabase.co';
+const SUPABASE_URL =
+  /^https?:\/\//i.test(rawSupabaseUrl) && !rawSupabaseUrl.includes('yypetxdjvwmelsocgfec')
+    ? rawSupabaseUrl
+    : 'https://xjscwwacvabcvuphjxia.supabase.co';
 const rawSupabaseKey = (process.env.SUPABASE_KEY || '').trim();
 const SUPABASE_KEY =
-  rawSupabaseKey && !rawSupabaseKey.startsWith('your_')
+  rawSupabaseKey && !rawSupabaseKey.startsWith('your_') && !rawSupabaseKey.includes('yypetxdjvwmelsocgfec') && !rawSupabaseKey.includes('1pqgGTnDfizNsLXj2zB9fUgDZxkrsklQxzibWoYUBcc')
     ? rawSupabaseKey
-    : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5cGV0eGRqdndtZWxzb2NnZmVjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNzUwMjIsImV4cCI6MjEwNjg1MTAyMn0.1pqgGTnDfizNsLXj2zB9fUgDZxkrsklQxzibWoYUBcc';
+    : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhqc2N3d2FjdmFiY3Z1cGhqeGlhIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5Mzg5MDk3NCwiZXhwIjoyMTA5NDY2OTc0fQ.X1es8vUPJeR5tMHI7v5-HfjgZAsk_Xwe2pAEJHbQHYI';
 
 import { normalizeModelMessages } from './messages';
 import type { ModelMessage } from 'ai';

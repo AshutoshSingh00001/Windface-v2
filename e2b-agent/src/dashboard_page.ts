@@ -728,7 +728,7 @@ export function renderWindfaceDashboardHtml(): string {
                         <span class="text-[10px] text-zinc-400 group-hover:text-zinc-500 leading-tight">Ultra-cautious · Avoids risky tasks</span>
                       </div>
                     </div>
-                    <div id="stealth-mode-toggle-track" class="w-8 h-4.5 rounded-full bg-zinc-200 flex items-center p-0.5 transition-colors shrink-0">
+                    <div id="stealth-mode-toggle-track" class="w-8 h-[18px] rounded-full bg-zinc-200 flex items-center p-0.5 transition-colors shrink-0">
                       <div id="stealth-mode-toggle-thumb" class="w-3.5 h-3.5 rounded-full bg-white shadow-xs transition-transform duration-150 translate-x-0"></div>
                     </div>
                   </button>
@@ -2134,21 +2134,52 @@ export function renderWindfaceDashboardHtml(): string {
       }
 
       function flushList() {
-        if (currentList) {
+        if (currentList && currentList.length > 0) {
           blocks.push({ type: 'ul', items: currentList });
-          currentList = null;
         }
+        currentList = null;
+      }
+
+      function isRedundantInlineUpiLinkLine(lineStr) {
+        const lower = lineStr.toLowerCase();
+        if (
+          lower.includes('/pay?u=') ||
+          lower.includes('upi://pay') ||
+          lower.includes('tap to pay via upi') ||
+          lower.includes('tap to pay on mobile') ||
+          lower.includes('open in google pay') ||
+          lower.includes('open in phonepe') ||
+          lower.includes('open in paytm') ||
+          lower.includes('open in bhim')
+        ) {
+          return true;
+        }
+        return false;
       }
 
       for (const rawLine of lines) {
-        const line = rawLine.trim();
+        let line = rawLine.trim();
         if (!line) {
+          flushParagraph();
+          flushList();
+          continue;
+        }
+        // Skip redundant inline UPI payment buttons/links since the dedicated UPI QR card already provides them
+        if (isRedundantInlineUpiLinkLine(line)) {
+          continue;
+        }
+        // Clean trailing prompt text that introduces the removed inline payment buttons
+        line = line
+          .replace(/\\s*You can also tap below to pay directly in your UPI app:?\\s*/gi, ' ')
+          .trim();
+        if (!line || /^[-*_]{3,}$/.test(line)) {
           flushParagraph();
           flushList();
           continue;
         }
         const listMatch = line.match(/^[-*•]\\s+(.*)/);
         if (listMatch) {
+          if (isRedundantInlineUpiLinkLine(listMatch[1])) continue;
           flushParagraph();
           if (!currentList) currentList = [];
           currentList.push(listMatch[1]);
@@ -2156,6 +2187,7 @@ export function renderWindfaceDashboardHtml(): string {
         }
         const numListMatch = line.match(/^(\\d+)\\.\\s+(.*)/);
         if (numListMatch) {
+          if (isRedundantInlineUpiLinkLine(numListMatch[2])) continue;
           flushParagraph();
           if (!currentList) currentList = [];
           currentList.push(numListMatch[2]);
@@ -2206,98 +2238,7 @@ export function renderWindfaceDashboardHtml(): string {
           s = rebuilt;
         }
 
-        // 3. Restore link placeholders into sleek, interactive payment buttons or clean hyperlinks
-        if (linkReplacements.length > 0) {
-          s = s.replace(/___MD_LINK_TOKEN_(\\d+)___/g, function (_, idxStr) {
-            const entry = linkReplacements[Number(idxStr)];
-            if (!entry) return '';
-            const rawUrl = entry.url;
-            const safeUrl = escapeHtml(rawUrl);
-            const safeLabel = escapeHtml(entry.label);
-            const lowerUrl = rawUrl.toLowerCase();
-            const lowerLabel = entry.label.toLowerCase();
-            const isPayment =
-              lowerUrl.includes('/pay?') ||
-              lowerUrl.includes('upi:') ||
-              lowerUrl.includes('app=') ||
-              lowerLabel.includes('pay') ||
-              lowerLabel.includes('upi');
-
-            if (isPayment) {
-              if (lowerUrl.includes('gpay') || lowerLabel.includes('google pay')) {
-                return (
-                  '<a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto min-w-[210px] inline-flex items-center justify-between gap-3 px-3.5 py-2 my-0.5 rounded-2xl bg-white/90 hover:bg-white backdrop-blur-md border border-zinc-200/90 hover:border-pink-300 shadow-2xs hover:shadow-xs hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 group text-zinc-900 no-underline cursor-pointer select-none">' +
-                  '<div class="flex items-center gap-2.5 min-w-0">' +
-                  '<div class="w-8 h-8 rounded-xl bg-white border border-zinc-200/80 shadow-2xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">' +
-                  '<svg viewBox="0 0 24 24" class="w-4.5 h-4.5"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>' +
-                  '</div>' +
-                  '<div class="flex flex-col min-w-0 text-left">' +
-                  '<span class="text-xs font-bold text-zinc-900 group-hover:text-black leading-tight truncate">' + safeLabel + '</span>' +
-                  '<span class="text-[10px] font-medium text-zinc-400 group-hover:text-zinc-600 leading-tight">Google Pay UPI</span>' +
-                  '</div>' +
-                  '</div>' +
-                  '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#ff477e] group-hover:translate-x-0.5 transition-transform shrink-0">Pay <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>' +
-                  '</a>'
-                );
-              }
-              if (lowerUrl.includes('phonepe') || lowerLabel.includes('phonepe')) {
-                return (
-                  '<a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto min-w-[210px] inline-flex items-center justify-between gap-3 px-3.5 py-2 my-0.5 rounded-2xl bg-white/90 hover:bg-white backdrop-blur-md border border-zinc-200/90 hover:border-pink-300 shadow-2xs hover:shadow-xs hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 group text-zinc-900 no-underline cursor-pointer select-none">' +
-                  '<div class="flex items-center gap-2.5 min-w-0">' +
-                  '<div class="w-8 h-8 rounded-xl bg-white border border-zinc-200/80 shadow-2xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">' +
-                  '<svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="#5f259f"><path d="M10.206 9.941h2.949v4.692c-.402.201-.938.268-1.34.268-1.072 0-1.609-.536-1.609-1.743V9.941zm13.47 4.816c-1.523 6.449-7.985 10.442-14.433 8.919C2.794 22.154-1.199 15.691.324 9.243 1.847 2.794 8.309-1.199 14.757.324c6.449 1.523 10.442 7.985 8.919 14.433zm-6.231-5.888a.887.887 0 0 0-.871-.871h-1.609l-3.686-4.222c-.335-.402-.871-.536-1.407-.402l-1.274.401c-.201.067-.268.335-.134.469l4.021 3.82H6.386c-.201 0-.335.134-.335.335v.67c0 .469.402.871.871.871h.938v3.217c0 2.413 1.273 3.82 3.418 3.82.67 0 1.206-.067 1.877-.335v2.145c0 .603.469 1.072 1.072 1.072h.938a.432.432 0 0 0 .402-.402V9.874h1.542c.201 0 .335-.134.335-.335v-.67z"/></svg>' +
-                  '</div>' +
-                  '<div class="flex flex-col min-w-0 text-left">' +
-                  '<span class="text-xs font-bold text-zinc-900 group-hover:text-black leading-tight truncate">' + safeLabel + '</span>' +
-                  '<span class="text-[10px] font-medium text-zinc-400 group-hover:text-zinc-600 leading-tight">PhonePe UPI</span>' +
-                  '</div>' +
-                  '</div>' +
-                  '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#ff477e] group-hover:translate-x-0.5 transition-transform shrink-0">Pay <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>' +
-                  '</a>'
-                );
-              }
-              if (lowerUrl.includes('paytm') || lowerLabel.includes('paytm')) {
-                return (
-                  '<a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto min-w-[210px] inline-flex items-center justify-between gap-3 px-3.5 py-2 my-0.5 rounded-2xl bg-white/90 hover:bg-white backdrop-blur-md border border-zinc-200/90 hover:border-pink-300 shadow-2xs hover:shadow-xs hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 group text-zinc-900 no-underline cursor-pointer select-none">' +
-                  '<div class="flex items-center gap-2.5 min-w-0">' +
-                  '<div class="w-8 h-8 rounded-xl bg-[#002970] shadow-2xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">' +
-                  '<svg viewBox="0 0 32 32" class="w-5.5 h-5.5"><text x="3" y="19" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="10" fill="#FFFFFF">Pay</text><text x="19" y="19" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="10" fill="#00BAF2">tm</text></svg>' +
-                  '</div>' +
-                  '<div class="flex flex-col min-w-0 text-left">' +
-                  '<span class="text-xs font-bold text-zinc-900 group-hover:text-black leading-tight truncate">' + safeLabel + '</span>' +
-                  '<span class="text-[10px] font-medium text-zinc-400 group-hover:text-zinc-600 leading-tight">Paytm UPI &amp; Wallet</span>' +
-                  '</div>' +
-                  '</div>' +
-                  '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#ff477e] group-hover:translate-x-0.5 transition-transform shrink-0">Pay <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>' +
-                  '</a>'
-                );
-              }
-              return (
-                '<a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto min-w-[210px] inline-flex items-center justify-between gap-3 px-3.5 py-2 my-0.5 rounded-2xl bg-white/90 hover:bg-white backdrop-blur-md border border-zinc-200/90 hover:border-emerald-300 shadow-2xs hover:shadow-xs hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 group text-zinc-900 no-underline cursor-pointer select-none">' +
-                '<div class="flex items-center gap-2.5 min-w-0">' +
-                '<div class="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/80 shadow-2xs flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">' +
-                '<svg viewBox="0 0 32 32" class="w-4.5 h-4.5" fill="none"><path d="M15 7l7 9-7 9" stroke="#009746" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 7l7 9-7 9" stroke="#F47920" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-                '</div>' +
-                '<div class="flex flex-col min-w-0 text-left">' +
-                '<span class="text-xs font-bold text-zinc-900 group-hover:text-black leading-tight truncate">' + safeLabel + '</span>' +
-                '<span class="text-[10px] font-medium text-emerald-600 leading-tight">Any UPI / BHIM App</span>' +
-                '</div>' +
-                '</div>' +
-                '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 group-hover:text-[#ff477e] group-hover:translate-x-0.5 transition-transform shrink-0">Open <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>' +
-                '</a>'
-              );
-            }
-
-            return (
-              '<a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-[#ff477e] hover:text-[#e6396d] underline decoration-[#ff477e]/30 hover:decoration-[#ff477e] transition-colors break-words">' +
-              '<span>' + safeLabel + '</span>' +
-              '<svg class="w-3 h-3 text-[#ff477e]/70 shrink-0 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>' +
-              '</a>'
-            );
-          });
-        }
-
-        // 4. Auto-linkify any standalone bare URLs so raw long URLs never spill into text unformatted
+        // 3. Auto-linkify any standalone bare URLs BEFORE restoring markdown link tokens so href attributes are never corrupted
         s = s.replace(/(^|[^"'>])(https?:\\/\\/[^\\s<"']+)/g, function (fullMatch, prefix, rawUrl) {
           const safeUrl = escapeHtml(rawUrl);
           let displayUrl = rawUrl;
@@ -2316,32 +2257,32 @@ export function renderWindfaceDashboardHtml(): string {
           );
         });
 
+        // 4. Restore markdown link placeholders as clean inline hyperlinks
+        if (linkReplacements.length > 0) {
+          s = s.replace(/___MD_LINK_TOKEN_(\\d+)___/g, function (_, idxStr) {
+            const entry = linkReplacements[Number(idxStr)];
+            if (!entry) return '';
+            const safeUrl = escapeHtml(entry.url);
+            const safeLabel = escapeHtml(entry.label);
+            return (
+              '<a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-[#ff477e] hover:text-[#e6396d] underline decoration-[#ff477e]/30 hover:decoration-[#ff477e] transition-colors break-words">' +
+              '<span>' + safeLabel + '</span>' +
+              '<svg class="w-3 h-3 text-[#ff477e]/70 shrink-0 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>' +
+              '</a>'
+            );
+          });
+        }
+
         return s;
       }
 
       return blocks
         .map((b) => {
           if (b.type === 'ul') {
-            const hasButtonLinks = b.items.some((it) =>
-              /\\[([^\\]]+)\\]\\(((?:https?:\\/\\/|upi:)[^\\s)]+)\\)/.test(it)
-            );
             return (
-              '<ul class="' +
-              (hasButtonLinks ? 'pl-0 list-none grid grid-cols-1 sm:grid-cols-2 gap-2.5 my-2.5 max-w-xl' : 'space-y-1.5 my-2 pl-4 list-disc marker:text-[#ff477e]') +
-              ' text-zinc-900">' +
+              '<ul class="space-y-1.5 my-2 pl-4 list-disc marker:text-[#ff477e] text-zinc-900">' +
               b.items
-                .map((it) => {
-                  const isBtn = /^\s*\\[([^\\]]+)\\]\\(((?:https?:\\/\\/|upi:)[^\\s)]+)\\)\s*$/.test(it);
-                  return (
-                    '<li class="' +
-                    (isBtn
-                      ? 'list-none m-0 p-0 flex min-w-0'
-                      : 'leading-relaxed break-words') +
-                    '">' +
-                    inlineFormat(it) +
-                    '</li>'
-                  );
-                })
+                .map((it) => '<li class="leading-relaxed break-words">' + inlineFormat(it) + '</li>')
                 .join('') +
               '</ul>'
             );
@@ -6414,8 +6355,8 @@ export function renderWindfaceDashboardHtml(): string {
       }
       if (track) {
         track.className = active
-          ? 'w-8 h-4.5 rounded-full bg-[#ff477e] flex items-center p-0.5 transition-colors shrink-0'
-          : 'w-8 h-4.5 rounded-full bg-zinc-200 flex items-center p-0.5 transition-colors shrink-0';
+          ? 'w-8 h-[18px] rounded-full bg-[#ff477e] flex items-center p-0.5 transition-colors shrink-0'
+          : 'w-8 h-[18px] rounded-full bg-zinc-200 flex items-center p-0.5 transition-colors shrink-0';
       }
       if (thumb) {
         thumb.className = active

@@ -113,7 +113,7 @@
       "status": "connected",
       "actionCount": 3,
       "connectedAccount": "gmail_ailuro-dap",
-      "connectedAt": "2026-10-30T04:42:47.875Z",
+      "connectedAt": "2026-11-05T17:19:48.231Z",
       "accessTokenPreview": "composio_gmail_ailuro",
       "connectedAccountId": "gmail_ailuro-dap"
     },
@@ -227,18 +227,17 @@
       "authMode": "OAUTH2",
       "iconUrl": "https://cdn.simpleicons.org/youtube",
       "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=youtube.com&sz=128",
-      "description": "Search YouTube videos, inspect channel analytics, manage playlists, and retrieve video captions.",
+      "description": "Upload videos to your YouTube channel, update video titles/descriptions/thumbnails, search videos, inspect channel analytics, and manage playlists.",
       "scopes": [
+        "youtube.upload",
+        "youtube",
+        "youtube.force-ssl",
         "youtube.readonly",
-        "youtube.force-ssl"
+        "youtubepartner"
       ],
       "authUrl": "https://accounts.google.com/o/oauth2/v2/auth",
-      "status": "connected",
-      "actionCount": 2,
-      "connectedAccount": "youtube_getter-ila",
-      "connectedAt": "2026-10-30T04:42:47.923Z",
-      "accessTokenPreview": "composio_youtube_gett",
-      "connectedAccountId": "youtube_getter-ila"
+      "status": "disconnected",
+      "actionCount": 6
     },
     {
       "id": "github",
@@ -5875,7 +5874,7 @@
       "aiGeneratedTitle": true,
       "preview": "❓ Ready to recharge ₹200 for Jio number 8507979032 (30 GB Data Pack, 28 day",
       "tag": "Commerce",
-      "messageCount": 3,
+      "messageCount": 4,
       "createdAt": "2026-10-27T14:59:47.439Z",
       "updatedAt": "2026-10-30T14:02:24.681394+00:00",
       "pinned": false,

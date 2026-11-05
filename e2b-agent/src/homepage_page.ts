@@ -163,6 +163,8 @@ export function renderWindfaceHomepageHtml(): string {
     html {
       scroll-behavior: smooth;
       font-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
+      overflow-x: hidden;
+      max-width: 100%;
     }
 
     body {
@@ -171,6 +173,16 @@ export function renderWindfaceHomepageHtml(): string {
       color: var(--foreground);
       font-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
 
     .font-display {
@@ -224,10 +236,10 @@ export function renderWindfaceHomepageHtml(): string {
   </style>
 </head>
 <body>
-  <div class="min-h-screen bg-background text-foreground">
+  <div class="min-h-screen w-full overflow-x-hidden bg-background text-foreground">
     <!-- Nav -->
     <header class="sticky top-0 z-30 border-b border-border/60 bg-background/70 backdrop-blur">
-      <div class="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+      <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4">
         <a href="/" class="flex items-center gap-2.5">
           <span class="grid h-9 w-9 aspect-square shrink-0 place-items-center overflow-hidden rounded-[8px] bg-primary">
             <img src="/assets/aistudio/bgrvl__1__91c6b4d1.png" alt="Windface logo" class="h-8 w-8 aspect-square object-contain" />
@@ -240,28 +252,28 @@ export function renderWindfaceHomepageHtml(): string {
           <a href="#privacy" class="hover:text-foreground">Privacy</a>
           <a href="#integrations" class="hover:text-foreground">Integrations</a>
         </nav>
-        <a href="/dashboard" class="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">Get started</a>
+        <a href="/dashboard" class="rounded-full bg-primary px-4 py-2 text-xs sm:px-5 sm:text-sm font-semibold text-primary-foreground hover:opacity-90">Get started</a>
       </div>
     </header>
 
     <!-- Hero -->
     <section id="start" class="relative overflow-hidden">
       <div class="absolute inset-0 bg-hero"></div>
-      <div class="relative mx-auto max-w-7xl px-6 pb-24 pt-20 text-center md:pt-28">
-        <h1 class="mx-auto max-w-4xl font-display text-6xl leading-[0.95] tracking-tight md:text-8xl">
+      <div class="relative mx-auto max-w-7xl px-4 pb-16 pt-14 text-center sm:px-6 md:pb-24 md:pt-28">
+        <h1 class="mx-auto max-w-4xl font-display text-5xl leading-[0.96] tracking-tight sm:text-6xl md:text-8xl">
           Say it. <em class="text-lavender-ink">Windface</em> gets it done.
         </h1>
-        <p class="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground md:text-xl">
+        <p class="mx-auto mt-4 sm:mt-6 max-w-2xl text-base text-muted-foreground sm:text-lg md:text-xl">
           One AI agent for every Indian app — groceries, trains, cabs, hotels and bills. You talk, it orders, you pay with one tap.
         </p>
 
         <!-- Composer -->
-        <div class="mt-12">
+        <div class="mt-8 sm:mt-12">
           <div class="mx-auto w-full max-w-3xl">
             <form
               id="homepage-composer-form"
               onsubmit="handleHomepageComposerSubmit(event)"
-              class="rounded-3xl border border-border bg-card p-4 shadow-composer"
+              class="rounded-3xl border border-border bg-card p-3 sm:p-4 shadow-composer"
             >
               <textarea
                 id="homepage-composer-input"
@@ -269,17 +281,17 @@ export function renderWindfaceHomepageHtml(): string {
                 oninput="handleHomepageInputChanged()"
                 onkeydown="handleHomepageKeydown(event)"
                 placeholder="Ask Windface a task, or attach an ID document to save to Vault..."
-                class="w-full resize-none bg-transparent px-2 pt-1 text-lg text-foreground outline-none placeholder:text-muted-foreground"
+                class="w-full resize-none bg-transparent px-1.5 pt-1 text-base sm:px-2 sm:text-lg text-foreground outline-none placeholder:text-muted-foreground"
               ></textarea>
               <div class="mt-2 flex items-center justify-between">
                 <button
                   type="button"
                   onclick="window.location.href='/dashboard'"
                   aria-label="Attach"
-                  class="grid h-10 w-10 place-items-center rounded-full border border-border text-foreground hover:bg-muted cursor-pointer"
+                  class="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full border border-border text-foreground hover:bg-muted cursor-pointer"
                 >
                   <!-- Plus -->
-                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg class="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M5 12h14"/><path d="M12 5v14"/>
                   </svg>
                 </button>
@@ -288,10 +300,10 @@ export function renderWindfaceHomepageHtml(): string {
                     type="button"
                     onclick="window.location.href='/dashboard'"
                     aria-label="Voice"
-                    class="grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:bg-muted cursor-pointer"
+                    class="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full text-muted-foreground hover:bg-muted cursor-pointer"
                   >
                     <!-- Mic -->
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg class="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
                       <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
                       <line x1="12" x2="12" y1="19" y2="22"/>
@@ -302,27 +314,27 @@ export function renderWindfaceHomepageHtml(): string {
                     type="submit"
                     aria-label="Send"
                     disabled
-                    class="grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-40 cursor-pointer"
+                    class="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-40 cursor-pointer"
                   >
                     <!-- ArrowUp -->
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg class="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>
                     </svg>
                   </button>
                 </div>
               </div>
             </form>
-            <div class="mt-5 flex flex-wrap justify-center gap-2">
-              <button type="button" onclick="setHomepageSuggestion('Order 2L Amul milk on Blinkit')" class="rounded-full border border-border bg-card/70 px-4 py-2 text-sm text-foreground backdrop-blur transition hover:bg-card cursor-pointer">
+            <div class="mt-4 sm:mt-5 flex flex-wrap justify-center gap-1.5 sm:gap-2">
+              <button type="button" onclick="setHomepageSuggestion('Order 2L Amul milk on Blinkit')" class="rounded-full border border-border bg-card/70 px-3.5 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm text-foreground backdrop-blur transition hover:bg-card cursor-pointer">
                 Order 2L Amul milk on Blinkit
               </button>
-              <button type="button" onclick="setHomepageSuggestion('Book Tatkal to Lucknow on ConfirmTkt')" class="rounded-full border border-border bg-card/70 px-4 py-2 text-sm text-foreground backdrop-blur transition hover:bg-card cursor-pointer">
+              <button type="button" onclick="setHomepageSuggestion('Book Tatkal to Lucknow on ConfirmTkt')" class="rounded-full border border-border bg-card/70 px-3.5 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm text-foreground backdrop-blur transition hover:bg-card cursor-pointer">
                 Book Tatkal to Lucknow on ConfirmTkt
               </button>
-              <button type="button" onclick="setHomepageSuggestion('Rapido bike to office at 9:30')" class="rounded-full border border-border bg-card/70 px-4 py-2 text-sm text-foreground backdrop-blur transition hover:bg-card cursor-pointer">
+              <button type="button" onclick="setHomepageSuggestion('Rapido bike to office at 9:30')" class="rounded-full border border-border bg-card/70 px-3.5 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm text-foreground backdrop-blur transition hover:bg-card cursor-pointer">
                 Rapido bike to office at 9:30
               </button>
-              <button type="button" onclick="setHomepageSuggestion('Recharge my Jio ₹299 plan')" class="rounded-full border border-border bg-card/70 px-4 py-2 text-sm text-foreground backdrop-blur transition hover:bg-card cursor-pointer">
+              <button type="button" onclick="setHomepageSuggestion('Recharge my Jio ₹299 plan')" class="rounded-full border border-border bg-card/70 px-3.5 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm text-foreground backdrop-blur transition hover:bg-card cursor-pointer">
                 Recharge my Jio ₹299 plan
               </button>
             </div>
@@ -332,9 +344,9 @@ export function renderWindfaceHomepageHtml(): string {
     </section>
 
     <!-- Marquee / Wave Motion Path -->
-    <section id="apps" class="relative overflow-hidden border-y border-border bg-card py-16 md:py-24">
-      <p class="mb-4 text-center text-sm font-medium uppercase tracking-widest text-muted-foreground">Works on the apps you already use</p>
-      <div id="homepage-wave-stage" class="relative mx-auto h-[230px] w-full max-w-[1600px] overflow-hidden md:h-[300px]">
+    <section id="apps" class="relative overflow-hidden border-y border-border bg-card py-12 md:py-24">
+      <p class="mb-2 sm:mb-4 px-4 text-center text-xs sm:text-sm font-medium uppercase tracking-widest text-muted-foreground">Works on the apps you already use</p>
+      <div id="homepage-wave-stage" class="relative mx-auto h-[190px] w-full max-w-[1600px] overflow-hidden sm:h-[230px] md:h-[300px]">
         <!-- Invisible SVG Wave Motion Path (no visible line drawn) -->
         <svg id="apps-wave-svg" class="pointer-events-none absolute inset-0 h-full w-full opacity-0" viewBox="0 0 1440 300" preserveAspectRatio="none" aria-hidden="true">
           <path
@@ -349,40 +361,40 @@ export function renderWindfaceHomepageHtml(): string {
         <div id="homepage-marquee-track" class="relative h-full w-full"></div>
 
         <!-- Soft Left/Right Edge Fade -->
-        <div class="pointer-events-none absolute inset-y-0 left-0 z-20 w-12 bg-gradient-to-r from-card to-transparent md:w-24"></div>
-        <div class="pointer-events-none absolute inset-y-0 right-0 z-20 w-12 bg-gradient-to-l from-card to-transparent md:w-24"></div>
+        <div class="pointer-events-none absolute inset-y-0 left-0 z-20 w-8 bg-gradient-to-r from-card to-transparent sm:w-12 md:w-24"></div>
+        <div class="pointer-events-none absolute inset-y-0 right-0 z-20 w-8 bg-gradient-to-l from-card to-transparent sm:w-12 md:w-24"></div>
       </div>
     </section>
 
     <!-- Pillars -->
-    <section class="mx-auto max-w-7xl px-6 py-24">
-      <h2 class="max-w-3xl font-display text-5xl leading-tight md:text-6xl">
+    <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 md:py-24">
+      <h2 class="max-w-3xl font-display text-4xl leading-tight sm:text-5xl md:text-6xl">
         A friend who knows you <em class="text-muted-foreground">— and your taste.</em>
       </h2>
 
       <!-- Compact 2-Column Feature Showcases (UPI 1-Tap Checkout + Automatic COD) -->
-      <div class="mt-12 grid gap-6 lg:grid-cols-2 items-stretch">
+      <div class="mt-8 sm:mt-12 grid grid-cols-1 gap-6 lg:grid-cols-2 items-stretch">
 
         <!-- FEATURE 1: INSTANT UPI CHECKOUT -->
-        <div class="rounded-3xl border border-border bg-card p-5 sm:p-6 flex flex-col justify-between">
+        <div class="min-w-0 w-full overflow-hidden rounded-3xl border border-border bg-card p-4 sm:p-6 flex flex-col justify-between">
           <!-- Editorial Card Header + App Logo Switcher -->
-          <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
-            <div>
+          <div class="mb-4 sm:mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
               <span class="text-xs uppercase tracking-widest text-muted-foreground">Instant UPI Checkout</span>
               <h3 class="mt-1 font-display text-3xl leading-tight md:text-4xl">
                 One tap on your phone <em class="text-muted-foreground">— when the cart is ready.</em>
               </h3>
             </div>
-            <div class="inline-flex items-center gap-1 rounded-xl bg-muted/70 border border-border p-1 shrink-0" id="agent-mockup-tabs" style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif;">
-              <button type="button" onclick="setAgentMockupScenario(0)" class="mockup-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all cursor-pointer">
+            <div class="inline-flex items-center gap-1 rounded-xl bg-muted/70 border border-border p-1 shrink-0 max-w-full overflow-x-auto no-scrollbar" id="agent-mockup-tabs" style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif;">
+              <button type="button" onclick="setAgentMockupScenario(0)" class="mockup-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all cursor-pointer shrink-0">
                 <img src="https://www.google.com/s2/favicons?sz=64&amp;domain=blinkit.com" alt="" class="w-3.5 h-3.5 rounded-xs object-contain" />
                 <span>Blinkit</span>
               </button>
-              <button type="button" onclick="setAgentMockupScenario(1)" class="mockup-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer">
+              <button type="button" onclick="setAgentMockupScenario(1)" class="mockup-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer shrink-0">
                 <img src="https://www.google.com/s2/favicons?sz=64&amp;domain=dominos.co.in" alt="" class="w-3.5 h-3.5 rounded-xs object-contain" />
                 <span>Domino&apos;s</span>
               </button>
-              <button type="button" onclick="setAgentMockupScenario(2)" class="mockup-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer">
+              <button type="button" onclick="setAgentMockupScenario(2)" class="mockup-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer shrink-0">
                 <img src="https://www.google.com/s2/favicons?sz=64&amp;domain=confirmtkt.com" alt="" class="w-3.5 h-3.5 rounded-xs object-contain" />
                 <span>ConfirmTkt</span>
               </button>
@@ -390,15 +402,15 @@ export function renderWindfaceHomepageHtml(): string {
           </div>
 
           <!-- Authentic Windface Chat Stream Viewport -->
-          <div class="flex-1 rounded-2xl border border-zinc-200/90 bg-[#F4F4F5] p-4 flex flex-col justify-between space-y-3 text-zinc-900" style="font-family: 'Plus Jakarta Sans', 'Manrope', system-ui, sans-serif;">
-            <div class="space-y-3">
+          <div class="flex-1 min-w-0 w-full overflow-hidden rounded-2xl border border-zinc-200/90 bg-[#F4F4F5] p-3 sm:p-4 flex flex-col justify-between space-y-3 text-zinc-900" style="font-family: 'Plus Jakarta Sans', 'Manrope', system-ui, sans-serif;">
+            <div class="space-y-3 min-w-0 w-full">
               <!-- User Message Bubble -->
-              <div class="flex flex-col items-end">
-                <div class="max-w-[92%] px-3.5 py-2 rounded-2xl rounded-tr-xs bg-white text-zinc-900 border border-zinc-200/90 shadow-2xs relative">
+              <div class="flex flex-col items-end min-w-0">
+                <div class="max-w-[92%] px-3 sm:px-3.5 py-2 rounded-2xl rounded-tr-xs bg-white text-zinc-900 border border-zinc-200/90 shadow-2xs relative break-words">
                   <div class="absolute -top-2 -left-1.5 z-10">
                     <span class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-white text-zinc-900 border border-zinc-200 text-[10px] shadow-2xs font-semibold">👍</span>
                   </div>
-                  <div id="mockup-user-prompt" class="text-xs leading-relaxed text-zinc-900">
+                  <div id="mockup-user-prompt" class="text-xs leading-relaxed text-zinc-900 break-words">
                     Order my usual 2L Amul milk and brown bread on Blinkit, deliver home.
                   </div>
                 </div>
@@ -406,14 +418,14 @@ export function renderWindfaceHomepageHtml(): string {
               </div>
 
               <!-- Assistant Turn -->
-              <div class="flex flex-col items-start space-y-2">
+              <div class="flex flex-col items-start space-y-2 min-w-0 w-full">
                 <!-- Collapsible Steps Pill (Exact replica of renderCollapsibleStepsPill) -->
-                <button type="button" onclick="toggleUpiStepsDrawer()" class="group inline-flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 border border-[#ff477e] ring-2 ring-[#ff477e]/15 shadow-2xs text-xs font-medium text-zinc-700 transition-all cursor-pointer text-left max-w-full">
-                  <div class="flex items-center gap-2 min-w-0">
+                <button type="button" onclick="toggleUpiStepsDrawer()" class="group flex w-full max-w-full overflow-hidden items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 border border-[#ff477e] ring-2 ring-[#ff477e]/15 shadow-2xs text-xs font-medium text-zinc-700 transition-all cursor-pointer text-left">
+                  <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                    <span id="mockup-steps-count" class="font-semibold text-zinc-900 shrink-0 font-mono">4 actions taken</span>
+                    <span id="mockup-steps-count" class="font-semibold text-zinc-900 shrink-0 font-mono text-[11px] sm:text-xs">4 actions taken</span>
                     <span class="text-zinc-300 shrink-0">·</span>
-                    <span id="mockup-steps-trail" class="truncate max-w-[165px] sm:max-w-[220px] text-zinc-500">Opened blinkit.com · Captured UPI QR</span>
+                    <span id="mockup-steps-trail" class="truncate min-w-0 flex-1 text-zinc-500 text-[11px] sm:text-xs">Opened blinkit.com · Captured UPI QR</span>
                   </div>
                   <div class="flex items-center gap-1 shrink-0 pl-1">
                     <span id="mockup-steps-toggle-label" class="text-[11px] font-semibold text-[#ff477e] group-hover:underline">View</span>
@@ -427,25 +439,25 @@ export function renderWindfaceHomepageHtml(): string {
                 </div>
 
                 <!-- Assistant Summary Text -->
-                <div id="mockup-assistant-text" class="text-xs text-zinc-900 leading-relaxed">
+                <div id="mockup-assistant-text" class="text-xs text-zinc-900 leading-relaxed break-words w-full">
                   I opened Blinkit, restored your saved session for <strong>Flat 402, Indiranagar</strong>, and added <strong>4 × Amul Taaza Milk (500ml)</strong> and <strong>1 × Harvest Gold Atta Bread</strong>. Your UPI Payment QR is ready below:
                 </div>
 
                 <!-- Authentic UPI Payment QR Card -->
-                <div class="w-full p-3.5 rounded-2xl bg-white/95 border border-zinc-200/90 shadow-xs space-y-2.5 text-zinc-900">
+                <div class="w-full min-w-0 overflow-hidden p-3 sm:p-3.5 rounded-2xl bg-white/95 border border-zinc-200/90 shadow-xs space-y-2.5 text-zinc-900">
                   <div class="flex items-center justify-between border-b border-zinc-200/80 pb-2">
                     <span class="text-xs font-bold text-zinc-900">UPI Payment QR</span>
                     <span id="mockup-qr-top-amount" class="text-xs font-bold text-[#ff477e] font-mono">₹163.00</span>
                   </div>
 
                   <!-- Side-by-side QR + Payee Details -->
-                  <div class="flex items-center gap-3">
-                    <div id="mockup-qr-box" class="w-24 h-24 shrink-0 rounded-xl border border-zinc-200/80 p-1.5 bg-white shadow-2xs">
+                  <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <div id="mockup-qr-box" class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl border border-zinc-200/80 p-1.5 bg-white shadow-2xs">
                     </div>
-                    <div class="flex-1 min-w-0 text-xs space-y-1 bg-zinc-50/90 p-2.5 rounded-xl border border-zinc-200/80 break-words">
+                    <div class="flex-1 min-w-0 text-[11px] sm:text-xs space-y-1 bg-zinc-50/90 p-2 sm:p-2.5 rounded-xl border border-zinc-200/80 overflow-hidden">
                       <div class="truncate"><span class="font-semibold text-zinc-600">Payee:</span> <span id="mockup-qr-payee">Blinkit Commerce Pvt Ltd</span></div>
                       <div class="font-mono truncate"><span class="font-semibold text-zinc-600 font-sans">UPI ID:</span> <span id="mockup-qr-vpa">blinkit.payu@axisbank</span></div>
-                      <div class="font-mono"><span class="font-semibold text-zinc-600 font-sans">Amount:</span> <span id="mockup-qr-amount">₹163.00</span></div>
+                      <div class="font-mono truncate"><span class="font-semibold text-zinc-600 font-sans">Amount:</span> <span id="mockup-qr-amount">₹163.00</span></div>
                     </div>
                   </div>
 
@@ -455,11 +467,11 @@ export function renderWindfaceHomepageHtml(): string {
                       <svg class="w-3.5 h-3.5 shrink-0 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 3L6 13h6l-1.5 8L18 11h-6l1.5-8z"/></svg>
                       <span>Tap to Pay with Any UPI App</span>
                     </a>
-                    <a href="/dashboard" class="text-center py-1.5 px-2.5 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200/90 text-zinc-800 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all">
+                    <a href="/dashboard" class="text-center py-1.5 px-2 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200/90 text-zinc-800 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all">
                       <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 10.04 0 12s.45 3.82 1.25 5.42l4.03-3.15Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98Z"/></svg>
                       <span>Google Pay</span>
                     </a>
-                    <a href="/dashboard" class="text-center py-1.5 px-2.5 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200/90 text-zinc-800 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all">
+                    <a href="/dashboard" class="text-center py-1.5 px-2 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200/90 text-zinc-800 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all">
                       <svg class="w-3.5 h-3.5 shrink-0 rounded-full" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#ffffff"/><path fill="#5F259F" d="M10.206 9.941h2.949v4.692c-.402.201-.938.268-1.34.268-1.072 0-1.609-.536-1.609-1.743V9.941zm13.47 4.816c-1.523 6.449-7.985 10.442-14.433 8.919C2.794 22.154-1.199 15.691.324 9.243C1.847 2.794 8.309-1.199 14.757.324c6.449 1.523 10.442 7.985 8.919 14.433m-6.231-5.888a.887.887 0 0 0-.871-.871h-1.609l-3.686-4.222c-.335-.402-.871-.536-1.407-.402l-1.274.401c-.201.067-.268.335-.134.469l4.021 3.82H6.386c-.201 0-.335.134-.335.335v.67c0 .469.402.871.871.871h.938v3.217c0 2.413 1.273 3.82 3.418 3.82.67 0 1.206-.067 1.877-.335v2.145c0 .603.469 1.072 1.072 1.072h.938a.432.432 0 0 0 .402-.402V9.874h1.542c.201 0 .335-.134.335-.335v-.67z"/></svg>
                       <span>PhonePe</span>
                     </a>
@@ -480,25 +492,25 @@ export function renderWindfaceHomepageHtml(): string {
         </div>
 
         <!-- FEATURE 2: AUTOMATIC CASH ON DELIVERY (COD) -->
-        <div id="cod-dashboard-mockup" class="rounded-3xl border border-border bg-card p-5 sm:p-6 flex flex-col justify-between">
+        <div id="cod-dashboard-mockup" class="min-w-0 w-full overflow-hidden rounded-3xl border border-border bg-card p-4 sm:p-6 flex flex-col justify-between">
           <!-- Editorial Card Header + App Logo Switcher -->
-          <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
-            <div>
+          <div class="mb-4 sm:mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
               <span class="text-xs uppercase tracking-widest text-muted-foreground">Cash on Delivery</span>
               <h3 class="mt-1 font-display text-3xl leading-tight md:text-4xl">
                 Or just say “COD” <em class="text-muted-foreground">— and it orders for you.</em>
               </h3>
             </div>
-            <div class="inline-flex items-center gap-1 rounded-xl bg-muted/70 border border-border p-1 shrink-0" id="cod-mockup-tabs" style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif;">
-              <button type="button" onclick="setCodMockupScenario(0)" class="cod-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all cursor-pointer">
+            <div class="inline-flex items-center gap-1 rounded-xl bg-muted/70 border border-border p-1 shrink-0 max-w-full overflow-x-auto no-scrollbar" id="cod-mockup-tabs" style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif;">
+              <button type="button" onclick="setCodMockupScenario(0)" class="cod-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all cursor-pointer shrink-0">
                 <img src="https://www.google.com/s2/favicons?sz=64&amp;domain=blinkit.com" alt="" class="w-3.5 h-3.5 rounded-xs object-contain" />
                 <span>Blinkit</span>
               </button>
-              <button type="button" onclick="setCodMockupScenario(1)" class="cod-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer">
+              <button type="button" onclick="setCodMockupScenario(1)" class="cod-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer shrink-0">
                 <img src="https://www.google.com/s2/favicons?sz=64&amp;domain=dominos.co.in" alt="" class="w-3.5 h-3.5 rounded-xs object-contain" />
                 <span>Domino&apos;s</span>
               </button>
-              <button type="button" onclick="setCodMockupScenario(2)" class="cod-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer">
+              <button type="button" onclick="setCodMockupScenario(2)" class="cod-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer shrink-0">
                 <img src="https://www.google.com/s2/favicons?sz=64&amp;domain=amazon.in" alt="" class="w-3.5 h-3.5 rounded-xs object-contain" />
                 <span>Amazon</span>
               </button>
@@ -506,15 +518,15 @@ export function renderWindfaceHomepageHtml(): string {
           </div>
 
           <!-- Authentic Windface Chat Stream Viewport -->
-          <div class="flex-1 rounded-2xl border border-zinc-200/90 bg-[#F4F4F5] p-4 flex flex-col justify-between space-y-3 text-zinc-900" style="font-family: 'Plus Jakarta Sans', 'Manrope', system-ui, sans-serif;">
-            <div class="space-y-3">
+          <div class="flex-1 min-w-0 w-full overflow-hidden rounded-2xl border border-zinc-200/90 bg-[#F4F4F5] p-3 sm:p-4 flex flex-col justify-between space-y-3 text-zinc-900" style="font-family: 'Plus Jakarta Sans', 'Manrope', system-ui, sans-serif;">
+            <div class="space-y-3 min-w-0 w-full">
               <!-- User Message Bubble (Plain text COD prompt) -->
-              <div class="flex flex-col items-end">
-                <div class="max-w-[92%] px-3.5 py-2 rounded-2xl rounded-tr-xs bg-white text-zinc-900 border border-zinc-200/90 shadow-2xs relative">
+              <div class="flex flex-col items-end min-w-0">
+                <div class="max-w-[92%] px-3 sm:px-3.5 py-2 rounded-2xl rounded-tr-xs bg-white text-zinc-900 border border-zinc-200/90 shadow-2xs relative break-words">
                   <div class="absolute -top-2 -left-1.5 z-10">
                     <span class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-white text-zinc-900 border border-zinc-200 text-[10px] shadow-2xs font-semibold">👍</span>
                   </div>
-                  <div id="cod-mockup-user-prompt" class="text-xs leading-relaxed text-zinc-900">
+                  <div id="cod-mockup-user-prompt" class="text-xs leading-relaxed text-zinc-900 break-words">
                     Order my usual 2L Amul milk and brown bread on Blinkit with COD, deliver home.
                   </div>
                 </div>
@@ -522,14 +534,14 @@ export function renderWindfaceHomepageHtml(): string {
               </div>
 
               <!-- Assistant Turn -->
-              <div class="flex flex-col items-start space-y-2 w-full">
+              <div class="flex flex-col items-start space-y-2 min-w-0 w-full">
                 <!-- Collapsible Steps Pill (Exact replica of renderCollapsibleStepsPill) -->
-                <button type="button" onclick="toggleCodStepsDrawer()" class="group inline-flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 border border-[#ff477e] ring-2 ring-[#ff477e]/15 shadow-2xs text-xs font-medium text-zinc-700 transition-all cursor-pointer text-left max-w-full">
-                  <div class="flex items-center gap-2 min-w-0">
+                <button type="button" onclick="toggleCodStepsDrawer()" class="group flex w-full max-w-full overflow-hidden items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 border border-[#ff477e] ring-2 ring-[#ff477e]/15 shadow-2xs text-xs font-medium text-zinc-700 transition-all cursor-pointer text-left">
+                  <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                    <span id="cod-mockup-steps-count" class="font-semibold text-zinc-900 shrink-0 font-mono">4 actions taken</span>
+                    <span id="cod-mockup-steps-count" class="font-semibold text-zinc-900 shrink-0 font-mono text-[11px] sm:text-xs">4 actions taken</span>
                     <span class="text-zinc-300 shrink-0">·</span>
-                    <span id="cod-mockup-steps-trail" class="truncate max-w-[165px] sm:max-w-[220px] text-zinc-500">Selected Cash on Delivery · Order Placed</span>
+                    <span id="cod-mockup-steps-trail" class="truncate min-w-0 flex-1 text-zinc-500 text-[11px] sm:text-xs">Selected Cash on Delivery · Order Placed</span>
                   </div>
                   <div class="flex items-center gap-1 shrink-0 pl-1">
                     <span id="cod-steps-toggle-label" class="text-[11px] font-semibold text-[#ff477e] group-hover:underline">Hide</span>
@@ -538,19 +550,19 @@ export function renderWindfaceHomepageHtml(): string {
                 </button>
 
                 <!-- Natural Assistant Markdown Text -->
-                <div id="cod-mockup-assistant-text" class="text-xs text-zinc-900 leading-relaxed space-y-1.5 w-full">
+                <div id="cod-mockup-assistant-text" class="text-xs text-zinc-900 leading-relaxed space-y-1.5 w-full break-words">
                   <p>Done! Since you asked for <strong>COD</strong>, I selected <strong>Cash on Delivery</strong> on Blinkit and placed your order automatically.</p>
                   <p><strong>Order Summary:</strong><br/>• <strong>Items:</strong> 4 × Amul Taaza Milk (500ml), 1 × Harvest Gold Atta Bread<br/>• <strong>Delivering to:</strong> Flat 402, 12th Main, Indiranagar<br/>• <strong>Payment:</strong> ₹163.00 via Cash on Delivery<br/>• <strong>Status:</strong> Order #BLK-984120 confirmed — arriving in ~11 mins.</p>
                 </div>
 
                 <!-- Authentic Steps & Screen Inspector Preview (Toggles via View/Hide on Steps Pill) -->
-                <div id="cod-steps-inspector-box" class="w-full p-3 rounded-2xl bg-[#FAF9F6] border border-zinc-200/90 space-y-2">
+                <div id="cod-steps-inspector-box" class="w-full min-w-0 overflow-hidden p-2.5 sm:p-3 rounded-2xl bg-[#FAF9F6] border border-zinc-200/90 space-y-2">
                   <div class="flex items-center justify-between border-b border-zinc-200/80 pb-1.5">
-                    <div class="flex items-center gap-1.5">
-                      <span class="w-2 h-2 rounded-full bg-[#ff477e]"></span>
-                      <span class="text-[11px] font-bold text-zinc-900">Steps &amp; Screen Inspector</span>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="w-2 h-2 rounded-full bg-[#ff477e] shrink-0"></span>
+                      <span class="text-[11px] font-bold text-zinc-900 truncate">Steps &amp; Screen Inspector</span>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-zinc-200/70 text-zinc-700">4 steps</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-zinc-200/70 text-zinc-700 shrink-0">4 steps</span>
                   </div>
                   <div id="cod-mockup-steps-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     <!-- Populated dynamically by script -->
@@ -574,64 +586,64 @@ export function renderWindfaceHomepageHtml(): string {
     </section>
 
     <!-- Nudges -->
-    <section id="nudges" class="border-y border-border bg-blush py-24">
-      <div class="mx-auto grid max-w-7xl items-center gap-14 px-6 md:grid-cols-2">
+    <section id="nudges" class="border-y border-border bg-blush py-16 md:py-24">
+      <div class="mx-auto grid max-w-7xl items-center gap-10 sm:gap-14 px-4 sm:px-6 md:grid-cols-2">
         <div>
-          <span class="inline-flex items-center gap-2 text-sm uppercase tracking-widest text-muted-foreground">
+          <span class="inline-flex items-center gap-2 text-xs sm:text-sm uppercase tracking-widest text-muted-foreground">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
             </svg>
             Nudges
           </span>
-          <h2 class="mt-4 font-display text-5xl leading-tight md:text-6xl">Set it once. It happens every day.</h2>
-          <p class="mt-6 max-w-md text-lg text-muted-foreground">
+          <h2 class="mt-3 sm:mt-4 font-display text-4xl leading-tight sm:text-5xl md:text-6xl">Set it once. It happens every day.</h2>
+          <p class="mt-4 sm:mt-6 max-w-md text-base sm:text-lg text-muted-foreground">
             Milk from Blinkit at 8 AM. Pizza from Domino's every Friday. Your recharge on the 1st. Windface runs your routine and asks only for a UPI tap.
           </p>
         </div>
-        <div id="homepage-nudges-list" class="space-y-3"></div>
+        <div id="homepage-nudges-list" class="space-y-3 min-w-0"></div>
       </div>
     </section>
 
     <!-- Privacy -->
-    <section id="privacy" class="mx-auto max-w-7xl px-6 py-24">
+    <section id="privacy" class="mx-auto max-w-7xl px-4 py-16 sm:px-6 md:py-24">
       <div class="grid gap-4 md:grid-cols-3">
-        <div class="rounded-3xl border border-border bg-card p-8 md:col-span-2">
+        <div class="rounded-3xl border border-border bg-card p-6 sm:p-8 md:col-span-2">
           <!-- ShieldCheck -->
           <svg class="h-8 w-8 text-mint-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
             <path d="m9 12 2 2 4-4"/>
           </svg>
-          <h3 class="mt-6 font-display text-4xl">Your vault, your rules.</h3>
-          <p class="mt-3 max-w-lg text-muted-foreground">Share Aadhaar, PAN, passport or tickets in an encrypted vault. Windface uses them to fill forms and access services — only with your say-so.</p>
-          <div class="mt-6 flex flex-wrap gap-2">
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-sm">
+          <h3 class="mt-5 sm:mt-6 font-display text-3xl sm:text-4xl">Your vault, your rules.</h3>
+          <p class="mt-3 max-w-lg text-sm sm:text-base text-muted-foreground">Share Aadhaar, PAN, passport or tickets in an encrypted vault. Windface uses them to fill forms and access services — only with your say-so.</p>
+          <div class="mt-5 sm:mt-6 flex flex-wrap gap-2">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs sm:text-sm">
               <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               Aadhaar
             </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-sm">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs sm:text-sm">
               <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               PAN card
             </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-sm">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs sm:text-sm">
               <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               Driving licence
             </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-sm">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs sm:text-sm">
               <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               Passport
             </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-sm">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs sm:text-sm">
               <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               Rent agreement
             </span>
           </div>
         </div>
-        <div class="rounded-3xl border border-border bg-card p-8">
+        <div class="rounded-3xl border border-border bg-card p-6 sm:p-8">
           <!-- Plug -->
           <svg class="h-8 w-8 text-lavender-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
           </svg>
-          <h3 class="mt-6 font-display text-4xl">Control centre</h3>
+          <h3 class="mt-5 sm:mt-6 font-display text-3xl sm:text-4xl">Control centre</h3>
           <ul class="mt-4 space-y-3 text-sm">
             <li class="flex items-center gap-2">
               <svg class="h-4 w-4 text-mint-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
@@ -653,41 +665,41 @@ export function renderWindfaceHomepageHtml(): string {
         </div>
       </div>
       <div class="mt-4 grid gap-4 md:grid-cols-2">
-        <div class="flex items-center gap-4 rounded-3xl border border-border bg-card p-6">
+        <div class="flex items-center gap-4 rounded-3xl border border-border bg-card p-5 sm:p-6">
           <svg class="h-7 w-7 text-babyblue-ink shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/>
             <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
           </svg>
-          <p><span class="font-semibold">One-click UPI.</span> <span class="text-muted-foreground">Approve from GPay, PhonePe or Paytm.</span></p>
+          <p class="text-sm sm:text-base"><span class="font-semibold">One-click UPI.</span> <span class="text-muted-foreground">Approve from GPay, PhonePe or Paytm.</span></p>
         </div>
-        <div class="flex items-center gap-4 rounded-3xl border border-border bg-card p-6">
+        <div class="flex items-center gap-4 rounded-3xl border border-border bg-card p-5 sm:p-6">
           <svg class="h-7 w-7 text-peach-ink shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
             <path d="M15 18H9"/>
             <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>
             <circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>
           </svg>
-          <p><span class="font-semibold">Cash on delivery.</span> <span class="text-muted-foreground">Supported across multiple Indian sites.</span></p>
+          <p class="text-sm sm:text-base"><span class="font-semibold">Cash on delivery.</span> <span class="text-muted-foreground">Supported across multiple Indian sites.</span></p>
         </div>
       </div>
     </section>
 
     <!-- Integrations -->
-    <section id="integrations" class="border-t border-border bg-card py-24">
-      <div class="mx-auto max-w-7xl px-6">
-        <h2 class="font-display text-5xl md:text-6xl">${total}+ integrations.</h2>
-        <p class="mt-3 text-lg text-muted-foreground">Beyond shopping — Windface plugs into your work and life tools too.</p>
-        <div id="homepage-integration-tabs" class="mt-10 flex flex-wrap gap-2"></div>
-        <div id="homepage-integration-grid" class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+    <section id="integrations" class="border-t border-border bg-card py-16 md:py-24">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <h2 class="font-display text-4xl sm:text-5xl md:text-6xl">${total}+ integrations.</h2>
+        <p class="mt-2 sm:mt-3 text-base sm:text-lg text-muted-foreground">Beyond shopping — Windface plugs into your work and life tools too.</p>
+        <div id="homepage-integration-tabs" class="mt-6 sm:mt-10 flex overflow-x-auto pb-2 gap-2 sm:flex-wrap no-scrollbar"></div>
+        <div id="homepage-integration-grid" class="mt-6 sm:mt-8 grid gap-2.5 sm:gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
       </div>
     </section>
 
     <!-- CTA -->
     <section class="relative overflow-hidden">
       <div class="absolute inset-0 bg-hero"></div>
-      <div class="relative mx-auto max-w-4xl px-6 py-28 text-center">
-        <h2 class="font-display text-5xl md:text-7xl">Just ask it to do something!</h2>
-        <a href="/dashboard" class="mt-10 inline-block rounded-full bg-primary px-8 py-4 text-lg font-semibold text-primary-foreground hover:opacity-90">Start talking to Windface</a>
+      <div class="relative mx-auto max-w-4xl px-4 py-20 sm:px-6 md:py-28 text-center">
+        <h2 class="font-display text-4xl sm:text-5xl md:text-7xl">Just ask it to do something!</h2>
+        <a href="/dashboard" class="mt-8 sm:mt-10 inline-block rounded-full bg-primary px-7 py-3.5 sm:px-8 sm:py-4 text-base sm:text-lg font-semibold text-primary-foreground hover:opacity-90">Start talking to Windface</a>
       </div>
     </section>
 
@@ -774,9 +786,9 @@ export function renderWindfaceHomepageHtml(): string {
       track.innerHTML = INDIAN_APPS
         .map(function (a) {
           return (
-            '<div class="app-wave-anchor group cursor-pointer p-2">' +
-            '<div class="app-wave-card flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-background p-2.5 md:h-16 md:w-16 md:p-3">' +
-            renderLogoHtml(a.domain, a.name, "h-9 w-9 md:h-10 md:w-10") +
+            '<div class="app-wave-anchor group cursor-pointer p-1.5 sm:p-2">' +
+            '<div class="app-wave-card flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl border border-border bg-background p-2 sm:p-2.5 md:h-16 md:w-16 md:p-3">' +
+            renderLogoHtml(a.domain, a.name, "h-7 w-7 sm:h-9 sm:w-9 md:h-10 md:w-10") +
             '</div>' +
             '<span class="pointer-events-none absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-foreground opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100">' +
             escapeHtml(a.name) +
@@ -806,11 +818,13 @@ export function renderWindfaceHomepageHtml(): string {
         lastTs = now;
         const speed = isIconHovered ? 0 : 0.000028;
         phase = (phase + dt * speed) % 1;
+        const isMobile = window.innerWidth < 640;
 
         for (let i = 0; i < count; i++) {
           const u = (i / count + phase) % 1;
           const pt = pathEl.getPointAtLength(u * totalLen);
-          const xPct = (pt.x / 1440) * 100;
+          const rawXPct = (pt.x / 1440) * 100;
+          const xPct = isMobile ? (rawXPct - 50) * 1.85 + 50 : rawXPct;
           const yPct = (pt.y / 300) * 100;
           const el = nodes[i];
           el.style.left = xPct.toFixed(3) + "%";
@@ -828,13 +842,13 @@ export function renderWindfaceHomepageHtml(): string {
       if (!list) return;
       list.innerHTML = NUDGES.map(function (n) {
         return (
-          '<div class="flex items-center gap-4 rounded-2xl border border-border bg-card p-4">' +
-          '<div class="rounded-xl bg-background p-2">' + renderLogoHtml(n.domain, n.app, "h-8 w-8") + '</div>' +
-          '<div class="flex-1">' +
-          '<p class="font-semibold">' + escapeHtml(n.title) + '</p>' +
-          '<p class="text-sm text-muted-foreground">' + escapeHtml(n.app) + ' · ' + escapeHtml(n.note) + '</p>' +
+          '<div class="flex items-center gap-3 sm:gap-4 rounded-2xl border border-border bg-card p-3.5 sm:p-4">' +
+          '<div class="rounded-xl bg-background p-2 shrink-0">' + renderLogoHtml(n.domain, n.app, "h-8 w-8") + '</div>' +
+          '<div class="flex-1 min-w-0">' +
+          '<p class="font-semibold text-sm sm:text-base truncate">' + escapeHtml(n.title) + '</p>' +
+          '<p class="text-xs sm:text-sm text-muted-foreground truncate">' + escapeHtml(n.app) + ' · ' + escapeHtml(n.note) + '</p>' +
           '</div>' +
-          '<span class="rounded-full px-3 py-1 text-xs font-semibold ' + n.chip + '">' + escapeHtml(n.time) + '</span>' +
+          '<span class="rounded-full px-2.5 sm:px-3 py-1 text-xs font-semibold shrink-0 whitespace-nowrap ' + n.chip + '">' + escapeHtml(n.time) + '</span>' +
           '</div>'
         );
       }).join("");
@@ -857,7 +871,7 @@ export function renderWindfaceHomepageHtml(): string {
             : "bg-muted text-foreground hover:bg-secondary";
         const count = Array.isArray(c.apps) ? c.apps.length : 0;
         return (
-          '<button type="button" onclick="setHomepageCategory(' + i + ')" class="rounded-full px-4 py-2 text-sm font-medium transition cursor-pointer ' + activeClass + '">' +
+          '<button type="button" onclick="setHomepageCategory(' + i + ')" class="rounded-full px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium transition cursor-pointer shrink-0 whitespace-nowrap ' + activeClass + '">' +
           escapeHtml(c.name) + ' <span class="opacity-60">' + count + '</span>' +
           '</button>'
         );
@@ -867,11 +881,11 @@ export function renderWindfaceHomepageHtml(): string {
       gridEl.innerHTML = currentApps
         .map(function (a) {
           return (
-            '<div class="flex gap-4 rounded-2xl border border-border bg-background p-5">' +
-            renderLogoHtml(a.domain, a.name, "h-10 w-10 shrink-0") +
-            '<div>' +
-            '<p class="font-semibold">' + escapeHtml(a.name) + '</p>' +
-            '<p class="mt-1 text-sm text-muted-foreground">' + escapeHtml(a.desc) + '</p>' +
+            '<div class="flex gap-3.5 sm:gap-4 rounded-2xl border border-border bg-background p-4 sm:p-5">' +
+            renderLogoHtml(a.domain, a.name, "h-9 w-9 sm:h-10 sm:w-10 shrink-0") +
+            '<div class="min-w-0">' +
+            '<p class="font-semibold text-sm sm:text-base">' + escapeHtml(a.name) + '</p>' +
+            '<p class="mt-0.5 sm:mt-1 text-xs sm:text-sm text-muted-foreground">' + escapeHtml(a.desc) + '</p>' +
             '</div>' +
             '</div>'
           );
