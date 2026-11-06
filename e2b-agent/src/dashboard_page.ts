@@ -2121,7 +2121,15 @@ export function renderWindfaceDashboardHtml(): string {
 
     function renderMarkdownText(raw) {
       if (!raw) return '';
-      const lines = String(raw).split('\\n');
+      let rawStr = String(raw);
+      if (
+        /AI_APICallError|AI_RetryError|All accounts are invalid|Account banned|Gemini disabled|Terms of Service violation/i.test(
+          rawStr
+        )
+      ) {
+        rawStr = '❌ LLM call failed.';
+      }
+      const lines = rawStr.split('\\n');
       const blocks = [];
       let currentList = null;
       let currentParagraph = [];

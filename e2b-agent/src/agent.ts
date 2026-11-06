@@ -1209,9 +1209,14 @@ export async function runAgentStep(
         });
         break;
       } catch (llmErr: any) {
-        console.warn(`[Agent] LLM call issue on attempt ${llmAttempt}/2:`, llmErr?.message || llmErr);
-        if (llmAttempt === 2 || context.stop) {
-          throw llmErr;
+        const rawErrMsg = String(llmErr?.message || llmErr || '');
+        const isFatalAccountOrAuthError =
+          /all\s+accounts\s+are\s+invalid|account\s+banned|gemini\s+disabled|terms\s+of\s+service|invalid_api_key|unauthorized|forbidden/i.test(
+            rawErrMsg
+          );
+        console.warn(`[Agent] LLM call issue on attempt ${llmAttempt}/2:`, rawErrMsg);
+        if (llmAttempt === 2 || context.stop || isFatalAccountOrAuthError) {
+          throw new Error('LLM call failed');
         }
         await new Promise((r) => setTimeout(r, 1500));
       }

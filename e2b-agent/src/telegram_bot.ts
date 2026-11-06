@@ -3725,7 +3725,15 @@ Respond in strict JSON format:
           }
         }
       } catch (routerErr: any) {
-        console.warn('[Router] Router LLM call failed or timed out:', routerErr?.message || routerErr);
+        const rawRouterErr = String(routerErr?.message || routerErr || '');
+        console.warn('[Router] Router LLM call failed or timed out:', rawRouterErr);
+        if (
+          /all\s+accounts\s+are\s+invalid|account\s+banned|gemini\s+disabled|terms\s+of\s+service|invalid_api_key/i.test(
+            rawRouterErr
+          )
+        ) {
+          throw new Error('LLM call failed');
+        }
         if (incomingImage && isImageAttachment(incomingImage)) {
           routerDecision = { type: 'CONVERSATION', reply: '' };
         }
@@ -4304,7 +4312,14 @@ Respond in strict JSON format:
         await safeSendMessage(bot, chatId, `🛑 Task was stopped and session paused.`);
       }
     } else {
-      const errMsg = `❌ Task Failed.\nIssue: ${err.message || 'Unknown error occurred.'}`;
+      const rawIssue = String(err?.message || err || '').trim();
+      const isLlmFailure =
+        /llm\s+call\s+failed|ai_apicallerror|ai_retryerror|all\s+accounts\s+are\s+invalid|account\s+banned|gemini\s+disabled|terms\s+of\s+service|visit\s+the\s+webui|failed\s+after\s+\d+\s+attempts|antigravity/i.test(
+          rawIssue
+        ) || String(err?.name || '').startsWith('AI_');
+      const errMsg = isLlmFailure
+        ? `❌ LLM call failed.`
+        : `❌ Task Failed.\nIssue: ${rawIssue || 'Unknown error occurred.'}`;
       if (pendingUserMessageByChat.has(chatId)) {
         await saveMessage(chatId, 'user', text);
         pendingUserMessageByChat.delete(chatId);
@@ -4631,10 +4646,15 @@ Return ONLY valid JSON with this exact shape:
       actionSuggested,
     };
   } catch (err: any) {
-    console.error('[Proactive Engine] Error during proactive check-in:', err?.message || err);
+    const rawErr = String(err?.message || err || '');
+    console.error('[Proactive Engine] Error during proactive check-in:', rawErr);
+    const isLlmFailure =
+      /llm\s+call\s+failed|ai_apicallerror|ai_retryerror|all\s+accounts\s+are\s+invalid|account\s+banned|gemini\s+disabled|terms\s+of\s+service|visit\s+the\s+webui|failed\s+after\s+\d+\s+attempts/i.test(
+        rawErr
+      ) || String(err?.name || '').startsWith('AI_');
     return {
       sent: false,
-      message: err?.message || 'Proactive check failed.',
+      message: isLlmFailure ? 'LLM call failed.' : (rawErr || 'Proactive check failed.'),
       contextSources: [],
     };
   } finally {
