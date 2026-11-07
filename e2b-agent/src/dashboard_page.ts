@@ -2123,7 +2123,7 @@ export function renderWindfaceDashboardHtml(): string {
       if (!raw) return '';
       let rawStr = String(raw);
       if (
-        /AI_APICallError|AI_RetryError|All accounts are invalid|Account banned|Gemini disabled|Terms of Service violation/i.test(
+        /AI_APICallError|AI_RetryError|All accounts are invalid|Account banned|Gemini disabled|Terms of Service violation|This version of Antigravity is no longer supported/i.test(
           rawStr
         )
       ) {

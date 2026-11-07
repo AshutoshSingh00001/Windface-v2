@@ -7,7 +7,7 @@ const anthropic = createAnthropic({
   apiKey: 'dummy-key',
 });
 
-const model = anthropic('gemini-3.8-flash-tiered');
+const model = anthropic('gemini-2.5-flash');
 
 async function testTools() {
   console.log('Testing tool calling...');

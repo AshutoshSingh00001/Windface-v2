@@ -2540,7 +2540,39 @@ const anthropic = createAnthropic({
   baseURL: 'https://antigravity-claude-proxy-3.onrender.com/v1',
   apiKey: process.env.ANTHROPIC_API_KEY || 'dummy-key',
 });
-const routerModel = anthropic('gemini-3.8-flash-tiered');
+const PRIMARY_MODEL_ID = (process.env.LLM_MODEL || 'gemini-2.5-flash').trim();
+const FALLBACK_MODEL_IDS = Array.from(
+  new Set([PRIMARY_MODEL_ID, 'gemini-2.5-flash', 'claude-sonnet-4-6', 'gemini-2.5-flash-lite'])
+);
+const routerModel = anthropic(PRIMARY_MODEL_ID);
+
+async function generateTextWithFallback(options: any): Promise<{ text: string; [key: string]: any }> {
+  const explicitModel = options?.model;
+  const candidateModels =
+    explicitModel && explicitModel !== routerModel
+      ? [explicitModel]
+      : FALLBACK_MODEL_IDS.map((id) => anthropic(id));
+  let lastErr: any = null;
+  for (let i = 0; i < candidateModels.length; i++) {
+    try {
+      const res = await generateText({
+        ...options,
+        model: candidateModels[i],
+        maxRetries: 1,
+      });
+      if (/this\s+version\s+of\s+antigravity\s+is\s+no\s+longer\s+supported/i.test(String(res.text || ''))) {
+        throw new Error('Model returned unsupported Antigravity version banner');
+      }
+      return res;
+    } catch (err: any) {
+      lastErr = err;
+      if (i === candidateModels.length - 1) {
+        throw err;
+      }
+    }
+  }
+  throw lastErr || new Error('LLM call failed');
+}
 
 const stopFlags = new Map<number, { stop: boolean }>();
 const lastActivityByChat = new Map<number, number>();
@@ -2831,7 +2863,7 @@ Respond in strict JSON format:
 }`;
 
   try {
-    const llmRes = await generateText({
+    const llmRes = await generateTextWithFallback({
       model: modelOverride || routerModel,
       ...(incomingImage
         ? {
@@ -3083,7 +3115,7 @@ Rules:
 Respond in strict JSON:
 {"title": "3 to 5 word title", "tag": "Category"}`;
 
-    const res = await generateText({
+    const res = await generateTextWithFallback({
       model: routerModel,
       prompt,
       maxOutputTokens: 2048,
@@ -3398,7 +3430,7 @@ export async function processIncomingUserMessage(
     if (incomingImage) {
       if (isImageAttachment(incomingImage) || incomingImage.previewImageBase64) {
         try {
-          const visionExtract = await generateText({
+          const visionExtract = await generateTextWithFallback({
             model: routerModel,
             messages: [
               {
@@ -3692,7 +3724,7 @@ Respond in strict JSON format:
 }`;
 
       try {
-        const routerResponse = await generateText({
+        const routerResponse = await generateTextWithFallback({
           model: routerModel,
           ...(incomingImage
             ? {
@@ -3791,7 +3823,7 @@ Respond in strict JSON format:
     }
 
     if (routerDecision.type === 'CONVERSATION') {
-      let finalReply = routerDecision.reply?.trim();
+      let finalReply: string = (routerDecision.reply || '').trim();
       if (stealthMode && routerDecision.deleteVaultCard) {
         finalReply = `⚠️ Stealth Mode is active and prohibits deleting saved Vault records ("${routerDecision.deleteVaultCard}"). If you wish to delete this record, please click the '+' menu in the chat composer to revoke Stealth Mode, and try again.`;
       }
@@ -3812,14 +3844,14 @@ Respond in strict JSON format:
           ? `\n\n[Stealth Mode Note]: Answer normal questions and safe requests normally without mentioning Stealth Mode. Only if the user explicitly asks to permanently delete an account or wipe data, inform them that Stealth Mode prohibits permanent deletions and they can revoke Stealth Mode from the '+' menu to proceed.`
           : '';
 
-        const replyResponse = await generateText({
+        const replyResponse = await generateTextWithFallback({
           model: routerModel,
           messages: normalizeModelMessages([...messages, userTurnForReply]),
           system: `${soulPrompt}\n${vaultPromptContext}${stealthConvNote}\n\nInspect any image shared by the user, read its text/details clearly, and answer concisely, accurately, and with your signature warm, witty personality.`.trim(),
           maxOutputTokens: 4096,
           abortSignal: AbortSignal.timeout(25000),
         });
-        finalReply = replyResponse.text.trim();
+        finalReply = String(replyResponse.text || '').trim();
       }
 
       const detectedConvUpi = extractFirstUpiUri(text) || extractFirstUpiUri(finalReply);
@@ -4591,7 +4623,7 @@ Return ONLY valid JSON with this exact shape:
   "message": "Friendly, concise 2-4 sentence proactive message to the user referencing specific context from above and asking if they want you to run/handle it right now."
 }`;
 
-    const llmRes = await generateText({
+    const llmRes = await generateTextWithFallback({
       model: routerModel,
       prompt,
     });
