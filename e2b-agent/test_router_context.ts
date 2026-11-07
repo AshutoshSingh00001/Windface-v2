@@ -8,7 +8,7 @@ const anthropic = createAnthropic({
   baseURL: 'https://antigravity-claude-proxy-3.onrender.com/v1',
   apiKey: process.env.ANTHROPIC_API_KEY || 'dummy-key',
 });
-const routerModel = anthropic('gemini-2.5-flash');
+const routerModel = anthropic('gemini-3.8-flash-tiered');
 
 function formatRecentHistory(messages: ModelMessage[], limit = 10): string {
   const recent = messages.slice(-limit);

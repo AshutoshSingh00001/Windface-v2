@@ -40,12 +40,8 @@ const anthropic = createAnthropic({
   apiKey: process.env.ANTHROPIC_API_KEY || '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',
 });
 
-// Primary model and automatic fallback chain on the proxy
-const PRIMARY_MODEL_ID = (process.env.LLM_MODEL || 'gemini-2.5-flash').trim();
-const FALLBACK_MODEL_IDS = Array.from(
-  new Set([PRIMARY_MODEL_ID, 'gemini-2.5-flash', 'claude-sonnet-4-6', 'gemini-2.5-flash-lite'])
-);
-const model = anthropic(PRIMARY_MODEL_ID);
+// Using the correct model ID from the proxy
+const model = anthropic('gemini-3.8-flash-tiered');
 
 const BASE_SYSTEM_PROMPT = `You are an autonomous AI agent capable of executing actions through connected Composio integrations, controlling a web browser via Puppeteer-Core Direct CDP, and controlling a virtual Linux desktop (E2B VM).
 The browser and terminal run directly inside the Linux Sandbox VM alongside your workspace.
@@ -1199,43 +1195,31 @@ export async function runAgentStep(
 
     console.log('[Agent] Reasoning next action...');
     
-    // Call LLM with automatic model fallback (gemini-2.5-flash -> claude-sonnet-4-6 -> gemini-2.5-flash-lite)
+    // Call LLM with a 45s timeout and automatic retry so a stalled proxy connection can never freeze the task
     let response: any;
-    const candidateModels = modelOverride
-      ? [modelOverride]
-      : FALLBACK_MODEL_IDS.map((id) => anthropic(id));
-    let lastLlmErr: any = null;
-    for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
-      const candidateModel = candidateModels[mIdx];
-      const candidateId = modelOverride ? 'override' : FALLBACK_MODEL_IDS[mIdx];
+    for (let llmAttempt = 1; llmAttempt <= 2; llmAttempt++) {
       try {
-        const candidateRes = await generateText({
-          model: candidateModel,
+        response = await generateText({
+          model: modelOverride || model,
           system: getSystemPrompt(isBrowserActive ? browser.getCurrentUrl() : undefined, stealthMode),
           messages: messagesForLlm,
           tools: toolsForModel,
           maxOutputTokens: 4096,
-          maxRetries: 1,
           abortSignal: AbortSignal.timeout(45000),
         });
-        if (/this\s+version\s+of\s+antigravity\s+is\s+no\s+longer\s+supported/i.test(String(candidateRes.text || ''))) {
-          throw new Error(`Model ${candidateId} returned unsupported Antigravity version banner`);
-        }
-        response = candidateRes;
-        lastLlmErr = null;
         break;
       } catch (llmErr: any) {
-        lastLlmErr = llmErr;
         const rawErrMsg = String(llmErr?.message || llmErr || '');
-        console.warn(`[Agent] LLM call issue with model "${candidateId}" (${mIdx + 1}/${candidateModels.length}):`, rawErrMsg);
-        if (context.stop || mIdx === candidateModels.length - 1) {
+        const isFatalAccountOrAuthError =
+          /all\s+accounts\s+are\s+invalid|account\s+banned|gemini\s+disabled|terms\s+of\s+service|invalid_api_key|unauthorized|forbidden/i.test(
+            rawErrMsg
+          );
+        console.warn(`[Agent] LLM call issue on attempt ${llmAttempt}/2:`, rawErrMsg);
+        if (llmAttempt === 2 || context.stop || isFatalAccountOrAuthError) {
           throw new Error('LLM call failed');
         }
-        await new Promise((r) => setTimeout(r, 800));
+        await new Promise((r) => setTimeout(r, 1500));
       }
-    }
-    if (!response && lastLlmErr) {
-      throw new Error('LLM call failed');
     }
 
     if (response.text) {
