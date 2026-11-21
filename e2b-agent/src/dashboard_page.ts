@@ -459,6 +459,9 @@ export function renderWindfaceDashboardHtml(): string {
                   <path d="M4 7H20M4 12H16M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                 </svg>
               </button>
+              <div class="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 bg-white/80 backdrop-blur-md border border-zinc-200/90 rounded-full shadow-xs min-w-0">
+                <span id="header-active-title" class="text-xs sm:text-sm font-semibold text-zinc-900 truncate max-w-[240px] md:max-w-[300px]">New conversation</span>
+              </div>
             </div>
           </div>
 
