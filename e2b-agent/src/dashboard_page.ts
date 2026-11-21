@@ -2024,7 +2024,7 @@ export function renderWindfaceDashboardHtml(): string {
 
   <!-- MODAL: COMPOSIO OFFICIAL AUTH CONNECTION -->
   <div id="oauth-modal" onclick="if(event.target===this) closeOAuthModal()" class="hidden fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div id="oauth-modal-body" class="bg-white border border-zinc-200 shadow-2xl rounded-3xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 sm:p-7 space-y-4 sm:space-y-5 transition-all">
+    <div id="oauth-modal-body" class="bg-white rounded-[24px] border border-zinc-200/80 shadow-[0_24px_64px_rgba(0,0,0,0.14)] max-w-[560px] w-full max-h-[90dvh] overflow-y-auto p-6 sm:p-7 space-y-5 animate-in fade-in zoom-in-95 duration-150">
     </div>
   </div>
 
