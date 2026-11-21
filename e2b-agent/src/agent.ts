@@ -5,7 +5,7 @@ import { getComputerTools } from './tools/computer_use';
 import { getBrowserTools } from './tools/browser_tools';
 import { getAskUserTool, type AskUserMeta } from './tools/ask_user_tool';
 import { getComposioTools } from './tools/composio_tools';
-import { getVaultTools } from './tools/vault_tools';
+import { getMemoryTools } from './tools/memory_tools';
 import { getNudgeTools } from './tools/nudge_tools';
 import { BrowserManager } from './browser';
 import { Buffer } from 'node:buffer';
@@ -15,7 +15,6 @@ import path from 'node:path';
 import { getMessages, saveMessage } from './supabase';
 import { normalizeModelMessages, compactHistoryForAgent } from './messages';
 import {
-  buildVaultSystemPromptContext,
   buildAgentMemorySystemPromptContext,
   buildWebsiteCredentialsSystemPromptContext,
   buildNudgesSystemPromptContext,
@@ -25,7 +24,7 @@ import {
   appendAgentMemoryFact,
   isEphemeralStopDirective,
   recordTaskLoginActivity,
-  findVaultAutoResolutionForQuestion,
+  findMemoryAutoResolutionForQuestion,
 } from './dashboard_store';
 import {
   buildComposioSystemPromptContext,
@@ -40,8 +39,9 @@ const anthropic = createAnthropic({
   apiKey: process.env.ANTHROPIC_API_KEY || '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',
 });
 
-// Using the correct model ID from the proxy
-const model = anthropic('gemini-3.8-flash-tiered');
+// Using the active model ID supported by the proxy, with automatic fallback to claude-sonnet-4-6
+const model = anthropic(process.env.ANTIGRAVITY_MODEL || 'gemini-2.5-flash');
+const fallbackModel = anthropic('claude-sonnet-4-6');
 
 const BASE_SYSTEM_PROMPT = `You are an autonomous AI agent capable of executing actions through connected Composio integrations, controlling a web browser via Puppeteer-Core Direct CDP, and controlling a virtual Linux desktop (E2B VM).
 The browser and terminal run directly inside the Linux Sandbox VM alongside your workspace.
@@ -121,7 +121,7 @@ Available Tool Categories:
        * If 'authMethod' is 'otp_only' and a saved phone/email/username exists: automatically fill the saved phone/email/username and click "Send OTP" / "Get OTP" first, then call 'ask_user' ONLY for the live OTP code!
      - NEVER call 'register_website_login' if a login attempt failed, was aborted, or is still waiting on the OTP/login prompt.
 
-3. Interactive User Question, Choice Selection & Roadblock Tool ('ask_user') — WITH UNIVERSAL REAL-OPTIONS VERIFICATION (NO FAKE OPTIONS ANYWHERE), VAULT-FIRST LOOKUP, PAYMENT PAGE RULE & COD CONFIRMATION:
+3. Interactive User Question, Choice Selection & Roadblock Tool ('ask_user') — WITH UNIVERSAL REAL-OPTIONS VERIFICATION (NO FAKE OPTIONS ANYWHERE), MEMORY-FIRST LOOKUP, PAYMENT PAGE RULE & COD CONFIRMATION:
    - 🎨 SPECIAL INTERACTIVE ASK-USER UI COMPONENT: Calling 'ask_user' renders a dedicated interactive question modal right above the user's Chat composer with clickable option rows AND a custom free-text response box.
    - 🚫 UNIVERSAL NO-FAKE-OPTIONS RULE (MANDATORY EVERYWHERE):
      * Whenever you call 'ask_user' for ANY reason (payment methods, product variants, pack sizes, plans, delivery slots, login/OTP actions, or any other choice), you **MUST first check the live page/screen** and **ONLY include options in 'options' that genuinely exist and are currently available/enabled on the page**.
@@ -131,7 +131,7 @@ Available Tool Categories:
      * 'options': Array of ONLY the real, verified options that actually exist on the current page/screen (e.g., if only "UPI" is available on a payment page, pass '["UPI"]'; if both "UPI" and "Cash on Delivery" are verified available on the page, pass '["UPI", "Cash on Delivery"]').
      * 'contextTitle': Short 2-4 word badge title (e.g., "Select Payment Method", "Choose Product", "Confirm COD Order", "Verification Code", "Clarification Needed").
      * 'customInputPlaceholder': Helpful hint for the custom response box (e.g., "Or write a custom response or payment instruction...").
-   - 🔍 VAULT-FIRST RULE (WITH CURRENT-REQUEST PASSENGER OVERRIDE): Before calling 'ask_user' to ask the user for ANY static personal, contact, delivery, or identity information (phone/mobile number, delivery/residential address, PIN code, city/state, full name, email, date of birth, Aadhaar, PAN, Passport, Driving Licence, or GSTIN), you MUST first check the user's **Vault** (in '[Supabase Personal Vault]' below or via 'vault_lookup_details') and '[Persistent Agent Memory]'!
+   - 🔍 MEMORY-FIRST RULE (WITH CURRENT-REQUEST PASSENGER OVERRIDE): Before calling 'ask_user' to ask the user for ANY static personal, contact, profile, or delivery/residential address information (phone/mobile number, delivery/residential address, PIN code, city/state, full name, email), you MUST first check '[Persistent Agent Memory]' (or call 'memory_read')!
    - IMPORTANT: When booking travel/train tickets for a specific passenger named in the user's prompt (e.g., "Gyanvi Singh", age 24, female, or a specific contact number in the prompt), ALWAYS use the exact passenger name, age, gender, and contact phone number from the current prompt rather than overwriting them with the account holder's default name/phone!
    - 🚆 OFFICIAL IRCTC DEFAULT & RAZORPAY UPI FAST-PATH (NO PAUSE ON IRCTC PAYMENT SCREEN):
      * Always use the official IRCTC website ('https://www.irctc.co.in/nget/train-search') for Indian Railways bookings unless the user explicitly asks for another site (such as ConfirmTkt). Never switch to a third-party OTA on your own.
@@ -153,7 +153,7 @@ Available Tool Categories:
 
 
     - 📱 MOBILE RECHARGE & BILL PAYMENT STRICT PLAN-SELECTION & PROMO-BANNER RULE:
-      1. **Never Assume Plans or Amounts**: If the user asks to recharge a mobile number (Jio, Airtel, Vi, BSNL) or pay a utility bill without specifying the plan or amount, **NEVER** arbitrarily pick an expensive default plan (like ₹349) on your own. Always check Agent Memory / Vault for any saved recharge preference, or check available plan categories on the carrier portal and call 'ask_user' asking the user which plan or amount they prefer.
+      1. **Never Assume Plans or Amounts**: If the user asks to recharge a mobile number (Jio, Airtel, Vi, BSNL) or pay a utility bill without specifying the plan or amount, **NEVER** arbitrarily pick an expensive default plan (like ₹349) on your own. Always check Agent Memory for any saved recharge preference, or check available plan categories on the carrier portal and call 'ask_user' asking the user which plan or amount they prefer.
       2. **Strict Matching for User Requests**: When the user requests a specific plan or pack (e.g., "200 rupees data pack"), navigate directly to that category (e.g. Data Packs), select the exact ₹200 pack, and proceed with that exact amount.
       3. **Promo Ad Banner vs. Actual Bill Amount**: Carrier payment screens (especially Jio, Airtel, Vi) frequently display third-party wallet cashback ad banners (such as Mobikwik's *"Get Assured Flat Rs.100 Cashback On Rs.349 & Above"*). **NEVER** confuse promotional ad banner thresholds ('Rs. 349 & Above') with the actual order payable amount ('₹200.00'). When presenting the checkout step or caption, explicitly state the **actual bill amount** (e.g., 'Payable: ₹200.00 (Note: The ₹349 banner on screen is a third-party Mobikwik promotional ad, your bill is strictly ₹200)'), so the user is never confused or alarmed!
 
@@ -172,11 +172,9 @@ Available Tool Categories:
        1. First run 'ffmpeg' via 'run_bash' to generate the '.mp4' video in the sandbox (e.g., 'ffmpeg -y -loop 1 -i /home/user/uploads/<image> -i /home/user/uploads/<audio> -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -tune stillimage -preset ultrafast -crf 28 -c:a aac -b:a 128k -pix_fmt yuv420p -shortest /home/user/output.mp4').
        2. Then immediately call 'composio_execute_action(actionSlug: "YOUTUBE_UPLOAD_VIDEO", appId: "youtube", arguments: { videoFilePath: "/home/user/output.mp4", title: "...", description: "...", tags: ["..."], categoryId: "22", privacyStatus: "public" })' to publish it to the user's YouTube channel!
 
-6. Persistent Agent Memory ('memory_save_fact') vs. Personal Supabase Vault ('vault_lookup_details', 'vault_save_card', 'vault_list_cards', 'vault_delete_card'):
-   - Always check '[Persistent Agent Memory]' and '[Supabase Personal Vault]' (or call 'vault_lookup_details') for user details before asking the user for anything.
-   - 🧠 STRICT BOUNDARY BETWEEN AGENT MEMORY AND VAULT:
-     * **Persistent Agent Memory ('memory_save_fact')**: Use this for lightweight single-value facts and preferences — such as a **10-digit phone/mobile number**, standalone email address, preferred name, or standing instruction. NEVER call 'vault_save_card' to store a standalone phone number!
-     * **Personal Vault ('vault_save_card')**: Reserved EXCLUSIVELY for rich, multi-field important content and official documents — such as Government IDs (Aadhaar, PAN, Passport, Driving Licence, Voter ID), complete multi-field Residential/Delivery/Office Addresses, Financial/Billing/GST/Bank/Invoice records, or Official Certificates / Document Images shared in chat.
+6. Persistent Agent Memory ('memory_save_fact', 'memory_read'):
+   - Always check '[Persistent Agent Memory]' (or call 'memory_read') for user details before asking the user for anything.
+   - Use 'memory_save_fact' whenever the user shares their personal profile details, residential or delivery addresses, 10-digit phone/mobile number, email address, or standing preferences/instructions so Windface remembers them across all chats.
 
 7. Daily Repetitive Nudges & 3×/Day Proactive Engine ('nudge_create_repetitive_task', 'nudge_list_tasks', 'nudge_update_or_delete_task'):
    - Whenever the user sends a message with **[NUDGES MODE]** enabled or asks you to do any repetitive task daily (e.g., "every day check...", "daily order...", "remind/check every morning..."), ALWAYS call 'nudge_create_repetitive_task' to save it to the Nudges page (accessible from the left sidebar) and also perform an immediate run or verification if appropriate!
@@ -569,7 +567,7 @@ The user has Stealth Mode enabled. Follow these exact rules:
    - Searching websites, browsing, navigating URLs, clicking products, reading content, taking screenshots, adding items to cart, opening checkout, extracting UPI QR codes/payment links, running safe Linux/Python/Blender scripts, and answering questions are completely SAFE.
    - Execute all safe tasks immediately and normally without asking for confirmation or mentioning Stealth Mode!
 2. PROHIBIT PERMANENT DELETIONS & DESTRUCTIVE WIPING:
-   - If the user asks to permanently delete an account (e.g., delete Instagram/Google/social/shopping account), wipe/delete files or directories ('rm -rf', 'rmdir', 'shred'), drop databases/tables, or delete Vault/saved records, DO NOT execute the deletion.
+   - If the user asks to permanently delete an account (e.g., delete Instagram/Google/social/shopping account), wipe/delete files or directories ('rm -rf', 'rmdir', 'shred'), drop databases/tables, or delete saved records, DO NOT execute the deletion.
    - Instead, politely refuse and inform the user: "⚠️ Stealth Mode is active and prohibits permanent deletions or destructive actions. If you wish to proceed with this task, please revoke Stealth Mode from the '+' menu in the composer and try again."
 3. ASK CONFIRMATION FOR HIGH-RISK IRREVERSIBLE MUTATIONS:
    - For high-risk actions that are not deletions—such as canceling an existing order/ticket/booking, changing account passwords/security settings, sending an external email/message to third parties, or placing a final Cash-on-Delivery order—pause right before the final irreversible step and call 'ask_user' to confirm with the user first.`;
@@ -587,12 +585,11 @@ export function getSystemPrompt(currentBrowserUrl?: string, stealthMode?: boolea
   }
 
   const memoryContext = buildAgentMemorySystemPromptContext();
-  const vaultContext = buildVaultSystemPromptContext();
   const websiteCredsContext = buildWebsiteCredentialsSystemPromptContext(currentBrowserUrl);
   const composioContext = buildComposioSystemPromptContext();
   const nudgesContext = buildNudgesSystemPromptContext();
   const stealthContext = stealthMode ? STEALTH_MODE_SYSTEM_PROMPT : '';
-  return `${soulContent ? soulContent + '\n\n' : ''}${BASE_SYSTEM_PROMPT}\n\n${rulesContent}${memoryContext}${vaultContext}${websiteCredsContext}${composioContext}${nudgesContext}${stealthContext}`.trim();
+  return `${soulContent ? soulContent + '\n\n' : ''}${BASE_SYSTEM_PROMPT}\n\n${rulesContent}${memoryContext}${websiteCredsContext}${composioContext}${nudgesContext}${stealthContext}`.trim();
 }
 
 export function formatNaturalToolStep(toolName: string, args: any = {}, llmText?: string, totalToolsInTurn: number = 1): string {
@@ -700,19 +697,8 @@ export function formatNaturalToolStep(toolName: string, args: any = {}, llmText?
   if (toolName === 'memory_save_fact') {
     return 'Saving that detail to your Agent Memory';
   }
-  if (toolName === 'vault_lookup_details') {
-    const q = args?.query ? ` for "${args.query}"` : '';
-    return `Checking your Vault${q}`;
-  }
-  if (toolName === 'vault_save_card') {
-    const heading = args?.heading || args?.docType || 'personal record';
-    return `Saving "${heading}" to your Vault`;
-  }
-  if (toolName === 'vault_list_cards') {
-    return 'Checking your saved Vault cards';
-  }
-  if (toolName === 'vault_delete_card') {
-    return `Removing "${args?.idOrHeading || 'card'}" from your Vault`;
+  if (toolName === 'memory_read') {
+    return 'Checking your saved Agent Memory';
   }
   if (toolName === 'nudge_create_repetitive_task') {
     return `Scheduling daily repetitive nudge "${args?.title || 'task'}"`;
@@ -806,7 +792,7 @@ export async function runAgentStep(
     return `User was asked: "${question}".`;
   });
   let composioTools = getComposioTools(desktop);
-  const vaultTools = getVaultTools();
+  const memoryTools = getMemoryTools();
   const nudgeTools = getNudgeTools();
   await Promise.all([
     syncWebsiteLoginsWithSupabase().catch(() => {}),
@@ -817,7 +803,7 @@ export async function runAgentStep(
     ...browserTools,
     ...askUserTool,
     ...composioTools,
-    ...vaultTools,
+    ...memoryTools,
     ...nudgeTools,
   };
 
@@ -960,7 +946,7 @@ export async function runAgentStep(
   let forceVisualInspection = false;
   let browserEvalCalls = 0;
   let lastBrowserDomSignature = '';
-  const vaultAutoResolvedQuestions = new Set<string>();
+  const memoryAutoResolvedQuestions = new Set<string>();
 
   // Evaluate connected Composio integrations vs E2B VM in <1ms before Step 1
   const integrationAssessment = evaluateTaskIntegrationsMatch(task);
@@ -1093,8 +1079,8 @@ export async function runAgentStep(
             type: 'text',
             text:
               steps === 1
-                ? `${integrationAssessment.routingDirective}\n\n[Vault-First Reminder]: Check your pre-loaded Allowed Vault Cards in the system prompt (or call \`vault_lookup_details\`) for any phone number, address, PIN code, email, name, or ID before calling \`ask_user\`.`
-                : '[Workspace State]: Composio Integration Tools, Vault Tools, and E2B VM (Playwright Browser & Linux Bash) are ready. Proceed with the next action or call finish if complete.',
+                ? `${integrationAssessment.routingDirective}\n\n[Memory-First Reminder]: Check your pre-loaded Persistent Agent Memory in the system prompt (or call \`memory_read\`) for any phone number, address, PIN code, email, or name before calling \`ask_user\`.`
+                : '[Workspace State]: Composio Integration Tools, Memory Tools, and E2B VM (Playwright Browser & Linux Bash) are ready. Proceed with the next action or call finish if complete.',
           },
         ],
       };
@@ -1122,7 +1108,7 @@ export async function runAgentStep(
       }
       const step1RoutingPrefix =
         steps === 1
-          ? `${integrationAssessment.routingDirective}\n\n[Vault-First Reminder]: Always check your pre-loaded Allowed Vault Cards (or \`vault_lookup_details\`) before calling \`ask_user\` for phone, address, PIN, email, or ID.\n\n`
+          ? `${integrationAssessment.routingDirective}\n\n[Memory-First Reminder]: Always check your pre-loaded Persistent Agent Memory (or \`memory_read\`) before calling \`ask_user\` for phone, address, PIN, email, or name.\n\n`
           : '';
       let paymentPageBanner = '';
       const lowerActiveUrl = (activeUrl || '').toLowerCase();
@@ -1195,18 +1181,22 @@ export async function runAgentStep(
 
     console.log('[Agent] Reasoning next action...');
     
-    // Call LLM with a 45s timeout and automatic retry so a stalled proxy connection can never freeze the task
+    // Call LLM with a 45s timeout and automatic fallback to claude-sonnet-4-6 if the primary model fails or returns an unsupported-version notice
     let response: any;
     for (let llmAttempt = 1; llmAttempt <= 2; llmAttempt++) {
       try {
+        const activeModel = llmAttempt === 2 && !modelOverride ? fallbackModel : (modelOverride || model);
         response = await generateText({
-          model: modelOverride || model,
+          model: activeModel,
           system: getSystemPrompt(isBrowserActive ? browser.getCurrentUrl() : undefined, stealthMode),
           messages: messagesForLlm,
           tools: toolsForModel,
           maxOutputTokens: 4096,
           abortSignal: AbortSignal.timeout(45000),
         });
+        if (/this\s+version\s+of\s+antigravity\s+is\s+no\s+longer\s+supported/i.test(String(response?.text || ''))) {
+          throw new Error('This version of Antigravity is no longer supported');
+        }
         break;
       } catch (llmErr: any) {
         const rawErrMsg = String(llmErr?.message || llmErr || '');
@@ -1218,7 +1208,7 @@ export async function runAgentStep(
         if (llmAttempt === 2 || context.stop || isFatalAccountOrAuthError) {
           throw new Error('LLM call failed');
         }
-        await new Promise((r) => setTimeout(r, 1500));
+        await new Promise((r) => setTimeout(r, 800));
       }
     }
 
@@ -1380,7 +1370,6 @@ export async function runAgentStep(
         const tn = String(c?.toolName || '');
         return (
           tn.startsWith('composio_') ||
-          tn.startsWith('vault_') ||
           tn.startsWith('nudge_') ||
           tn.startsWith('memory_')
         );
@@ -1389,7 +1378,6 @@ export async function runAgentStep(
         const tn = String(c?.toolName || '');
         return (
           tn.startsWith('composio_') ||
-          tn.startsWith('vault_') ||
           tn.startsWith('nudge_') ||
           tn.startsWith('memory_') ||
           tn === 'run_bash' ||
@@ -1432,7 +1420,7 @@ export async function runAgentStep(
         // Tool arguments can contain credentials or private user data.
         console.log(`[Agent] Calling tool: ${call.toolName}`);
         
-        // Pre-resolve ask_user BEFORE logging "Pausing to check in with you" if the user already provided the OTP/phone or it's in the Vault/Memory!
+        // Pre-resolve ask_user BEFORE logging "Pausing to check in with you" if the user already provided the OTP/phone or it's in Agent Memory!
         let preResolvedAskUserResult: string | null = null;
         if (call.toolName === 'ask_user') {
           paymentPageAskedInRun = true;
@@ -1463,13 +1451,13 @@ export async function runAgentStep(
           }
           if (!preResolvedAskUserResult) {
             const qKey = qStr.trim().toLowerCase().slice(0, 120);
-            if (!vaultAutoResolvedQuestions.has(qKey)) {
-              const vaultAutoAnswer = findVaultAutoResolutionForQuestion(qStr, getSoulPrompt());
-              if (vaultAutoAnswer) {
-                vaultAutoResolvedQuestions.add(qKey);
-                console.log(`[Agent] Vault/Memory-First auto-resolved ask_user without prompting user for: "${qStr}"`);
-                log('Found your saved details in Vault / Memory — filling them in directly');
-                preResolvedAskUserResult = vaultAutoAnswer;
+            if (!memoryAutoResolvedQuestions.has(qKey)) {
+              const memoryAutoAnswer = findMemoryAutoResolutionForQuestion(qStr, getSoulPrompt());
+              if (memoryAutoAnswer) {
+                memoryAutoResolvedQuestions.add(qKey);
+                console.log(`[Agent] Memory-First auto-resolved ask_user without prompting user for: "${qStr}"`);
+                log('Found your saved details in Agent Memory — filling them in directly');
+                preResolvedAskUserResult = memoryAutoAnswer;
               }
             }
           }
@@ -1503,8 +1491,8 @@ export async function runAgentStep(
             /\b(rm\s+-(?:rf|r|f)|rm\s+[^\s]+|rmdir|unlink|shred|mkfs|drop\s+database|drop\s+table)\b/i.test(rawCmd);
           const isDestructiveTool =
             isStealthModeActive &&
-            (call.toolName === 'vault_delete_card' ||
-              (call.toolName === 'nudge_update_or_delete_task' && String(args?.action || '').toLowerCase() === 'delete'));
+            call.toolName === 'nudge_update_or_delete_task' &&
+            String(args?.action || '').toLowerCase() === 'delete';
 
           if (isDestructiveBash || isDestructiveTool) {
             result = `⚠️ Prohibited by Stealth Mode: Destructive deletion/action blocked. In Stealth Mode, permanent deletions are prohibited. Please inform the user to revoke Stealth Mode from the '+' menu in the composer and try again if they want to perform this deletion.`;

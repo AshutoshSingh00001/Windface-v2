@@ -54,19 +54,12 @@ import { renderWindfaceUpiPageHtml } from './upi_page';
 import { renderWindfaceDashboardHtml } from './dashboard_page';
 import { renderWindfaceHomepageHtml } from './homepage_page';
 import {
-  getVaultDocuments,
-  syncVaultWithSupabase,
-  upsertVaultDocument,
-  updateVaultPermission,
-  deleteVaultDocument,
-  buildVaultSystemPromptContext,
   getAgentMemory,
   syncAgentMemoryWithSupabase,
   setAgentMemory,
   clearAgentMemory,
   appendAgentMemoryFact,
   buildAgentMemorySystemPromptContext,
-  isSinglePhoneOrLightweightFactCard,
   getOAuthIntegrations,
   connectOAuthIntegration,
   disconnectOAuthIntegration,
@@ -934,13 +927,13 @@ if (!isTest) {
         if (incomingImage) {
           if (isImageAttachment(incomingImage)) {
             defaultAttachmentPrompt =
-              'Please inspect this image I shared. Read all visible details, and if it is a document, ID card, address proof, or official record, save the details to my Vault.';
+              'Please inspect this image I shared. Read all visible details, and if it contains my personal profile or residential/delivery address, save those details to my Agent Memory.';
           } else if (incomingImage.fileType === 'audio') {
             defaultAttachmentPrompt = `I attached an audio file (${incomingImage.fileName || 'audio.mp3'}). Please inspect or process this audio file and help me with it.`;
           } else if (incomingImage.fileType === 'video') {
             defaultAttachmentPrompt = `I attached a video file (${incomingImage.fileName || 'video.mp4'}). Please inspect or process this video file and help me with it.`;
           } else {
-            defaultAttachmentPrompt = `I attached a file (${incomingImage.fileName || 'attached-file'}). Please inspect its contents and help me with it, or save any important multi-field document details to my Vault.`;
+            defaultAttachmentPrompt = `I attached a file (${incomingImage.fileName || 'attached-file'}). Please inspect its contents and help me with it, and save any personal profile or delivery address details to my Agent Memory if helpful.`;
           }
         }
         let text =
@@ -1321,51 +1314,6 @@ if (!isTest) {
         return;
       }
 
-      if (pathname === '/api/dashboard/vault' && req.method === 'GET') {
-        const shouldSync =
-          reqUrl.searchParams.get('sync') === 'true' || getVaultDocuments().length === 0;
-        const vault = shouldSync ? await syncVaultWithSupabase() : getVaultDocuments();
-        sendJson(res, 200, { vault });
-        return;
-      }
-
-      if (pathname === '/api/dashboard/vault' && req.method === 'POST') {
-        const body = await readJsonBody(req);
-        const heading = String(body?.heading || body?.title || '').trim();
-        const docType = String(body?.docType || 'Official Record').trim();
-        if (!heading) {
-          sendJson(res, 400, { error: 'Card Heading is required.' });
-          return;
-        }
-        const saved = upsertVaultDocument({
-          ...body,
-          heading,
-          title: heading,
-          docType,
-          createdBy: body?.createdBy || 'user',
-        });
-        sendJson(res, 200, { ok: true, card: saved, vault: getVaultDocuments() });
-        return;
-      }
-
-      if (pathname === '/api/dashboard/vault/permission' && req.method === 'POST') {
-        const body = await readJsonBody(req);
-        if (body?.id && body?.permission) {
-          updateVaultPermission(String(body.id), body.permission);
-        }
-        sendJson(res, 200, { ok: true, vault: getVaultDocuments() });
-        return;
-      }
-
-      if (pathname === '/api/dashboard/vault/delete' && req.method === 'POST') {
-        const body = await readJsonBody(req);
-        if (body?.id) {
-          deleteVaultDocument(String(body.id));
-        }
-        sendJson(res, 200, { ok: true, vault: getVaultDocuments() });
-        return;
-      }
-
       if (pathname === '/api/dashboard/integrations' && req.method === 'GET') {
         const shouldSync = reqUrl.searchParams.get('sync') === 'true';
         const integrations = shouldSync
@@ -1592,7 +1540,6 @@ if (!isTest) {
         const shouldSync = reqUrl.searchParams.get('sync') === 'true' || getAgentNudges().length === 0;
         const nudges = shouldSync ? await syncNudgesWithSupabase(true) : getAgentNudges();
         const proactiveConfig = getProactiveConfig();
-        const vaultCount = getVaultDocuments().length;
         const memoryFactsCount = (getAgentMemory().content || '')
           .split('\n')
           .map((l) => l.trim())
@@ -1608,7 +1555,6 @@ if (!isTest) {
           nudges,
           proactiveConfig,
           contextStats: {
-            vaultCount,
             memoryFactsCount,
             connectedAppsCount,
             savedLoginsCount,
@@ -2536,11 +2482,75 @@ export async function ensureActiveSandbox(
   return desktop;
 }
 
+const ANTIGRAVITY_PROXY_ORIGIN = 'https://antigravity-claude-proxy-3.onrender.com';
 const anthropic = createAnthropic({
-  baseURL: 'https://antigravity-claude-proxy-3.onrender.com/v1',
+  baseURL: `${ANTIGRAVITY_PROXY_ORIGIN}/v1`,
   apiKey: process.env.ANTHROPIC_API_KEY || 'dummy-key',
 });
-const routerModel = anthropic('gemini-3.8-flash-tiered');
+const PRIMARY_MODEL_ID = (process.env.LLM_MODEL || 'gemini-2.5-flash').trim();
+const FALLBACK_MODEL_IDS = Array.from(
+  new Set([PRIMARY_MODEL_ID, 'gemini-2.5-flash', 'claude-sonnet-4-6', 'gemini-2.5-flash-lite'])
+);
+const routerModel = anthropic(PRIMARY_MODEL_ID);
+
+async function syncAntigravityProxyModelMappings(): Promise<void> {
+  try {
+    const deprecatedModelIds = [
+      'gemini-3.8-flash-tiered',
+      'gemini-3-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+      'gemini-2.5-flash-thinking',
+    ];
+    await Promise.all(
+      deprecatedModelIds.map((modelId) =>
+        fetch(`${ANTIGRAVITY_PROXY_ORIGIN}/api/models/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ modelId, config: { mapping: PRIMARY_MODEL_ID } }),
+          signal: AbortSignal.timeout(6000),
+        }).catch(() => {})
+      )
+    );
+    await fetch(`${ANTIGRAVITY_PROXY_ORIGIN}/api/accounts/reload`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => {});
+  } catch {}
+}
+
+if (!isTest) {
+  void syncAntigravityProxyModelMappings();
+}
+
+async function generateTextWithFallback(options: any): Promise<{ text: string; [key: string]: any }> {
+  const explicitModel = options?.model;
+  const candidateModels =
+    explicitModel && explicitModel !== routerModel
+      ? [explicitModel]
+      : FALLBACK_MODEL_IDS.map((id) => anthropic(id));
+  let lastErr: any = null;
+  for (let i = 0; i < candidateModels.length; i++) {
+    try {
+      const res = await generateText({
+        ...options,
+        model: candidateModels[i],
+        maxRetries: 1,
+      });
+      if (/this\s+version\s+of\s+antigravity\s+is\s+no\s+longer\s+supported/i.test(String(res.text || ''))) {
+        void syncAntigravityProxyModelMappings();
+        throw new Error('Model returned unsupported Antigravity version banner');
+      }
+      return res;
+    } catch (err: any) {
+      lastErr = err;
+      if (i === candidateModels.length - 1) {
+        throw err;
+      }
+    }
+  }
+  throw lastErr || new Error('LLM call failed');
+}
 
 const stopFlags = new Map<number, { stop: boolean }>();
 const lastActivityByChat = new Map<number, number>();
@@ -2579,7 +2589,7 @@ const recentMidTaskClaims = new Map<string, number>();
  * guaranteeing zero pause and zero slowdown of the running task.
  *
  * Modes (defined in `soul.md` Section 9):
- * 1. `ANSWER_MID_TASK`: Answers user questions immediately in parallel using live step logs, cached browser state, and Vault context (and saves any shared document/ID to Vault).
+ * 1. `ANSWER_MID_TASK`: Answers user questions immediately in parallel using live step logs, cached browser state, and Agent Memory context (and saves any shared personal profile/address/preferences to Agent Memory).
  * 2. `STEER_ACTIVE_TASK`: Injects a live course-correction directive into the active task loop and updates `soul.md` (`updateSoulLiveDirective`) when the user changes or refines the current direction of work.
  * 3. `QUEUE_NEW_TASK`: Pushes a separate follow-up task into `messageQueues` and responds with a `"👍"` reaction on that message.
  */
@@ -2632,7 +2642,7 @@ export async function handleMidTaskIncomingMessage(
   }
 
   // ⚡ ZERO-LATENCY (0ms) FAST-PATH 1: 10-digit Indian phone number sent mid-task (e.g. "6206220795", "use 6206220795", or "6206220795 is the number")
-  // Phone numbers are lightweight single-value facts and belong EXCLUSIVELY in Agent Memory (never as a card in the Vault).
+  // Save phone numbers directly into Agent Memory.
   const extractedFastPhone = !incomingImage ? extractUserSuppliedPhone(trimmed) : null;
   if (extractedFastPhone) {
     const newPhone = extractedFastPhone;
@@ -2702,7 +2712,7 @@ export async function handleMidTaskIncomingMessage(
 
   const looksLikeQuestion =
     /\?$/.test(trimmed) ||
-    /^(?:what|which|where|when|who|why|how|status|progress|step|is\s+it|are\s+you|did\s+you|have\s+you|can\s+you\s+tell|tell\s+me|explain|check\s+my\s+vault|what's|whats)\b/i.test(
+    /^(?:what|which|where|when|who|why|how|status|progress|step|is\s+it|are\s+you|did\s+you|have\s+you|can\s+you\s+tell|tell\s+me|explain|check\s+my\s+memory|what's|whats)\b/i.test(
       trimmed
     );
   const looksLikeSteering =
@@ -2711,12 +2721,12 @@ export async function handleMidTaskIncomingMessage(
     );
 
   // Register pre-tool synchronization barrier ONLY for non-question text messages that might steer the active task.
-  // Pure questions and image-only document shares never delay tool execution by even 1ms!
+  // Pure questions and image-only shares never delay tool execution by even 1ms!
   const shouldHoldSteeringBarrier = !incomingImage && (!looksLikeQuestion || looksLikeSteering);
   const finishMidTaskEval = shouldHoldSteeringBarrier ? beginMidTaskEvaluation(chatId) : () => {};
 
   const soulPrompt = getSoulPrompt();
-  const vaultPromptContext = `${buildAgentMemorySystemPromptContext()}\n${buildVaultSystemPromptContext()}`;
+  const memoryPromptContext = buildAgentMemorySystemPromptContext();
 
   let recentHistoryText = '';
   try {
@@ -2739,19 +2749,6 @@ export async function handleMidTaskIncomingMessage(
     steeringDirective?: string | null;
     soulDirective?: string | null;
     memoryFact?: string | null;
-    vaultCard?: {
-      heading: string;
-      description: string;
-      category?: 'government_id' | 'address' | 'personal_info' | 'financial' | 'official_record' | 'important';
-      docType?: string;
-      holderName?: string;
-      identifierNumber?: string;
-      issuedBy?: string;
-      validUntil?: string;
-      fields?: Record<string, string>;
-      notes?: string;
-    } | null;
-    deleteVaultCard?: string | null;
   } = {
     mode:
       looksLikeQuestion || (incomingImage && isImageAttachment(incomingImage))
@@ -2776,7 +2773,7 @@ ${liveSteps.length > 0 ? liveSteps.map((s, idx) => `${idx + 1}. ${s}`).join('\n'
 - Page Title: ${browserMeta.title || '(none)'}
 ${browserMeta.snippet ? `- Visible Page Snippet:\n${browserMeta.snippet}` : ''}
 
-${vaultPromptContext}
+${memoryPromptContext}
 
 [Recent Conversation History]:
 ${recentHistoryText || '(No prior turns)'}
@@ -2792,8 +2789,8 @@ ${
 
 Decide which of the 3 modes in soul.md Section 9 applies:
 1. "ANSWER_MID_TASK":
-   - Choose this if the user is asking ANY question (e.g. asking what step you're on, what prices/items you've seen so far, what's on the current page, a general question, a question about their Vault) OR if the user shared an image/document for their Vault or a simple fact for Agent Memory without requesting a separate browser task.
-   - Provide a direct, warm, helpful answer in "reply" grounded in the Live Step Trail, Cached Browser State, Agent Memory, Vault cards, and Recent History. Never claim the task paused—reassure them briefly if relevant that you're still working on "${activeTask.slice(0, 50)}" while answering!
+   - Choose this if the user is asking ANY question (e.g. asking what step you're on, what prices/items you've seen so far, what's on the current page, a general question, a question about their saved Agent Memory) OR if the user shared an image or personal/address/preference detail for Agent Memory without requesting a separate browser task.
+   - Provide a direct, warm, helpful answer in "reply" grounded in the Live Step Trail, Cached Browser State, Agent Memory, and Recent History. Never claim the task paused—reassure them briefly if relevant that you're still working on "${activeTask.slice(0, 50)}" while answering!
 2. "STEER_ACTIVE_TASK":
    - Choose this if the user is interrupting to modify, refine, or change the direction of the CURRENTLY RUNNING task OR providing an audio/video/document file that the running task needs (e.g., "actually get 2 packets instead of 1", "here is the audio file to attach", "use my work address", "switch to Amazon instead", or giving a standing preference/rule).
    - Populate "steeringDirective" with a clear, actionable instruction that will be injected into the running agent's next step immediately.
@@ -2803,9 +2800,8 @@ Decide which of the 3 modes in soul.md Section 9 applies:
    - Choose this ONLY if the user is giving a brand-new, separate action task to perform AFTER the current task finishes (e.g., "after this open github", "next check my unread gmail", "also order bread on zepto").
    - Leave "reply" as "" because the system will acknowledge queued tasks with a "👍" reaction on the user's message.
 
-🧠 STRICT BOUNDARY: AGENT MEMORY ("memoryFact") vs. PERSONAL VAULT ("vaultCard"):
-- Populate "memoryFact" (and keep "vaultCard": null) whenever the user shares a lightweight single-value detail or preference — such as a **phone number** (10 digits), standalone email address, preferred name, or standing preference. NEVER create a "vaultCard" for a standalone phone number!
-- Populate "vaultCard" ONLY when the user shares rich, multi-field important content or official documents — such as a Government ID (Aadhaar, PAN, Passport, Driving Licence), a complete multi-field physical/delivery address, financial/tax/GSTIN/bank records, or an official document image.
+🧠 AGENT MEMORY AUTO-SAVE ("memoryFact"):
+- Populate "memoryFact" whenever the user shares their personal profile details, residential or delivery address, phone number (10 digits), email address, or standing preferences/rules (in text or an attached image). Keep it a clean single line (e.g., "Delivery address: 12B MG Road, Bengaluru, Karnataka 560001" or "User's login phone number: 6206220795"). Do NOT store sensitive government ID numbers (Aadhaar/PAN/Passport numbers).
 
 Respond in strict JSON format:
 {
@@ -2814,24 +2810,11 @@ Respond in strict JSON format:
   "reply": "string (for ANSWER_MID_TASK or STEER_ACTIVE_TASK; empty for QUEUE_NEW_TASK)",
   "steeringDirective": null | "string (for STEER_ACTIVE_TASK)",
   "soulDirective": null | "string (directive to persist in soul.md Section 10 when STEER_ACTIVE_TASK)",
-  "memoryFact": null | "string (for phone numbers, emails, or lightweight single-line facts/preferences)",
-  "vaultCard": null | {
-    "heading": "string",
-    "description": "string",
-    "category": "government_id" | "address" | "personal_info" | "financial" | "official_record",
-    "docType": "string",
-    "holderName": "string",
-    "identifierNumber": "string",
-    "issuedBy": "string",
-    "validUntil": "string",
-    "fields": { "Key": "Value" },
-    "notes": "string"
-  },
-  "deleteVaultCard": null | "string"
+  "memoryFact": null | "string (concise single-line personal profile, delivery/residential address, phone, email, or standing preference to save in Agent Memory)"
 }`;
 
   try {
-    const llmRes = await generateText({
+    const llmRes = await generateTextWithFallback({
       model: modelOverride || routerModel,
       ...(incomingImage
         ? {
@@ -2866,53 +2849,10 @@ Respond in strict JSON format:
     console.warn('[MidTask] Parallel router LLM fallback triggered:', err?.message || err);
   }
 
+  let savedMemoryFact = '';
   if (decision.memoryFact && String(decision.memoryFact).trim()) {
-    appendAgentMemoryFact(String(decision.memoryFact).trim());
-  }
-
-  // Persist any extracted multi-field Vault card immediately (redirecting standalone phone cards to Agent Memory)
-  let savedVaultHeading = '';
-  if (decision.vaultCard && decision.vaultCard.heading) {
-    const vc = decision.vaultCard;
-    const check = isSinglePhoneOrLightweightFactCard({
-      heading: vc.heading,
-      description: vc.description,
-      category: vc.category,
-      docType: vc.docType,
-      identifierNumber: vc.identifierNumber,
-      fields: vc.fields,
-      ...(incomingImage ? { sourceImageDataUrl: incomingImage.dataUrl } : {}),
-    });
-    if (check.isLightweight) {
-      appendAgentMemoryFact(
-        check.memoryFact || `${vc.heading}: ${vc.identifierNumber || vc.description}`
-      );
-    } else {
-      const saved = upsertVaultDocument({
-        heading: vc.heading,
-        title: vc.heading,
-        description:
-          vc.description ||
-          vc.notes ||
-          vc.docType ||
-          (incomingImage ? 'Extracted from document image shared mid-task' : 'Saved by Windface Agent mid-task'),
-        category: vc.category || 'personal_info',
-        docType: vc.docType || 'Official Record',
-        holderName: vc.holderName || '',
-        identifierNumber: vc.identifierNumber || '',
-        issuedBy: vc.issuedBy || '',
-        validUntil: vc.validUntil || 'Active',
-        fields: vc.fields || {},
-        notes: vc.notes || (incomingImage ? 'Extracted from document image shared mid-task' : ''),
-        ...(incomingImage ? { sourceImageDataUrl: incomingImage.dataUrl } : {}),
-        agentPermission: 'allowed',
-        createdBy: 'agent',
-      });
-      savedVaultHeading = saved.heading;
-    }
-  }
-  if (decision.deleteVaultCard) {
-    deleteVaultDocument(decision.deleteVaultCard);
+    savedMemoryFact = String(decision.memoryFact).trim();
+    appendAgentMemoryFact(savedMemoryFact);
   }
 
   // Persist any soul.md live directive if provided
@@ -3010,8 +2950,8 @@ Respond in strict JSON format:
   if (!answerReply) {
     const stepSummary = liveSteps.length > 0 ? liveSteps.slice(-3).join(' → ') : latestStatus;
     const urlInfo = browserMeta.url ? ` on ${browserMeta.url}` : '';
-    answerReply = savedVaultHeading
-      ? `I've saved "${savedVaultHeading}" to your Vault while continuing your task (${stepSummary}${urlInfo}).`
+    answerReply = savedMemoryFact
+      ? `I've saved that to your Agent Memory while continuing your task (${stepSummary}${urlInfo}).`
       : `I'm currently working on "${activeTask}" — right now I'm at: ${stepSummary}${urlInfo}.`;
   }
 
@@ -3072,18 +3012,18 @@ async function generateAndPersistAiConversationTitle(
       .trim();
 
     const prompt = `Generate a concise 3 to 5 word title in Title Case for a chat conversation based on the user's message.
-User's message: "${rawClean || (hasImage ? 'Shared document image for Vault' : 'New task request')}"
+User's message: "${rawClean || (hasImage ? 'Shared image for analysis' : 'New task request')}"
 ${hasImage ? 'Note: The user also attached an image/document.' : ''}
 
 Rules:
-- Exactly 3 to 5 words in Title Case (e.g., "Blinkit Page Screenshot", "Order Milk on Blinkit", "Flipkart Account Login", "Save Aadhaar to Vault").
+- Exactly 3 to 5 words in Title Case (e.g., "Blinkit Page Screenshot", "Order Milk on Blinkit", "Flipkart Account Login", "Save Delivery Address").
 - Do NOT include quotes, periods, braces, or prefixes.
-- Also pick one category tag from: "Commerce", "UPI Pay", "Vault", "Integrations", "Auth", "Browser", "General".
+- Also pick one category tag from: "Commerce", "UPI Pay", "Profile", "Integrations", "Auth", "Browser", "General".
 
 Respond in strict JSON:
 {"title": "3 to 5 word title", "tag": "Category"}`;
 
-    const res = await generateText({
+    const res = await generateTextWithFallback({
       model: routerModel,
       prompt,
       maxOutputTokens: 2048,
@@ -3203,7 +3143,7 @@ export async function processIncomingUserMessage(
   const text =
     (rawText || '').trim() ||
     (incomingImage
-      ? 'Please inspect this image I shared. Read all visible details, and if it is a document, ID card, address proof, or official record, save the details to my Vault.'
+      ? 'Please inspect this image I shared. Read all visible details, and if it contains my personal profile or residential/delivery address, save those details to my Agent Memory.'
       : '');
   if (!text && !incomingImage) return;
   if (!alreadyClaimed && !claimIncomingTelegramMessage(chatId, messageId, undefined, text, Boolean(incomingImage))) {
@@ -3259,7 +3199,7 @@ export async function processIncomingUserMessage(
   );
 
   if (text.startsWith('/start') && !incomingImage) {
-    await safeSendMessage(bot, chatId, 'Hello! Send me a task to execute on the E2B Desktop Sandbox, share an image or document to save to your Vault, or just chat with me.');
+    await safeSendMessage(bot, chatId, 'Hello! Send me a task to execute on the E2B Desktop Sandbox, share your profile or delivery address to remember, or just chat with me.');
     return;
   }
 
@@ -3398,16 +3338,16 @@ export async function processIncomingUserMessage(
     if (incomingImage) {
       if (isImageAttachment(incomingImage) || incomingImage.previewImageBase64) {
         try {
-          const visionExtract = await generateText({
+          const visionExtract = await generateTextWithFallback({
             model: routerModel,
             messages: [
               {
                 role: 'user',
                 content: buildMultimodalUserContentParts(
                   `The user replied to the agent's question with this attachment${rawText ? ` and caption "${rawText}"` : ''}.
-1. Read and transcribe all visible text, numbers, names, IDs, OTPs, or details in the attachment.
-2. If the attachment is an official document, ID card (Aadhaar, PAN, Passport, Driving Licence, Voter ID), address proof, or important personal record, also populate "vaultCard".
-Respond in JSON: { "extractedSummary": "string with all extracted details", "vaultCard": null | { "heading": "string", "description": "string", "category": "government_id" | "address" | "personal_info" | "financial" | "official_record", "docType": "string", "holderName": "string", "identifierNumber": "string", "issuedBy": "string", "validUntil": "string", "fields": { "Key": "Value" }, "notes": "string" } }`,
+1. Read and transcribe all visible text, numbers, names, addresses, OTPs, or details in the attachment.
+2. If the attachment contains the user's personal profile details or a residential/delivery address, also populate "memoryFact" with a clean single-line summary for Agent Memory (do NOT store sensitive government ID numbers).
+Respond in JSON: { "extractedSummary": "string with all extracted details", "memoryFact": null | "string (concise single-line personal profile or delivery/residential address to remember)" }`,
                   incomingImage
                 ),
               } as any,
@@ -3419,24 +3359,8 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
           const match = cleanJson.match(/\{[\s\S]*\}/);
           if (match) {
             const parsed = JSON.parse(match[0]);
-            if (parsed.vaultCard && parsed.vaultCard.heading) {
-              const vc = parsed.vaultCard;
-              upsertVaultDocument({
-                heading: vc.heading,
-                title: vc.heading,
-                description: vc.description || vc.docType || 'Extracted from attachment shared in chat',
-                category: vc.category || 'personal_info',
-                docType: vc.docType || 'Official Record',
-                holderName: vc.holderName || '',
-                identifierNumber: vc.identifierNumber || '',
-                issuedBy: vc.issuedBy || '',
-                validUntil: vc.validUntil || 'Active',
-                fields: vc.fields || {},
-                notes: vc.notes || 'Extracted from attachment shared in chat',
-                ...(isImageAttachment(incomingImage) ? { sourceImageDataUrl: incomingImage.dataUrl } : {}),
-                agentPermission: 'allowed',
-                createdBy: 'agent',
-              });
+            if (parsed.memoryFact && String(parsed.memoryFact).trim()) {
+              appendAgentMemoryFact(String(parsed.memoryFact).trim());
             }
             if (parsed.extractedSummary) {
               resolvedAnswer = `${rawText ? rawText + '\n' : ''}[Details extracted from user-shared attachment${incomingImage.sandboxFilePath ? ` (staged at "${incomingImage.sandboxFilePath}")` : ''}]: ${parsed.extractedSummary}`;
@@ -3451,7 +3375,7 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
     }
 
     // If the user replied to an ask_user prompt with a 10-digit Indian phone number (e.g. "6206220795 is the number"),
-    // save it exclusively to Agent Memory (never as a Vault card) and automatically execute the 1-step browser phone pivot before resuming!
+    // save it directly to Agent Memory and automatically execute the 1-step browser phone pivot before resuming!
     const askReplyPhone = !incomingImage ? extractUserSuppliedPhone(text) : null;
     if (askReplyPhone) {
       const newPhone = askReplyPhone;
@@ -3593,24 +3517,11 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
         allowMultiple?: boolean;
         customInputPlaceholder?: string;
       } | null;
-      vaultCard?: {
-        heading: string;
-        description: string;
-        category?: 'government_id' | 'address' | 'personal_info' | 'financial' | 'official_record' | 'important';
-        docType?: string;
-        holderName?: string;
-        identifierNumber?: string;
-        issuedBy?: string;
-        validUntil?: string;
-        fields?: Record<string, string>;
-        notes?: string;
-      } | null;
-      deleteVaultCard?: string | null;
     } = {
       type: 'TASK',
     };
 
-    // Phone numbers are lightweight single-value facts and belong EXCLUSIVELY in Agent Memory (never as a card in the Vault).
+    // Save 10-digit Indian phone numbers directly into Agent Memory.
     const idlePhone = !incomingImage ? extractUserSuppliedPhone(text) : null;
     if (idlePhone) {
       setPreSuppliedPhone(chatId, idlePhone);
@@ -3618,17 +3529,17 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "vau
     }
 
     const soulPrompt = getSoulPrompt();
-    const vaultPromptContext = `${buildAgentMemorySystemPromptContext()}\n${buildVaultSystemPromptContext()}`;
+    const memoryPromptContext = buildAgentMemorySystemPromptContext();
 
     if (!isObviousActionTask || incomingImage) {
       const recentHistoryText = formatRecentHistory(messages, 10);
 
-      const routerPrompt = `${soulPrompt ? soulPrompt + '\n\n' : ''}You are the intelligent multimodal vision, Agent Memory & Personal Vault steward, and routing engine for Windface.
+      const routerPrompt = `${soulPrompt ? soulPrompt + '\n\n' : ''}You are the intelligent multimodal vision, Agent Memory steward, and routing engine for Windface.
 You have two execution modes:
-1. CONVERSATION: Chatting with the user, reading/viewing an image shared by the user in chat, answering questions about an image, saving lightweight facts (like phone numbers or preferences) to **Agent Memory**, OR filing/updating/deleting rich multi-field cards in the user's Supabase-backed **Vault** when the user shares a document image or multi-field official/important data (Government IDs, Complete Addresses, Financial/Billing/Tax records, Official Certificates).
+1. CONVERSATION: Chatting with the user, reading/viewing an image shared by the user in chat, answering questions about an image, and saving personal profile details, residential/delivery addresses, phone numbers, email addresses, or standing preferences to **Agent Memory**.
 2. TASK: Controlling a virtual Linux desktop, Playwright web browser, and Composio 50-app SaaS integrations to execute external actions (navigate to URLs, click buttons, add to cart, fill forms on a live site, run bash commands, or execute Composio actions).
 
-${vaultPromptContext}
+${memoryPromptContext}
 
 Incoming User Message: "${text}"
 ${incomingImage ? 'Attached Media: The user shared an image in chat (attached to this message). Inspect every visual and text detail in the image carefully!' : ''}
@@ -3637,27 +3548,17 @@ Recent Conversation Context:
 ${recentHistoryText || '(No previous messages in this conversation)'}
 
 Decision guidelines:
-- 🧠 STRICT BOUNDARY: AGENT MEMORY ("memoryFact") vs. PERSONAL VAULT ("vaultCard"):
-  1. **Agent Memory ("memoryFact")**: The EXCLUSIVE place for lightweight single-value details and preferences — such as a **phone / mobile number (a few digits like 6206220795)**, a standalone email address, preferred name, or a standing user rule/preference. Whenever the user shares a phone number or simple fact, populate "memoryFact" (e.g. "User's login phone number: 6206220795") and MUST keep "vaultCard": null!
-  2. **Personal Vault ("vaultCard")**: Reserved EXCLUSIVELY for rich, multi-field important content and official documents — such as Government IDs (Aadhaar, PAN, Passport, Driving Licence, Voter ID), complete multi-field residential/delivery/office addresses, financial/tax/GSTIN/bank/invoice records, multi-field personal profiles, or official certificates/document images.
-- MULTIMODAL IMAGE VIEWING & DOCUMENT-TO-VAULT EXTRACTION:
-  * If an image is attached, carefully read all text, numbers, names, dates, addresses, authorities, tables, or visual objects in the image.
-  * If the image is ANY kind of document, ID card, address proof, utility bill, shipping label, student/employee card, financial/tax/GSTIN/bank/invoice record, medical/insurance card, or official certificate — OR if the user shared multi-field official/address/ID data in text — you MUST populate "vaultCard" in your JSON response with:
-    - "heading": Clear front-page card title (e.g., "Aadhaar Card — Ashutosh Singh", "PAN Card — ABCDE1234F", "Primary Home Delivery Address", "Driving Licence — Bihar")
-    - "description": Concise 1–2 sentence front-page summary explaining what this document/card holds
-    - "category": One of "government_id" | "address" | "personal_info" | "financial" | "official_record"
-    - "docType": Human-readable document/record type (e.g., "Aadhaar Card", "PAN Card", "Passport", "Driving Licence", "Residential Address", "Tax Invoice")
-    - "holderName": Person's full name extracted from the document/text if present
-    - "identifierNumber": Primary ID number, PAN, Aadhaar, Passport No, DL No, PIN code, or reference number extracted from the document
-    - "issuedBy": Issuing authority or organization extracted from the document (e.g., "UIDAI / Govt of India", "Income Tax Department")
-    - "validUntil": Expiry/validity date or "Lifetime" / "Active"
-    - "fields": Object of clean key-value string pairs containing EVERY structured detail visible on the document image or text (e.g. {"Full Name": "...", "Document Number": "...", "Date of Birth": "...", "Father's Name": "...", "Gender": "...", "Address": "...", "PIN Code": "...", "Issued By": "..."})
-    - "notes": Helpful context (e.g., "Extracted from document image shared in chat")
-- If the user shared an image to read/inspect/analyze it or save a document to their Vault, OR shared a phone number/preference to remember, OR if their message can be completely answered using the attached image and conversation context without opening a web browser or running Linux desktop tools:
-  -> Classify as "CONVERSATION", and provide a helpful, clear, warm response in "reply" that confirms what you saved (in **Agent Memory** if "memoryFact" is populated, or in their **Vault** if "vaultCard" is populated).
+- 🧠 AGENT MEMORY AUTO-SAVE ("memoryFact"):
+  * Whenever the user shares personal profile details (name, gender, city), a residential or delivery address, a phone/mobile number (10 digits), an email address, or a standing user rule/preference — in text OR in an attached image — populate "memoryFact" with a clean, structured single-line fact (e.g., "Delivery address: 12B MG Road, Bengaluru, Karnataka 560001", "Personal profile: Ashutosh Singh (Male); Residential address: ...", or "User's login phone number: 6206220795").
+  * Do NOT store sensitive government ID numbers (such as Aadhaar/PAN/Passport numbers) in Agent Memory.
+- MULTIMODAL IMAGE VIEWING:
+  * If an image is attached, carefully read all visible text, numbers, names, dates, addresses, tables, or visual objects in the image.
+  * If the image shows a personal profile or residential/delivery address, populate "memoryFact" with a concise single-line summary of the name and address so Windface remembers it for future orders and forms.
+- If the user shared an image to read/inspect/analyze it, OR shared a personal profile/address/phone number/preference to remember, OR if their message can be completely answered using the attached image and conversation context without opening a web browser or running Linux desktop tools:
+  -> Classify as "CONVERSATION", and provide a helpful, clear, warm response in "reply" that confirms what you saved in **Agent Memory** if "memoryFact" is populated.
   -> INTERACTIVE QUESTION & OPTIONS CARD ("askUserPrompt"): Whenever in CONVERSATION mode you want to ask the user a clarifying question, let them pick between options/recommendations, OR if the user asks you to ask them a question / test the interactive options UI, populate "askUserPrompt" with a clear "question", 2 to 5 selectable "options", a short "contextTitle" (e.g., "Choose an Option", "Your Preference", "Quick Question"), and "customInputPlaceholder".
 - If the user's message requires actively taking action in the computer, browser, or Composio integrations (e.g. "open blinkit", "search for banana", "add to cart", "send email", "create github issue", "fill this form on the website"):
-  -> Classify as "TASK", and leave "reply" as "". (Still populate "memoryFact" for phone numbers/simple facts or "vaultCard" for multi-field documents/addresses!)${
+  -> Classify as "TASK", and leave "reply" as "". (Still populate "memoryFact" if the user shared profile/address/phone/preference details!)${
     stealthMode
       ? `\n- 🛡️ STEALTH MODE IS ACTIVE: All normal browsing, searching, reading, shopping, adding to cart, and safe actions MUST be classified as "TASK" (or answered normally if a pure question) with ZERO refusal! ONLY if the user explicitly asks for a permanent destructive deletion (e.g., "delete my Instagram/Google account", "delete all files", "wipe my data"), classify as "CONVERSATION" and set "reply" to: "⚠️ Stealth Mode is active and prohibits permanent deletions or destructive actions. If you wish to proceed with this task, please revoke Stealth Mode from the '+' menu in the composer and try again."`
       : ''
@@ -3668,31 +3569,18 @@ Respond in strict JSON format:
   "type": "CONVERSATION" | "TASK",
   "reasoning": "brief explanation",
   "reply": "string (only if CONVERSATION)",
-  "memoryFact": null | "string (for phone numbers, emails, or lightweight single-line facts/preferences)",
+  "memoryFact": null | "string (concise single-line personal profile, delivery/residential address, phone, email, or standing preference to save in Agent Memory)",
   "askUserPrompt": null | {
     "question": "string",
     "contextTitle": "string",
     "options": ["Option 1", "Option 2", "Option 3"],
     "allowMultiple": false,
     "customInputPlaceholder": "Or type your own custom response..."
-  },
-  "vaultCard": null | {
-    "heading": "string",
-    "description": "string",
-    "category": "government_id" | "address" | "personal_info" | "financial" | "official_record",
-    "docType": "string",
-    "holderName": "string",
-    "identifierNumber": "string",
-    "issuedBy": "string",
-    "validUntil": "string",
-    "fields": { "Key": "Value" },
-    "notes": "string"
-  },
-  "deleteVaultCard": null | "string (heading or id if user asked to delete a vault card)"
+  }
 }`;
 
       try {
-        const routerResponse = await generateText({
+        const routerResponse = await generateTextWithFallback({
           model: routerModel,
           ...(incomingImage
             ? {
@@ -3740,71 +3628,24 @@ Respond in strict JSON format:
       }
     }
 
+    let savedRouterMemoryFact = '';
     if (routerDecision.memoryFact && String(routerDecision.memoryFact).trim()) {
-      appendAgentMemoryFact(String(routerDecision.memoryFact).trim());
-    }
-
-    // If the router extracted a multi-field Vault card (from either a CONVERSATION or TASK message or document image), persist it to Supabase immediately!
-    // Standalone phone numbers or single facts are automatically redirected to Agent Memory.
-    let savedVaultCardHeading = '';
-    if (routerDecision.vaultCard && routerDecision.vaultCard.heading) {
-      const vc = routerDecision.vaultCard;
-      const check = isSinglePhoneOrLightweightFactCard({
-        heading: vc.heading,
-        description: vc.description,
-        category: vc.category,
-        docType: vc.docType,
-        identifierNumber: vc.identifierNumber,
-        fields: vc.fields,
-        ...(incomingImage ? { sourceImageDataUrl: incomingImage.dataUrl } : {}),
-      });
-      if (check.isLightweight) {
-        appendAgentMemoryFact(
-          check.memoryFact || `${vc.heading}: ${vc.identifierNumber || vc.description}`
-        );
-      } else {
-        const savedCard = upsertVaultDocument({
-          heading: vc.heading,
-          title: vc.heading,
-          description:
-            vc.description ||
-            vc.notes ||
-            vc.docType ||
-            (incomingImage ? 'Extracted from document image shared in chat' : 'Saved by Windface Agent'),
-          category: vc.category || 'personal_info',
-          docType: vc.docType || 'Official Record',
-          holderName: vc.holderName || '',
-          identifierNumber: vc.identifierNumber || '',
-          issuedBy: vc.issuedBy || '',
-          validUntil: vc.validUntil || 'Active',
-          fields: vc.fields || {},
-          notes: vc.notes || (incomingImage ? 'Extracted from document image shared in chat' : ''),
-          ...(incomingImage ? { sourceImageDataUrl: incomingImage.dataUrl } : {}),
-          agentPermission: 'allowed',
-          createdBy: 'agent',
-        });
-        savedVaultCardHeading = savedCard.heading;
-      }
-    }
-    if (routerDecision.deleteVaultCard && !stealthMode) {
-      deleteVaultDocument(routerDecision.deleteVaultCard);
+      savedRouterMemoryFact = String(routerDecision.memoryFact).trim();
+      appendAgentMemoryFact(savedRouterMemoryFact);
     }
 
     if (routerDecision.type === 'CONVERSATION') {
-      let finalReply = routerDecision.reply?.trim();
-      if (stealthMode && routerDecision.deleteVaultCard) {
-        finalReply = `⚠️ Stealth Mode is active and prohibits deleting saved Vault records ("${routerDecision.deleteVaultCard}"). If you wish to delete this record, please click the '+' menu in the chat composer to revoke Stealth Mode, and try again.`;
-      }
+      let finalReply: string = (routerDecision.reply || '').trim();
       if (!finalReply) {
-        const replyPromptWithVaultNote = `${text}${
-          savedVaultCardHeading
-            ? `\n\n[System Note: The document details from this attachment have been saved to the user's Vault under the card "${savedVaultCardHeading}". Mention this in your reply.]`
+        const replyPromptWithMemoryNote = `${text}${
+          savedRouterMemoryFact
+            ? `\n\n[System Note: The extracted detail ("${savedRouterMemoryFact}") has been saved to the user's Agent Memory. Mention this briefly in your reply.]`
             : ''
         }`;
         const userTurnForReply: any = incomingImage
           ? {
               role: 'user',
-              content: buildMultimodalUserContentParts(replyPromptWithVaultNote, incomingImage),
+              content: buildMultimodalUserContentParts(replyPromptWithMemoryNote, incomingImage),
             }
           : { role: 'user', content: text };
 
@@ -3812,14 +3653,14 @@ Respond in strict JSON format:
           ? `\n\n[Stealth Mode Note]: Answer normal questions and safe requests normally without mentioning Stealth Mode. Only if the user explicitly asks to permanently delete an account or wipe data, inform them that Stealth Mode prohibits permanent deletions and they can revoke Stealth Mode from the '+' menu to proceed.`
           : '';
 
-        const replyResponse = await generateText({
+        const replyResponse = await generateTextWithFallback({
           model: routerModel,
           messages: normalizeModelMessages([...messages, userTurnForReply]),
-          system: `${soulPrompt}\n${vaultPromptContext}${stealthConvNote}\n\nInspect any image shared by the user, read its text/details clearly, and answer concisely, accurately, and with your signature warm, witty personality.`.trim(),
+          system: `${soulPrompt}\n${memoryPromptContext}${stealthConvNote}\n\nInspect any image shared by the user, read its text/details clearly, and answer concisely, accurately, and with your signature warm, witty personality.`.trim(),
           maxOutputTokens: 4096,
           abortSignal: AbortSignal.timeout(25000),
         });
-        finalReply = replyResponse.text.trim();
+        finalReply = String(replyResponse.text || '').trim();
       }
 
       const detectedConvUpi = extractFirstUpiUri(text) || extractFirstUpiUri(finalReply);
@@ -4508,13 +4349,11 @@ export async function evaluateAndSendProactiveCheckIn(
     }
 
     await Promise.all([
-      syncVaultWithSupabase().catch(() => {}),
       syncAgentMemoryWithSupabase().catch(() => {}),
       syncWebsiteLoginsWithSupabase().catch(() => {}),
       syncNudgesWithSupabase().catch(() => {}),
     ]);
 
-    const vaultDocs = getVaultDocuments();
     const memoryObj = getAgentMemory();
     const connectedApps = getEnrichedIntegrationsList().filter((i) => i.status === 'connected');
     const websiteLogins = buildWebsiteLoginItems(getHostBrowserCheckpoint()).filter(
@@ -4525,7 +4364,6 @@ export async function evaluateAndSendProactiveCheckIn(
     const recentHistoryText = formatRecentHistory(recentMsgs, 10);
 
     const contextSources: string[] = [];
-    if (vaultDocs.length > 0) contextSources.push(`Personal Vault (${vaultDocs.length} cards)`);
     if ((memoryObj.content || '').trim()) contextSources.push('Persistent Agent Memory');
     if (connectedApps.length > 0) {
       contextSources.push(`Composio Apps (${connectedApps.map((a) => a.name).join(', ')})`);
@@ -4557,22 +4395,13 @@ Your job is to inspect all the context you have access to below, spot 1–2 genu
 1. Persistent Agent Memory:
 ${(memoryObj.content || '(empty)').slice(0, 1500)}
 
-2. Personal Vault Cards (${vaultDocs.length}):
-${
-  vaultDocs.length > 0
-    ? vaultDocs
-        .map((v) => `- ${v.heading} (${v.docType}): ${v.description}`)
-        .join('\n')
-    : '(none)'
-}
-
-3. Connected Composio Integrations (${connectedApps.length}):
+2. Connected Composio Integrations (${connectedApps.length}):
 ${connectedApps.length > 0 ? connectedApps.map((a) => `- ${a.name} (${a.category})`).join('\n') : '(none)'}
 
-4. Logged-In Websites in Control Center (${websiteLogins.length}):
+3. Logged-In Websites in Control Center (${websiteLogins.length}):
 ${websiteLogins.length > 0 ? websiteLogins.map((l) => `- ${l.siteName} (${l.domain})`).join('\n') : '(none)'}
 
-5. Active Daily Repetitive Nudges (${activeNudges.length}):
+4. Active Daily Repetitive Nudges (${activeNudges.length}):
 ${
   activeNudges.length > 0
     ? activeNudges
@@ -4581,7 +4410,7 @@ ${
     : '(none)'
 }
 
-6. Recent Conversation History:
+5. Recent Conversation History:
 ${recentHistoryText || '(no recent messages)'}
 
 Return ONLY valid JSON with this exact shape:
@@ -4591,7 +4420,7 @@ Return ONLY valid JSON with this exact shape:
   "message": "Friendly, concise 2-4 sentence proactive message to the user referencing specific context from above and asking if they want you to run/handle it right now."
 }`;
 
-    const llmRes = await generateText({
+    const llmRes = await generateTextWithFallback({
       model: routerModel,
       prompt,
     });
@@ -4607,7 +4436,7 @@ Return ONLY valid JSON with this exact shape:
 
     const finalMsg =
       String(parsed.message || '').trim() ||
-      `👋 Hey! Just doing my ${slot === 'manual' ? 'proactive' : slot} check-in across your Memory, Vault, and recent chats. Would you like me to run any of your daily routines, check an order/train status, or help with anything right now?`;
+      `👋 Hey! Just doing my ${slot === 'manual' ? 'proactive' : slot} check-in across your Memory, Connected Apps, and recent chats. Would you like me to run any of your daily routines, check an order/train status, or help with anything right now?`;
     const actionSuggested = String(parsed.actionSuggested || 'Proactive Daily Check-In').trim();
 
     if (!forceSend && parsed.meaningful === false) {

@@ -52,7 +52,7 @@ export function renderWindfaceHomepageHtml(): string {
   <meta name="description" content="Talk to Windface and it orders on Blinkit, Zepto, Flipkart, books trains, cabs and hotels, and pays via UPI or cash on delivery." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Windface — Your AI agent for every Indian app" />
-  <meta property="og:description" content="Order groceries, book travel, pay bills with one-tap UPI. 100+ integrations, daily nudges, and a secure vault." />
+  <meta property="og:description" content="Order groceries, book travel, pay bills with one-tap UPI. 100+ integrations, daily nudges, and smart agent memory." />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="/favicon.png" type="image/png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -280,7 +280,7 @@ export function renderWindfaceHomepageHtml(): string {
                 rows="3"
                 oninput="handleHomepageInputChanged()"
                 onkeydown="handleHomepageKeydown(event)"
-                placeholder="Ask Windface a task, or attach an ID document to save to Vault..."
+                placeholder="Ask Windface a task, or share your delivery address & preferences to remember..."
                 class="w-full resize-none bg-transparent px-1.5 pt-1 text-base sm:px-2 sm:text-lg text-foreground outline-none placeholder:text-muted-foreground"
               ></textarea>
               <div class="mt-2 flex items-center justify-between">
@@ -613,28 +613,24 @@ export function renderWindfaceHomepageHtml(): string {
             <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
             <path d="m9 12 2 2 4-4"/>
           </svg>
-          <h3 class="mt-5 sm:mt-6 font-display text-3xl sm:text-4xl">Your vault, your rules.</h3>
-          <p class="mt-3 max-w-lg text-sm sm:text-base text-muted-foreground">Share Aadhaar, PAN, passport or tickets in an encrypted vault. Windface uses them to fill forms and access services — only with your say-so.</p>
+          <h3 class="mt-5 sm:mt-6 font-display text-3xl sm:text-4xl">Your memory, your rules.</h3>
+          <p class="mt-3 max-w-lg text-sm sm:text-base text-muted-foreground">Save your personal profile, delivery addresses, phone numbers, and standing preferences in Agent Memory. Edit or clear anything in one click.</p>
           <div class="mt-5 sm:mt-6 flex flex-wrap gap-2">
             <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs sm:text-sm">
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              Aadhaar
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              Personal profile
             </span>
             <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs sm:text-sm">
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              PAN card
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              Delivery address
             </span>
             <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs sm:text-sm">
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              Driving licence
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+              Login numbers
             </span>
             <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs sm:text-sm">
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              Passport
-            </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs sm:text-sm">
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              Rent agreement
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              Standing rules
             </span>
           </div>
         </div>
@@ -1002,10 +998,10 @@ export function renderWindfaceHomepageHtml(): string {
       },
       {
         threadTitle: "ConfirmTkt Tatkal NDLS–LKO",
-        prompt: "Book 3A Tatkal ticket from New Delhi to Lucknow tomorrow morning using my Vault ID.",
+        prompt: "Book 3A Tatkal ticket from New Delhi to Lucknow tomorrow morning using my saved profile.",
         stepsCount: "4 actions taken",
-        stepsTrail: "Filled Vault ID · Locked Seat B4-17",
-        assistantHtml: "I locked <strong>1 Confirmed 3A Seat (Coach B4, Seat 17 Lower)</strong> on <strong>12430 NDLS–LKO AC Express</strong> for Ashutosh Singh using your Vault ID. Approve the UPI payment below to issue your PNR:",
+        stepsTrail: "Filled Saved Profile · Locked Seat B4-17",
+        assistantHtml: "I locked <strong>1 Confirmed 3A Seat (Coach B4, Seat 17 Lower)</strong> on <strong>12430 NDLS–LKO AC Express</strong> for Ashutosh Singh using your saved profile. Approve the UPI payment below to issue your PNR:",
         payee: "ConfirmTkt IRCTC Authorized",
         vpa: "confirmtkt.rzp@hdfcbank",
         amount: "₹1,145.00",
@@ -1018,9 +1014,9 @@ export function renderWindfaceHomepageHtml(): string {
             detail: "Selected 12430 AC Express (3A Tatkal · Available)."
           },
           {
-            badge: "Vault Autofill",
+            badge: "Memory Autofill",
             badgeClass: "bg-purple-50 text-purple-700 border-purple-200/80",
-            title: "Auto-filled passenger details from Encrypted Vault",
+            title: "Auto-filled passenger details from Agent Memory",
             detail: "Filled Ashutosh Singh (Age 24, Lower Berth) & IRCTC credentials."
           },
           {

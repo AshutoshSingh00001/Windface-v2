@@ -524,9 +524,6 @@ export async function resetSession(chatId: number): Promise<void> {
   }
 }
 
-export const VAULT_STORAGE_CHAT_ID = 999999;
-export const VAULT_STORAGE_ROLE = 'vault_card';
-
 export const MEMORY_STORAGE_CHAT_ID = 999998;
 export const MEMORY_STORAGE_ROLE = 'agent_memory';
 
@@ -611,12 +608,11 @@ export async function getPrimaryChatId(): Promise<number> {
     const { data: msgRow, error: msgErr } = await supabase
       .from('telegram_messages')
       .select('chat_id')
-      .neq('chat_id', VAULT_STORAGE_CHAT_ID)
+      .neq('chat_id', 999999)
       .neq('chat_id', MEMORY_STORAGE_CHAT_ID)
       .neq('chat_id', CONVERSATIONS_STORAGE_CHAT_ID)
       .neq('chat_id', WEBSITE_LOGINS_STORAGE_CHAT_ID)
       .neq('chat_id', NUDGES_STORAGE_CHAT_ID)
-      .neq('role', VAULT_STORAGE_ROLE)
       .neq('role', MEMORY_STORAGE_ROLE)
       .neq('role', CONVERSATIONS_STORAGE_ROLE)
       .neq('role', WEBSITE_LOGINS_STORAGE_ROLE)
@@ -638,7 +634,7 @@ export async function getPrimaryChatId(): Promise<number> {
     const { data: userRow, error: uErr } = await supabase
       .from('telegram_users')
       .select('chat_id')
-      .neq('chat_id', VAULT_STORAGE_CHAT_ID)
+      .neq('chat_id', 999999)
       .neq('chat_id', MEMORY_STORAGE_CHAT_ID)
       .neq('chat_id', CONVERSATIONS_STORAGE_CHAT_ID)
       .neq('chat_id', WEBSITE_LOGINS_STORAGE_CHAT_ID)
@@ -699,7 +695,7 @@ export async function getSupabaseContextSnapshot(chatId?: number): Promise<{
       supabase
         .from('telegram_users')
         .select('*')
-        .neq('chat_id', VAULT_STORAGE_CHAT_ID)
+        .neq('chat_id', 999999)
         .neq('chat_id', MEMORY_STORAGE_CHAT_ID)
         .neq('chat_id', CONVERSATIONS_STORAGE_CHAT_ID)
         .neq('chat_id', WEBSITE_LOGINS_STORAGE_CHAT_ID)
@@ -708,7 +704,6 @@ export async function getSupabaseContextSnapshot(chatId?: number): Promise<{
         .from('telegram_messages')
         .select('*', { count: 'exact' })
         .eq('chat_id', resolvedChatId)
-        .neq('role', VAULT_STORAGE_ROLE)
         .neq('role', MEMORY_STORAGE_ROLE)
         .neq('role', CONVERSATIONS_STORAGE_ROLE)
         .neq('role', WEBSITE_LOGINS_STORAGE_ROLE)
@@ -1082,7 +1077,6 @@ export async function clearChatHistoryFromSupabase(chatId: number): Promise<bool
       .from('telegram_messages')
       .delete()
       .eq('chat_id', chatId)
-      .neq('role', VAULT_STORAGE_ROLE)
       .neq('role', MEMORY_STORAGE_ROLE)
       .neq('role', CONVERSATIONS_STORAGE_ROLE)
       .neq('role', WEBSITE_LOGINS_STORAGE_ROLE)
@@ -1093,117 +1087,6 @@ export async function clearChatHistoryFromSupabase(chatId: number): Promise<bool
     return true;
   } catch (err) {
     recordSupabaseError('clearChatHistoryFromSupabase exception', err);
-    return false;
-  }
-}
-
-export async function fetchVaultCardsFromSupabase(): Promise<any[]> {
-  if (isSupabaseCircuitOpen()) return [];
-  try {
-    const { data, error } = await supabase
-      .from('telegram_messages')
-      .select('id, content, created_at')
-      .eq('chat_id', VAULT_STORAGE_CHAT_ID)
-      .eq('role', VAULT_STORAGE_ROLE)
-      .order('created_at', { ascending: false })
-      .limit(200);
-
-    if (error) {
-      recordSupabaseError('Error fetching vault cards', error);
-      return [];
-    }
-
-    const cardsById = new Map<string, any>();
-    for (const row of data || []) {
-      const card = row?.content;
-      if (card && typeof card === 'object' && card.id) {
-        if (!cardsById.has(card.id)) {
-          cardsById.set(card.id, {
-            ...card,
-            supabaseRowId: row.id,
-          });
-        }
-      }
-    }
-    return Array.from(cardsById.values());
-  } catch (err) {
-    recordSupabaseError('fetchVaultCardsFromSupabase exception', err);
-    return [];
-  }
-}
-
-export async function saveVaultCardToSupabase(card: any): Promise<boolean> {
-  if (!card || !card.id) return false;
-  if (isSupabaseCircuitOpen()) return true;
-  try {
-    const { error: uErr } = await supabase
-      .from('telegram_users')
-      .upsert({ chat_id: VAULT_STORAGE_CHAT_ID }, { onConflict: 'chat_id', ignoreDuplicates: true });
-    if (uErr) {
-      recordSupabaseError('saveVaultCardToSupabase upsert user', uErr);
-      if (isSupabaseCircuitOpen()) return false;
-    }
-
-    const { data: existingRows, error: selErr } = await supabase
-      .from('telegram_messages')
-      .select('id, content')
-      .eq('chat_id', VAULT_STORAGE_CHAT_ID)
-      .eq('role', VAULT_STORAGE_ROLE);
-    if (selErr) {
-      recordSupabaseError('saveVaultCardToSupabase select', selErr);
-      return false;
-    }
-
-    const matchingIds = (existingRows || [])
-      .filter((r: any) => r?.content?.id === card.id)
-      .map((r: any) => r.id);
-
-    if (matchingIds.length > 0) {
-      await supabase.from('telegram_messages').delete().in('id', matchingIds);
-    }
-
-    const { error } = await supabase.from('telegram_messages').insert({
-      chat_id: VAULT_STORAGE_CHAT_ID,
-      role: VAULT_STORAGE_ROLE,
-      content: card,
-    });
-
-    if (error) {
-      recordSupabaseError('Error saving vault card', error);
-      return false;
-    }
-    return true;
-  } catch (err) {
-    recordSupabaseError('saveVaultCardToSupabase exception', err);
-    return false;
-  }
-}
-
-export async function deleteVaultCardFromSupabase(cardId: string): Promise<boolean> {
-  if (!cardId) return false;
-  if (isSupabaseCircuitOpen()) return true;
-  try {
-    const { data: existingRows, error } = await supabase
-      .from('telegram_messages')
-      .select('id, content')
-      .eq('chat_id', VAULT_STORAGE_CHAT_ID)
-      .eq('role', VAULT_STORAGE_ROLE);
-
-    if (error) {
-      recordSupabaseError('deleteVaultCardFromSupabase select', error);
-      return false;
-    }
-
-    const matchingIds = (existingRows || [])
-      .filter((r: any) => r?.content?.id === cardId)
-      .map((r: any) => r.id);
-
-    if (matchingIds.length > 0) {
-      await supabase.from('telegram_messages').delete().in('id', matchingIds);
-    }
-    return true;
-  } catch (err) {
-    recordSupabaseError('deleteVaultCardFromSupabase exception', err);
     return false;
   }
 }

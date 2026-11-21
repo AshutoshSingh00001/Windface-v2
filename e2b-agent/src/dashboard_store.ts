@@ -1,9 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  fetchVaultCardsFromSupabase,
-  saveVaultCardToSupabase,
-  deleteVaultCardFromSupabase,
   fetchAgentMemoryFromSupabase,
   saveAgentMemoryToSupabase,
   clearAgentMemoryFromSupabase,
@@ -19,35 +16,6 @@ import {
   deleteNudgeFromSupabase,
   type SupabaseNudgeRecord,
 } from './supabase';
-
-export type VaultPermission = 'allowed' | 'ask_first' | 'blocked';
-export type VaultCategory =
-  | 'government_id'
-  | 'address'
-  | 'personal_info'
-  | 'financial'
-  | 'official_record'
-  | 'important';
-
-export interface VaultDocument {
-  id: string;
-  heading: string;
-  description: string;
-  category: VaultCategory;
-  docType: string;
-  title: string;
-  holderName: string;
-  identifierNumber: string;
-  issuedBy?: string;
-  validUntil?: string;
-  notes?: string;
-  fields?: Record<string, string>;
-  sourceImageDataUrl?: string;
-  agentPermission: VaultPermission;
-  createdBy?: 'agent' | 'user';
-  createdAt?: string;
-  updatedAt: string;
-}
 
 let latestUserSharedImageDataUrl: string | undefined = undefined;
 
@@ -220,7 +188,6 @@ export interface ProactiveNudgeConfig {
 }
 
 interface PersistedDashboardData {
-  vault: VaultDocument[];
   integrations: OAuthIntegrationItem[];
   revokedDomains: Record<string, { revokedAt: string; siteName?: string }>;
   knownDomains: Record<string, { siteName: string; accountHint: string; lastActiveAt: string }>;
@@ -236,74 +203,6 @@ interface PersistedDashboardData {
 }
 
 const STORE_FILE_PATH = path.resolve(process.cwd(), '.windface-dashboard-store.json');
-
-const LEGACY_DUMMY_VAULT_IDS = new Set([
-  'vault-aadhaar',
-  'vault-pan',
-  'vault-dl',
-  'vault-passport',
-  'vault-address',
-  'vault-user-login-phone',
-  'vault-1792853041207-eqwx',
-]);
-
-/**
- * Determines whether a proposed or stored Vault card is actually just a lightweight
- * single-value detail (such as a standalone phone/mobile number or standalone email)
- * that belongs in Persistent Agent Memory rather than as a card in the Personal Vault.
- */
-export function isSinglePhoneOrLightweightFactCard(
-  doc: Partial<VaultDocument> & { heading?: string; title?: string; docType?: string }
-): { isLightweight: boolean; memoryFact?: string } {
-  if (!doc) return { isLightweight: false };
-  if (doc.sourceImageDataUrl) return { isLightweight: false };
-  const id = String(doc.id || '').trim();
-  const heading = String(doc.heading || doc.title || '').trim();
-  const docType = String(doc.docType || '').trim();
-  const cat = String(doc.category || '').trim();
-
-  if (cat === 'government_id' || cat === 'address' || cat === 'financial' || cat === 'official_record') {
-    return { isLightweight: false };
-  }
-
-  const fields = doc.fields && typeof doc.fields === 'object' ? doc.fields : {};
-  const fieldEntries = Object.entries(fields).filter(
-    ([, v]) => v !== undefined && v !== null && String(v).trim() !== ''
-  );
-
-  const isPhoneHeadingOrType =
-    id === 'vault-user-login-phone' ||
-    /^(?:primary\s+|personal\s+|contact\s*&?\s*|login\s+|user(?:'s)?\s+|mobile\s+|phone\s+)*(?:phone|mobile|contact)\s*(?:number|no\.?|phone|info|details)?$/i.test(
-      heading
-    ) ||
-    /^(?:mobile\s+|primary\s+|login\s+|contact\s+)*(?:phone|mobile)\s*(?:number|no\.?)?$/i.test(docType);
-
-  const allFieldsArePhoneOnly =
-    fieldEntries.length > 0 &&
-    fieldEntries.every(([k]) =>
-      /^(?:phone|mobile|phone\s*number|mobile\s*number|contact|contact\s*number|formatted|whatsapp|country\s*code|primary\s*phone)$/i.test(
-        k.trim()
-      )
-    );
-
-  if (isPhoneHeadingOrType || allFieldsArePhoneOnly) {
-    const combinedText = [
-      doc.identifierNumber || '',
-      doc.description || '',
-      ...fieldEntries.map(([, v]) => String(v)),
-    ].join(' ');
-    const phoneMatch = combinedText.match(/(?:\+?91[\s-]?)?([6-9]\d{9})\b/);
-    const phone = phoneMatch?.[1] || String(doc.identifierNumber || '').trim();
-    return {
-      isLightweight: true,
-      memoryFact: phone ? `User's login phone number: ${phone}` : undefined,
-    };
-  }
-
-  return { isLightweight: false };
-}
-
-const DEFAULT_VAULT_DOCUMENTS: VaultDocument[] = [];
 
 const DEFAULT_OAUTH_INTEGRATIONS: OAuthIntegrationItem[] = [
   {
@@ -1279,40 +1178,7 @@ function loadStoreFromDisk(): PersistedDashboardData {
         if (!base || isTrackerOrInfraDomain(base)) continue;
         cleanedMeta[base] = meta as DomainAccountMeta;
       }
-      const rawVault = Array.isArray(parsed.vault) ? parsed.vault : [];
-      const cleanedVault: VaultDocument[] = rawVault
-        .filter((v: any) => {
-          if (!v || !v.id || LEGACY_DUMMY_VAULT_IDS.has(String(v.id))) {
-            if (v?.id) deleteVaultCardFromSupabase(String(v.id)).catch(() => {});
-            return false;
-          }
-          const check = isSinglePhoneOrLightweightFactCard(v);
-          if (check.isLightweight) {
-            deleteVaultCardFromSupabase(String(v.id)).catch(() => {});
-            return false;
-          }
-          return true;
-        })
-        .map((v: any) => ({
-          ...v,
-          heading: String(v.heading || v.title || 'Untitled Vault Card').trim(),
-          title: String(v.title || v.heading || 'Untitled Vault Card').trim(),
-          description: String(
-            v.description ||
-              v.notes ||
-              `${v.docType || 'Official Record'}${v.holderName ? ' · ' + v.holderName : ''}`
-          ).trim(),
-          docType: String(v.docType || 'Official Record').trim(),
-          category: v.category || 'personal_info',
-          holderName: String(v.holderName || '').trim(),
-          identifierNumber: String(v.identifierNumber || '').trim(),
-          fields: v.fields && typeof v.fields === 'object' ? v.fields : {},
-          agentPermission: v.agentPermission || 'allowed',
-          createdBy: v.createdBy || 'agent',
-          updatedAt: v.updatedAt || new Date().toISOString(),
-        }));
       return {
-        vault: cleanedVault,
         integrations:
           Array.isArray(parsed.integrations) && parsed.integrations.length > 0
             ? parsed.integrations
@@ -1352,7 +1218,6 @@ function loadStoreFromDisk(): PersistedDashboardData {
     console.warn('[DashboardStore] Failed to load store file, using defaults:', err);
   }
   return {
-    vault: DEFAULT_VAULT_DOCUMENTS,
     integrations: DEFAULT_OAUTH_INTEGRATIONS,
     revokedDomains: {},
     knownDomains: {},
@@ -2051,229 +1916,13 @@ export function buildWebsiteCredentialsSystemPromptContext(currentBrowserUrl?: s
   return `${header}\n${rules.join('\n')}\nCurrently Saved Website Credentials in Supabase (Revocable by User in Control Center):\n${credLines.join('\n')}`;
 }
 
-export function getVaultDocuments(): VaultDocument[] {
-  syncStoreFromDiskIfNewer();
-  return storeCache.vault;
-}
-
-export async function syncVaultWithSupabase(): Promise<VaultDocument[]> {
-  syncStoreFromDiskIfNewer();
-  try {
-    const remoteCards = await fetchVaultCardsFromSupabase();
-    if (Array.isArray(remoteCards) && remoteCards.length > 0) {
-      const mergedMap = new Map<string, VaultDocument>();
-      for (const local of storeCache.vault) {
-        if (LEGACY_DUMMY_VAULT_IDS.has(local.id) || isSinglePhoneOrLightweightFactCard(local).isLightweight) {
-          deleteVaultCardFromSupabase(local.id).catch(() => {});
-          continue;
-        }
-        mergedMap.set(local.id, local);
-      }
-      for (const rc of remoteCards) {
-        if (!rc || !rc.id) continue;
-        if (LEGACY_DUMMY_VAULT_IDS.has(String(rc.id))) {
-          deleteVaultCardFromSupabase(String(rc.id)).catch(() => {});
-          continue;
-        }
-        const check = isSinglePhoneOrLightweightFactCard(rc);
-        if (check.isLightweight) {
-          if (check.memoryFact) {
-            appendAgentMemoryFact(check.memoryFact);
-          }
-          deleteVaultCardFromSupabase(String(rc.id)).catch(() => {});
-          continue;
-        }
-        const normalized: VaultDocument = {
-          id: String(rc.id),
-          heading: String(rc.heading || rc.title || 'Vault File').trim(),
-          title: String(rc.title || rc.heading || 'Vault File').trim(),
-          description: String(
-            rc.description ||
-              rc.notes ||
-              `${rc.docType || 'Official Record'}${rc.holderName ? ' · ' + rc.holderName : ''}`
-          ).trim(),
-          category: rc.category || 'personal_info',
-          docType: String(rc.docType || 'Official Record').trim(),
-          holderName: String(rc.holderName || '').trim(),
-          identifierNumber: String(rc.identifierNumber || '').trim(),
-          issuedBy: rc.issuedBy ? String(rc.issuedBy).trim() : '',
-          validUntil: rc.validUntil ? String(rc.validUntil).trim() : 'Active',
-          notes: rc.notes ? String(rc.notes).trim() : '',
-          fields: rc.fields && typeof rc.fields === 'object' ? rc.fields : {},
-          agentPermission: rc.agentPermission || 'allowed',
-          createdBy: rc.createdBy || 'agent',
-          createdAt: rc.createdAt || rc.updatedAt || new Date().toISOString(),
-          updatedAt: rc.updatedAt || new Date().toISOString(),
-        };
-        const existing = mergedMap.get(normalized.id);
-        if (!existing || new Date(normalized.updatedAt).getTime() >= new Date(existing.updatedAt).getTime()) {
-          mergedMap.set(normalized.id, normalized);
-        }
-      }
-      storeCache.vault = Array.from(mergedMap.values()).sort(
-        (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-      );
-      saveStoreToDisk();
-    }
-  } catch (err) {
-    console.warn('[Vault] Failed to sync with Supabase:', err);
-  }
-  return storeCache.vault;
-}
-
-export function upsertVaultDocument(
-  doc: Partial<VaultDocument> & { heading?: string; title?: string; docType?: string }
-): VaultDocument {
-  syncStoreFromDiskIfNewer();
-  const now = new Date().toISOString();
-  const resolvedHeading = String(doc.heading || doc.title || 'Untitled Vault Card').trim();
-  const resolvedDocType = String(doc.docType || 'Official Record').trim();
-
-  // Check if an existing card matches by id or exact normalized heading
-  let existingIdx = doc.id ? storeCache.vault.findIndex((v) => v.id === doc.id) : -1;
-  if (existingIdx < 0) {
-    existingIdx = storeCache.vault.findIndex(
-      (v) => v.heading.toLowerCase() === resolvedHeading.toLowerCase()
-    );
-  }
-
-  const prev = existingIdx >= 0 ? storeCache.vault[existingIdx] : undefined;
-  const id = prev?.id || doc.id || `vault-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
-  const resolvedFields: Record<string, string> = {
-    ...(prev?.fields || {}),
-    ...(doc.fields || {}),
-  };
-
-  const resolvedDescription = String(
-    doc.description ||
-      prev?.description ||
-      doc.notes ||
-      `${resolvedDocType}${doc.holderName ? ' for ' + doc.holderName : ''}`
-  ).trim();
-
-  const resolvedImageDataUrl = doc.sourceImageDataUrl || prev?.sourceImageDataUrl || undefined;
-
-  const item: VaultDocument = {
-    id,
-    heading: resolvedHeading,
-    title: resolvedHeading,
-    description: resolvedDescription,
-    category: (doc.category as VaultCategory) || prev?.category || 'personal_info',
-    docType: resolvedDocType,
-    holderName: (doc.holderName ?? prev?.holderName ?? '').trim(),
-    identifierNumber: (doc.identifierNumber ?? prev?.identifierNumber ?? '').trim(),
-    issuedBy: (doc.issuedBy ?? prev?.issuedBy ?? '').trim(),
-    validUntil: (doc.validUntil ?? prev?.validUntil ?? 'Active').trim(),
-    notes: (doc.notes ?? prev?.notes ?? '').trim(),
-    fields: resolvedFields,
-    ...(resolvedImageDataUrl ? { sourceImageDataUrl: resolvedImageDataUrl } : {}),
-    agentPermission: doc.agentPermission || prev?.agentPermission || 'allowed',
-    createdBy: doc.createdBy || prev?.createdBy || 'agent',
-    createdAt: prev?.createdAt || doc.createdAt || now,
-    updatedAt: now,
-  };
-
-  if (existingIdx >= 0) {
-    storeCache.vault[existingIdx] = item;
-  } else {
-    storeCache.vault.unshift(item);
-  }
-  saveStoreToDisk();
-  saveVaultCardToSupabase(item).catch(() => {});
-  return item;
-}
-
-export function updateVaultPermission(id: string, permission: VaultPermission): VaultDocument | null {
-  syncStoreFromDiskIfNewer();
-  const item = storeCache.vault.find((v) => v.id === id);
-  if (!item) return null;
-  item.agentPermission = permission;
-  item.updatedAt = new Date().toISOString();
-  saveStoreToDisk();
-  saveVaultCardToSupabase(item).catch(() => {});
-  return item;
-}
-
-export function deleteVaultDocument(id: string): boolean {
-  syncStoreFromDiskIfNewer();
-  const target = storeCache.vault.find(
-    (v) => v.id === id || v.heading.toLowerCase() === id.toLowerCase()
-  );
-  const targetId = target?.id || id;
-  const before = storeCache.vault.length;
-  storeCache.vault = storeCache.vault.filter((v) => v.id !== targetId);
-  deleteVaultCardFromSupabase(targetId).catch(() => {});
-  if (storeCache.vault.length !== before) {
-    saveStoreToDisk();
-    return true;
-  }
-  return false;
-}
-
-export function lookupVaultDetailsForQuery(query?: string): {
-  matchedCards: VaultDocument[];
-  formattedSummary: string;
-} {
-  syncStoreFromDiskIfNewer();
-  const allowed = storeCache.vault.filter((v) => v.agentPermission === 'allowed');
-  const q = String(query || '').trim().toLowerCase();
-
-  const matchedCards = !q
-    ? allowed
-    : allowed.filter((d) => {
-        const hay = [
-          d.heading,
-          d.title,
-          d.description,
-          d.category,
-          d.docType,
-          d.holderName,
-          d.identifierNumber,
-          d.issuedBy || '',
-          d.notes || '',
-          ...Object.entries(d.fields || {}).map(([k, v]) => `${k} ${v}`),
-        ]
-          .join(' ')
-          .toLowerCase();
-        const words = q.split(/\s+/).filter((w) => w.length >= 2);
-        return words.length === 0 || words.some((w) => hay.includes(w));
-      });
-
-  const targetList = matchedCards.length > 0 ? matchedCards : allowed;
-  if (targetList.length === 0) {
-    return {
-      matchedCards: [],
-      formattedSummary: 'No allowed Vault cards are currently stored in the Vault.',
-    };
-  }
-
-  const lines = targetList.map((d) => {
-    const extra = d.fields
-      ? Object.entries(d.fields)
-          .map(([k, v]) => `${k}: ${v}`)
-          .join(', ')
-      : '';
-    return `- [${d.id}] "${d.heading}" (${d.docType}) — ${d.description}${
-      d.holderName ? ` | Holder="${d.holderName}"` : ''
-    }${d.identifierNumber ? ` | Primary ID/Ref="${d.identifierNumber}"` : ''}${
-      extra ? ` | Details: { ${extra} }` : ''
-    }${d.notes ? ` | Notes: ${d.notes}` : ''}`;
-  });
-
-  return {
-    matchedCards: targetList,
-    formattedSummary: lines.join('\n'),
-  };
-}
-
 /**
- * Checks if an `ask_user` question is asking for personal, contact, delivery, or official ID
- * details that are ALREADY available in the user's allowed Vault cards (or `soul.md` directives).
+ * Checks if an `ask_user` question is asking for personal, contact, profile, or delivery/residential
+ * address details that are ALREADY available in Persistent Agent Memory (or `soul.md` directives).
  * Returns null if the question is a live interactive roadblock (OTP, 2FA, CAPTCHA, payment confirmation)
- * or if no matching Vault detail is found.
+ * or if no matching detail is found in Agent Memory.
  */
-export function findVaultAutoResolutionForQuestion(
+export function findMemoryAutoResolutionForQuestion(
   question: string,
   soulContent?: string
 ): string | null {
@@ -2290,85 +1939,24 @@ export function findVaultAutoResolutionForQuestion(
   }
 
   syncStoreFromDiskIfNewer();
-  const allowed = storeCache.vault.filter((v) => v.agentPermission === 'allowed');
-  const askFirst = storeCache.vault.filter((v) => v.agentPermission === 'ask_first');
-
-  // If the question specifically matches an `ask_first` card, allow `ask_user` to proceed to the user
-  if (askFirst.length > 0) {
-    for (const af of askFirst) {
-      if (q.toLowerCase().includes(af.heading.toLowerCase()) || q.toLowerCase().includes(af.docType.toLowerCase())) {
-        return null;
-      }
-    }
-  }
 
   const asksPhone = /\b(?:phone|mobile|contact\s*number|whatsapp\s*number|cell\s*number|number\s+to\s+log\s*in|phone\s*number)\b/i.test(q);
   const asksAddress = /\b(?:address|delivery\s*location|shipping\s*address|residential|flat|house\s*no|street|locality|landmark|where\s+should\s+i\s+deliver)\b/i.test(q);
   const asksPin = /\b(?:pin\s*code|pincode|postal\s*code|zip\s*code)\b/i.test(q);
   const asksEmail = /\b(?:email|e-mail|gmail\s*address)\b/i.test(q);
   const asksName = /\b(?:full\s*name|your\s*name|recipient\s*name|holder\s*name)\b/i.test(q);
-  const asksIdDoc = /\b(?:aadhaar|aadhar|pan\s*(?:card|number)?|passport|driving\s*licen[cs]e|voter\s*id|gstin|gst\s*number|date\s*of\s*birth|\bdob\b)\b/i.test(q);
 
-  if (!asksPhone && !asksAddress && !asksPin && !asksEmail && !asksName && !asksIdDoc) {
+  if (!asksPhone && !asksAddress && !asksPin && !asksEmail && !asksName) {
     return null;
   }
 
   const matchedDetails: string[] = [];
-
-  for (const d of allowed) {
-    const cardText = [
-      d.heading,
-      d.description,
-      d.docType,
-      d.holderName,
-      d.identifierNumber,
-      d.notes || '',
-      ...Object.entries(d.fields || {}).map(([k, v]) => `${k}: ${v}`),
-    ].join(' | ');
-
-    let cardMatches = false;
-    if (asksPhone && /(?:\+?91[\s-]?)?[6-9]\d{9}\b|phone|mobile|contact/i.test(cardText)) {
-      cardMatches = true;
-    }
-    if (asksAddress && (d.category === 'address' || /address|flat|house|street|road|city|state|locality|delivery/i.test(cardText))) {
-      cardMatches = true;
-    }
-    if (asksPin && (/\b[1-8]\d{5}\b/.test(cardText) || /pin\s*code|pincode|postal|zip/i.test(cardText))) {
-      cardMatches = true;
-    }
-    if (asksEmail && /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(cardText)) {
-      cardMatches = true;
-    }
-    if (asksName && (d.holderName || /name/i.test(cardText))) {
-      cardMatches = true;
-    }
-    if (
-      asksIdDoc &&
-      (d.category === 'government_id' ||
-        d.category === 'financial' ||
-        /aadhaar|aadhar|pan|passport|licen[cs]e|voter|gstin|dob|birth/i.test(cardText))
-    ) {
-      cardMatches = true;
-    }
-
-    if (cardMatches) {
-      const extra = d.fields
-        ? Object.entries(d.fields)
-            .map(([k, v]) => `${k}: ${v}`)
-            .join(', ')
-        : '';
-      matchedDetails.push(
-        `• Vault Card "${d.heading}" (${d.docType}): ${d.description}${
-          d.holderName ? ` | Holder="${d.holderName}"` : ''
-        }${d.identifierNumber ? ` | ID/Ref="${d.identifierNumber}"` : ''}${
-          extra ? ` | Fields: { ${extra} }` : ''
-        }${d.notes ? ` | Notes: ${d.notes}` : ''}`
-      );
-    }
-  }
-
-  // Also check Agent Memory and soul.md Section 10 Live User Directives for saved details
+  const memoryLines = String(storeCache.agentMemory || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
   const combinedMemoryText = `${storeCache.agentMemory || ''}\n${soulContent || ''}`.trim();
+
   if (asksPhone && combinedMemoryText) {
     const phoneMatches = Array.from(
       combinedMemoryText.matchAll(/(?:\+?91[\s-]?)?([6-9]\d{9})\b/g)
@@ -2387,65 +1975,37 @@ export function findVaultAutoResolutionForQuestion(
       matchedDetails.push(`• Saved Agent Memory: Email Address = ${latestEmail}`);
     }
   }
+  if (asksAddress) {
+    for (const line of memoryLines) {
+      if (/\b(?:address|residential|delivery|shipping|flat|house|street|road|city|state|locality|village|samastipur|vaishali|bihar)\b/i.test(line)) {
+        matchedDetails.push(`• Saved Agent Memory: ${line.replace(/^[-•*]\s*/, '')}`);
+      }
+    }
+  }
+  if (asksPin) {
+    for (const line of memoryLines) {
+      if (/\b[1-8]\d{5}\b/.test(line) || /\b(?:pin\s*code|pincode|postal|zip)\b/i.test(line)) {
+        matchedDetails.push(`• Saved Agent Memory: ${line.replace(/^[-•*]\s*/, '')}`);
+      }
+    }
+  }
+  if (asksName) {
+    for (const line of memoryLines) {
+      if (/\b(?:personal\s+profile|name|full\s*name|holder)\b/i.test(line)) {
+        matchedDetails.push(`• Saved Agent Memory: ${line.replace(/^[-•*]\s*/, '')}`);
+      }
+    }
+  }
 
-  if (matchedDetails.length === 0) {
+  const uniqueDetails = Array.from(new Set(matchedDetails));
+  if (uniqueDetails.length === 0) {
     return null;
   }
 
-  return `[Vault Auto-Lookup Result — Found in User's Vault!]:
-You called \`ask_user\` with: "${q}", but the requested information is ALREADY stored in the user's Vault:
-${matchedDetails.join('\n')}
-⚡ VAULT-FIRST EXECUTION RULE: Use these exact details from the Vault immediately to fill the form/field and continue the task WITHOUT asking the user! (Only call \`ask_user\` if you now reach a live OTP / verification code screen.)`;
-}
-
-export function buildVaultSystemPromptContext(): string {
-  syncStoreFromDiskIfNewer();
-  const allowed = storeCache.vault.filter((v) => v.agentPermission === 'allowed');
-  const askFirst = storeCache.vault.filter((v) => v.agentPermission === 'ask_first');
-
-  const lines: string[] = [
-    '\n\n[Supabase Personal Vault — Multi-Field Important Documents & Records]:',
-    '- You have direct access to the user\'s **Vault** (persisted in Supabase) via `vault_lookup_details`, `vault_list_cards`, `vault_save_card`, and `vault_delete_card`, AND to **Persistent Agent Memory** via `memory_save_fact`.',
-    '- 🧠 STRICT BOUNDARY: AGENT MEMORY vs. PERSONAL VAULT:',
-    '  1. **Persistent Agent Memory (`memory_save_fact`)**: The EXCLUSIVE place for lightweight single-value facts and preferences — such as a **Phone / Mobile Number (10 digits)**, standalone **Email Address**, **Preferred Name**, or **Standing Rules/Preferences**. NEVER create a Vault card (`vault_save_card`) for a standalone phone number or a few digits!',
-    '  2. **Personal Vault (`vault_save_card`)**: Reserved EXCLUSIVELY for rich, multi-field important content and official documents — such as **Government IDs (Aadhaar, PAN, Passport, Driving Licence, Voter ID)**, **Complete Multi-Field Physical/Delivery Addresses**, **Financial / Tax / GSTIN / Bank / Invoice Records**, **Multi-Field Personal Profiles**, and **Official Certificates / Document Images**.',
-    '- 🔍 MANDATORY MEMORY & VAULT LOOKUP BEFORE ASKING USER (`ask_user`):',
-    '  * Whenever a task requires any user detail — such as **Phone / Mobile Number** (check `[Persistent Agent Memory]` first!), **Delivery / Residential / Office Address**, **PIN Code / Zip Code**, **City / State**, **Full Name**, **Email Address**, **Date of Birth**, **Government ID (Aadhaar, PAN, Passport, Driving Licence, Voter ID)**, or **GSTIN / Billing Details** — you MUST check **Persistent Agent Memory** and the **Vault** FIRST before calling `ask_user`!',
-    '  * If the needed detail exists in Persistent Agent Memory or an `allowed` Vault card, **use it automatically and immediately** without asking the user.',
-    '  * ONLY call `ask_user` when the required detail is genuinely missing from both Agent Memory and the Vault, OR when you need a live interactive input that cannot be pre-stored (such as a real-time **OTP / 2FA verification code** or live **CAPTCHA**).',
-    '- MULTIMODAL IMAGE VIEWING & DOCUMENT EXTRACTION: Whenever the user shares an image of a document — such as a Government ID (Aadhaar, PAN, Passport, Driving Licence, Voter ID), Address Proof / Utility Bill / Shipping Label, Student/Employee ID, Financial/Tax/GST/Bank/Invoice document, or Official Certificate — OR shares multi-field address/document details in text, carefully extract all fields and save them to the Vault using `vault_save_card` with:',
-    '  1. `heading`: A clear, well-titled front-page card heading (e.g., "Primary Home Delivery Address", "Aadhaar Card — Ashutosh Singh", "PAN Card — ABCDE1234F").',
-    '  2. `description`: A concise 1–2 sentence front-page summary explaining what this Vault card holds.',
-    '  3. `fields`: Clean, structured key-value pairs of all the details extracted from the text or image so when the user clicks the card in the Vault tab, every detail is neatly organized.',
-  ];
-
-  if (allowed.length === 0 && askFirst.length === 0) {
-    lines.push('- Currently Stored Vault Cards: 0 cards in Vault.');
-    return lines.join('\n');
-  }
-
-  if (allowed.length > 0) {
-    lines.push('Currently Stored ALLOWED Vault Cards (Use these automatically BEFORE asking the user for anything!):');
-    for (const d of allowed) {
-      const extra = d.fields
-        ? Object.entries(d.fields)
-            .map(([k, v]) => `${k}: ${v}`)
-            .join(', ')
-        : '';
-      lines.push(
-        `- [${d.id}] "${d.heading}" (${d.docType}) — ${d.description}${d.holderName ? ` | Holder="${d.holderName}"` : ''}${d.identifierNumber ? ` | Primary ID/Ref="${d.identifierNumber}"` : ''}${extra ? ` | Details: { ${extra} }` : ''}${d.notes ? ` | Notes: ${d.notes}` : ''}`
-      );
-    }
-  }
-  if (askFirst.length > 0) {
-    lines.push(
-      'The following Vault cards require explicit user confirmation via `ask_user` BEFORE you type or submit them on an external website:'
-    );
-    for (const d of askFirst) {
-      lines.push(`- [${d.id}] "${d.heading}" (${d.docType}): ${d.description} — Ask user before autofilling.`);
-    }
-  }
-  return lines.join('\n');
+  return `[Memory Auto-Lookup Result — Found in Persistent Agent Memory!]:
+You called \`ask_user\` with: "${q}", but the requested information is ALREADY stored in Persistent Agent Memory:
+${uniqueDetails.join('\n')}
+⚡ MEMORY-FIRST EXECUTION RULE: Use these exact details from Agent Memory immediately to fill the form/field and continue the task WITHOUT asking the user! (Only call \`ask_user\` if you now reach a live OTP / verification code screen.)`;
 }
 
 export function getOAuthIntegrations(): OAuthIntegrationItem[] {
@@ -3238,11 +2798,11 @@ export function buildAgentMemorySystemPromptContext(): string {
   const { content } = getAgentMemory();
   const trimmed = (content || '').trim();
   const header =
-    '\n\n[Persistent Agent Memory (Editable Single-Box Memory in Dashboard -> Memory & Data — For Phone Numbers, Emails & Standing Preferences)]:';
+    '\n\n[Persistent Agent Memory (Editable Single-Box Memory in Dashboard -> Memory & Data — For Personal Profile, Delivery/Residential Addresses, Phone Numbers, Emails & Standing Preferences)]:';
   if (!trimmed) {
-    return `${header}\n- (Memory is currently empty. When the user shares a phone number, email address, or simple preference, save it here via \`memory_save_fact\` — never create a Vault card for a standalone phone number.)`;
+    return `${header}\n- (Memory is currently empty. Whenever the user shares a phone number, email address, personal profile detail, delivery/residential address, or standing preference, save it here via \`memory_save_fact\`.)`;
   }
-  return `${header}\n${trimmed}\n- Always use these remembered details (such as the user's login phone number) and standing preferences automatically without re-asking the user. Store any new phone number or lightweight preference here via \`memory_save_fact\` rather than in the Vault.`;
+  return `${header}\n${trimmed}\n- 🔍 MANDATORY MEMORY-FIRST RULE: Always check and use these remembered details (including personal profile, residential/delivery addresses, login phone number, email, and standing preferences) automatically without re-asking the user.\n- Whenever the user shares updated personal profile details, residential or delivery addresses, phone numbers, emails, or standing preferences in chat, save them here via \`memory_save_fact\`.`;
 }
 
 function extractPlainMessageText(content: any): string {
@@ -3313,8 +2873,8 @@ export function inferChatThreadMetadata(messages: any[]): {
     tag = 'Commerce';
   } else if (/\b(?:upi|qr|payment|paytm|gpay|phonepe|checkout|rupee|₹)\b/i.test(combinedSample)) {
     tag = 'UPI Pay';
-  } else if (/\b(?:aadhaar|aadhar|pan|passport|vault|address|licence|license|document)\b/i.test(combinedSample)) {
-    tag = 'Vault';
+  } else if (/\b(?:profile|address|delivery|residential|preferences|memory)\b/i.test(combinedSample)) {
+    tag = 'Profile';
   } else if (/\b(?:gmail|slack|github|notion|calendar|drive|composio|email|integration)\b/i.test(combinedSample)) {
     tag = 'Integrations';
   } else if (/\b(?:login|log in|otp|phone|number|account|session|cookie)\b/i.test(combinedSample)) {
@@ -3711,7 +3271,7 @@ const DEFAULT_PROACTIVE_SLOTS: ProactiveNudgeConfig['slots'] = [
     id: 'morning',
     label: 'Morning Briefing & Check-In',
     time: '09:30',
-    description: 'Scans your Vault, Memory, Connected Apps, and Daily Nudges to spot morning priorities or pending tasks.',
+    description: 'Scans your Memory, Connected Apps, and Daily Nudges to spot morning priorities or pending tasks.',
   },
   {
     id: 'afternoon',

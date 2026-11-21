@@ -5,9 +5,9 @@ export function renderWindfaceDashboardHtml(): string {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Windface — User Dashboard</title>
-  <meta name="description" content="Windface User Dashboard — Chat Interface, Login Access Control Center, Government Document Vault, OAuth Integrations, and Memory & Data." />
+  <meta name="description" content="Windface User Dashboard — Chat Interface, Connections & Active Logins, OAuth Integrations, Nudges, and Memory & Data." />
   <meta property="og:title" content="Windface — User Dashboard" />
-  <meta property="og:description" content="Windface User Dashboard — Chat Interface, Login Access Control Center, Government Document Vault, OAuth Integrations, and Memory & Data." />
+  <meta property="og:description" content="Windface User Dashboard — Chat Interface, Connections & Active Logins, OAuth Integrations, Nudges, and Memory & Data." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -29,6 +29,17 @@ export function renderWindfaceDashboardHtml(): string {
     }
   </script>
   <style>
+    :root {
+      /* Homepage Brand Pastels & Paired High-Contrast Inks */
+      --wf-mint: #AAF0D1;
+      --wf-mint-ink: #146C50;
+      --wf-lavender: #E6E6FA;
+      --wf-lavender-ink: #5B3FA3;
+      --wf-sky: #89CFF0;
+      --wf-sky-ink: #1E75A6;
+      --wf-peach: #FFE5B4;
+      --wf-peach-ink: #9A5314;
+    }
     * {
       box-sizing: border-box;
       font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
@@ -121,7 +132,7 @@ export function renderWindfaceDashboardHtml(): string {
       transition: all 150ms ease;
     }
     .glass-nav-active {
-      background-color: #E4E4E7;
+      background-color: #ECEAE5;
       border: 1px solid transparent;
       border-radius: 12px;
       color: #09090B;
@@ -129,12 +140,12 @@ export function renderWindfaceDashboardHtml(): string {
       transition: background-color 140ms ease, color 140ms ease;
     }
     .glass-nav-active:hover {
-      background-color: #D4D4D8;
+      background-color: #E4E1DB;
       color: #09090B;
       box-shadow: none;
     }
     .glass-nav-active:active {
-      background-color: #D4D4D8;
+      background-color: #DDD9D2;
       color: #09090B;
       box-shadow: none;
     }
@@ -147,12 +158,12 @@ export function renderWindfaceDashboardHtml(): string {
       transition: background-color 140ms ease, color 140ms ease;
     }
     .glass-nav-inactive:hover {
-      background-color: #F4F4F5;
+      background-color: rgba(236, 234, 229, 0.65);
       color: #09090B;
       box-shadow: none;
     }
     .glass-nav-inactive:active {
-      background-color: #E4E4E7;
+      background-color: #E4E1DB;
       color: #09090B;
       box-shadow: none;
     }
@@ -175,10 +186,33 @@ export function renderWindfaceDashboardHtml(): string {
         0 1px 3px rgba(24, 24, 27, 0.03);
     }
     .glass-bubble-user {
-      background: linear-gradient(135deg, rgba(255, 71, 126, 0.1) 0%, rgba(255, 71, 126, 0.05) 100%);
-      border: 1px solid rgba(255, 71, 126, 0.25);
+      background: #F9C2DE;
+      color: #18181B;
+      border: none;
       border-radius: 18px;
-      box-shadow: 0 2px 6px rgba(255, 71, 126, 0.06);
+    }
+    .liquid-glass-orb {
+      background:
+        radial-gradient(120% 100% at 28% 14%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.42) 55%, rgba(244, 244, 245, 0.52) 100%);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow:
+        inset 0 2px 3px rgba(255, 255, 255, 0.98),
+        inset 0 -2px 6px rgba(24, 24, 27, 0.06),
+        inset 0 0 0 1px rgba(24, 24, 27, 0.05),
+        0 8px 24px -6px rgba(24, 24, 27, 0.12),
+        0 2px 6px -1px rgba(24, 24, 27, 0.06);
+    }
+    .liquid-glass-orb::before {
+      content: "";
+      position: absolute;
+      inset: 2px 6px auto 6px;
+      height: 42%;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 100%);
+      pointer-events: none;
+      z-index: 1;
     }
     .glass-bubble-assistant {
       background: #FFFFFF;
@@ -215,77 +249,65 @@ export function renderWindfaceDashboardHtml(): string {
 </head>
 <body class="bg-white text-zinc-900 h-[100dvh] w-full overflow-hidden flex relative">
 
-  <!-- Left Sidebar (Pastel White Background #FAF9F6, Flat No-Shadow, Compact Size, Grey Hover & Active States) -->
-  <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-[240px] -translate-x-full lg:static lg:translate-x-0 border-r border-zinc-200/80 bg-[#FAF9F6] flex flex-col justify-between shrink-0 h-full select-none transition-transform duration-200 ease-out shadow-2xl lg:shadow-none">
+  <!-- Left Sidebar -->
+  <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-[248px] -translate-x-full lg:static lg:translate-x-0 border-r border-zinc-200/80 bg-[#FAF9F7] flex flex-col justify-between shrink-0 h-full select-none transition-all duration-200 ease-out shadow-2xl lg:shadow-none">
     <!-- Top & Middle Scrollable Area -->
     <div class="flex-1 flex flex-col min-h-0">
-      <!-- Sidebar Brand Header + Compact "New" Action -->
-      <div class="px-3 pt-3 pb-1 flex flex-col gap-2 shrink-0">
-        <div class="px-1 flex items-center justify-between">
-          <a href="/" class="flex items-center gap-2 text-base font-bold tracking-tight text-zinc-900 whitespace-nowrap">
-            <span>Windface</span>
-          </a>
-          <div class="flex items-center gap-1">
-            <button type="button" onclick="closeMobileSidebar()" aria-label="Close Menu" class="lg:hidden w-7 h-7 rounded-lg flex items-center justify-center text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
-                <path d="M6 6L18 18M6 18L18 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- Compact "New" Button: Flat, No Shadow, Light Grey Hover, Darker Grey Active, width 70px, no command-k -->
-        <button
-          type="button"
-          onclick="startNewChatSession()"
-          class="w-[70px] h-[36px] bg-zinc-50 hover:bg-zinc-100 active:bg-zinc-200 border border-zinc-200/80 px-2 py-1.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-950 transition-colors cursor-pointer"
-        >
-          <span class="w-4 h-4 rounded-md bg-[#ff477e]/12 text-[#ff477e] flex items-center justify-center shrink-0">
-            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 5v14M5 12h14"/>
+      <!-- Sidebar Brand Header -->
+      <div class="px-4 pt-4 pb-3 flex items-center justify-between shrink-0">
+        <a href="/" class="flex items-center gap-2 text-[16px] font-bold tracking-tight text-zinc-950 whitespace-nowrap">
+          <span>Windface</span>
+        </a>
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            onclick="toggleDesktopSidebar()"
+            title="Collapse sidebar"
+            aria-label="Collapse sidebar"
+            class="hidden lg:flex w-7 h-7 rounded-lg items-center justify-center text-zinc-400 hover:text-zinc-800 hover:bg-zinc-200/50 transition-colors cursor-pointer"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="18" height="18" x="3" y="3" rx="2"/>
+              <path d="M9 3v18"/>
             </svg>
-          </span>
-          <span>New</span>
-        </button>
+          </button>
+          <button type="button" onclick="closeMobileSidebar()" aria-label="Close Menu" class="lg:hidden w-7 h-7 rounded-lg flex items-center justify-center text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
+              <path d="M6 6L18 18M6 18L18 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
       </div>
 
-      <!-- 5 Core Sidebar Navigation Components: Compact Height 40px, No Shadow, Grey Hover / Active -->
-      <nav class="px-2.5 py-1 space-y-0.5 shrink-0" aria-label="Main Navigation">
+      <!-- Sidebar Navigation Options -->
+      <nav class="px-3 py-0.5 space-y-0.5 shrink-0" aria-label="Main Navigation">
+        <!-- New -->
+        <button type="button" onclick="startNewChatSession()" id="side-nav-new-chat" class="w-full h-[38px] flex items-center justify-start gap-2.5 px-2.5 rounded-xl text-[13px] font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span>New</span>
+        </button>
+
         <!-- 1. Chat -->
-        <button onclick="switchTab('chat')" id="side-nav-chat" class="w-full h-[40px] flex items-center justify-start gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold glass-nav-active transition-colors whitespace-nowrap cursor-pointer">
+        <button onclick="switchTab('chat')" id="side-nav-chat" class="w-full h-[38px] flex items-center justify-start gap-2.5 px-2.5 rounded-xl text-[13px] font-semibold glass-nav-active transition-colors whitespace-nowrap cursor-pointer">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
           </svg>
           <span>Chat</span>
         </button>
 
-        <!-- 2. Control center -->
-        <button onclick="switchTab('control')" id="side-nav-control" class="w-full h-[40px] flex items-center justify-start gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer">
+        <!-- 2. Connections -->
+        <button onclick="switchTab('control')" id="side-nav-control" class="w-full h-[38px] flex items-center justify-start gap-2.5 px-2.5 rounded-xl text-[13px] font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="21" x2="14" y1="4" y2="4" />
-            <line x1="10" x2="3" y1="4" y2="4" />
-            <line x1="21" x2="12" y1="12" y2="12" />
-            <line x1="8" x2="3" y1="12" y2="12" />
-            <line x1="21" x2="16" y1="20" y2="20" />
-            <line x1="12" x2="3" y1="20" y2="20" />
-            <circle cx="12" cy="4" r="2" />
-            <circle cx="10" cy="12" r="2" />
-            <circle cx="14" cy="20" r="2" />
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
           </svg>
-          <span>Control center</span>
+          <span>Connections</span>
         </button>
 
-        <!-- 3. Vault -->
-        <button onclick="switchTab('vault')" id="side-nav-vault" class="w-full h-[40px] flex items-center justify-start gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer">
-          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-          </svg>
-          <span>Vault</span>
-        </button>
-
-        <!-- 4. Integrations -->
-        <button onclick="switchTab('integrations')" id="side-nav-integrations" class="w-full h-[40px] flex items-center justify-start gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer">
+        <!-- 3. Integrations -->
+        <button onclick="switchTab('integrations')" id="side-nav-integrations" class="w-full h-[38px] flex items-center justify-start gap-2.5 px-2.5 rounded-xl text-[13px] font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22v-5" />
             <path d="M9 8V2" />
@@ -295,58 +317,37 @@ export function renderWindfaceDashboardHtml(): string {
           <span>Integrations</span>
         </button>
 
-        <!-- 5. Memory & data -->
-        <button onclick="switchTab('memory')" id="side-nav-memory" class="w-full h-[40px] flex items-center justify-start gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer">
-          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 5a3 3 0 1 0-5.997.125a4 4 0 0 0-2.526 5.77a4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
-            <path d="M12 5a3 3 0 1 1 5.997.125a4 4 0 0 1 2.526 5.77a4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" />
-            <path d="M15 13a4.5 4.5 0 0 1-3-4" />
-            <path d="M17.999 5.125a3 3 0 0 1-.398 1.375" />
-            <path d="M6.003 5.125A3 3 0 0 0 6.401 6.5" />
-            <path d="M3.477 10.896a4 4 0 0 1 .585-.396" />
-            <path d="M19.938 10.5a4 4 0 0 1 .585.396" />
-            <path d="M6 18a4 4 0 0 1-1.967-.516" />
-            <path d="M18 18a4 4 0 0 0 1.967-.516" />
-            <path d="M12 5v13" />
-          </svg>
-          <span>Memory &amp; data</span>
-        </button>
-
-        <!-- 6. Nudges (Daily Repetitive Tasks & 3x/Day Proactive Agent) -->
-        <button onclick="switchTab('nudges')" id="side-nav-nudges" class="w-full h-[40px] flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer">
+        <!-- 5. Nudges -->
+        <button onclick="switchTab('nudges')" id="side-nav-nudges" class="w-full h-[38px] flex items-center justify-between gap-2 px-2.5 rounded-xl text-[13px] font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer">
           <div class="flex items-center gap-2.5 min-w-0">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-              <path d="M4 2C2.8 3.7 2 5.7 2 8" />
-              <path d="M22 8c0-2.3-.8-4.3-2-6" />
+              <circle cx="12" cy="12" r="9"/>
+              <polyline points="12 7 12 12 15.5 14"/>
             </svg>
             <span>Nudges</span>
           </div>
-          <span id="badge-nudges-count" class="h-[16px] min-w-[16px] px-1.5 inline-flex items-center justify-center text-[10px] font-mono font-semibold text-[#ff477e] bg-[#ff477e]/10 rounded-md tabular-nums leading-none">0</span>
+          <span id="badge-nudges-count" class="h-[18px] min-w-[20px] px-1.5 inline-flex items-center justify-center text-[11px] font-semibold text-[#E60076] bg-[#FCE7F3] rounded-full tabular-nums leading-none">0</span>
         </button>
       </nav>
 
-      <!-- Compact Tasks Section: Flat, No Shadow, Grey Hover / Selected Theme -->
-      <div class="flex-1 min-h-0 flex flex-col border-t border-zinc-100 mt-2 pt-2 px-2.5">
-        <div class="px-1 pb-1.5 flex items-center justify-between gap-2 shrink-0">
+      <!-- Clean Flat Tasks List (No date grouping headers) -->
+      <div class="flex-1 min-h-0 flex flex-col border-t border-zinc-200/70 mt-3 pt-3 px-3">
+        <div class="px-2 pb-2 flex items-center justify-between gap-2 shrink-0">
           <div class="flex items-center gap-1.5 min-w-0">
-            <span class="inline-flex items-center text-xs font-semibold text-zinc-500 leading-none">Tasks</span>
-            <span id="sidebar-chat-threads-count" class="h-[12px] min-w-[12px] px-1 inline-flex items-center justify-center text-[10px] font-mono text-zinc-500 bg-zinc-100 rounded-full tabular-nums leading-none">1</span>
+            <span class="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase leading-none">TASKS</span>
+            <span id="sidebar-chat-threads-count" class="text-[11px] font-medium text-zinc-400 tabular-nums leading-none">1</span>
           </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onclick="toggleChatSearchBar()"
-              title="Search tasks"
-              class="w-[24px] h-[18px] rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 active:bg-zinc-200 transition-colors cursor-pointer"
-            >
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="7"/>
-                <path d="m20 20-3.5-3.5"/>
-              </svg>
-            </button>
-          </div>
+          <button
+            type="button"
+            onclick="toggleChatSearchBar()"
+            title="Search tasks"
+            class="w-6 h-6 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-800 hover:bg-zinc-200/60 transition-colors cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"/>
+              <path d="m20 20-3.5-3.5"/>
+            </svg>
+          </button>
         </div>
 
         <!-- Collapsible Instant Thread Filter -->
@@ -356,24 +357,46 @@ export function renderWindfaceDashboardHtml(): string {
             id="sidebar-chat-search-input"
             oninput="renderSidebarChatHistory()"
             placeholder="Search tasks..."
-            class="w-full px-2.5 py-1 text-xs bg-zinc-50 text-zinc-900 placeholder-zinc-400 border border-zinc-200 rounded-lg focus:outline-none focus:border-zinc-400"
+            class="w-full px-2.5 py-1.5 text-xs bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200 rounded-lg focus:outline-none focus:border-zinc-400"
           />
         </div>
 
-        <!-- Compact Scrollable Threads List -->
-        <div id="sidebar-chat-history-list" class="flex-1 overflow-y-auto space-y-1 pr-0.5 pb-2">
-          <div class="px-2 py-2 text-xs text-zinc-400">Loading chats...</div>
+        <!-- Scrollable Clean Threads List -->
+        <div id="sidebar-chat-history-list" class="flex-1 overflow-y-auto space-y-0.5 pr-0.5 pb-2">
+          <div class="px-2.5 py-2 text-xs text-zinc-400">Loading tasks...</div>
         </div>
       </div>
     </div>
 
-    <!-- Bottom User Profile Card: Flat, No Shadow, Clean Hover -->
-    <div class="p-2.5 border-t border-zinc-200/60 bg-[#FAF9F6] shrink-0">
-      <div class="p-2 rounded-xl border border-zinc-200/80 bg-zinc-50/70 hover:bg-zinc-100 transition-colors flex items-center gap-2">
-        <div class="w-7 h-7 rounded-full bg-zinc-200 text-zinc-700 font-semibold text-xs flex items-center justify-center shrink-0">
-          AS
+    <!-- Bottom User Profile Card (Opens Profile & Settings Modal with Memory & data) -->
+    <div class="p-2.5 border-t border-zinc-200/60 bg-transparent shrink-0">
+      <div
+        id="sidebar-profile-trigger"
+        role="button"
+        tabindex="0"
+        onclick="openProfileSettingsModal('memory')"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfileSettingsModal('memory');}"
+        title="Open Memory & data, Preferences, and Profile"
+        class="px-2.5 py-2 rounded-2xl border border-zinc-200/85 bg-white hover:bg-zinc-50/90 hover:border-zinc-300 active:scale-[0.99] transition-all flex items-center justify-between gap-2 shadow-2xs cursor-pointer"
+      >
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-full bg-[#FCE7F3] text-[#E60076] font-semibold text-xs flex items-center justify-center shrink-0">
+            AS
+          </div>
+          <div class="text-[13px] font-semibold text-zinc-900 truncate leading-tight">Ashutosh Singh</div>
         </div>
-        <div class="text-xs font-semibold text-zinc-900 truncate leading-tight">Ashutosh Singh</div>
+        <button
+          type="button"
+          onclick="event.stopPropagation(); openProfileSettingsModal('preferences')"
+          title="Workspace settings &amp; preferences"
+          aria-label="Open Settings"
+          class="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 transition-colors shrink-0 cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
       </div>
     </div>
   </aside>
@@ -391,25 +414,44 @@ export function renderWindfaceDashboardHtml(): string {
         <button onclick="hideToast()" class="text-zinc-300 hover:text-white underline ml-3 shrink-0">Dismiss</button>
       </div>
 
-      <!-- VIEW 1: CHAT INTERFACE (Grey Background #F4F4F5 Matching Grey Theme) -->
-      <section id="view-chat" class="flex-1 flex flex-col min-h-0 relative bg-[#F4F4F5] overflow-hidden">
-        <!-- Floating Glass Top Bar (Completely transparent overlay so chat messages are fully visible behind while scrolling, matching bottom form) -->
+      <!-- VIEW 1: CHAT INTERFACE (Clean Crisp White Background #FFFFFF) -->
+      <section id="view-chat" class="flex-1 flex flex-col min-h-0 relative bg-white overflow-hidden">
+        <!-- Floating Clean Top Bar -->
         <div id="chat-top-header-bar" class="absolute top-0 inset-x-0 z-30 px-3 sm:px-6 py-3 pointer-events-none bg-transparent flex items-center justify-between gap-2">
-          <!-- Mobile & Tablet Sidebar Drawer Trigger + Active Thread Breadcrumb Capsule -->
-          <div class="pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 bg-white/80 backdrop-blur-md border border-zinc-200/90 rounded-full shadow-xs">
-            <button type="button" onclick="toggleMobileSidebar()" aria-label="Open Navigation Menu" class="lg:hidden w-6 h-6 -ml-1 rounded-full flex items-center justify-center text-zinc-700 hover:text-zinc-900 shrink-0 cursor-pointer">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
-                <path d="M4 7H20M4 12H16M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <!-- Left Cluster: Desktop Expand Sidebar Trigger (when collapsed) + Mobile Menu + Active Thread Title -->
+          <div class="pointer-events-auto flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onclick="toggleDesktopSidebar()"
+              title="Expand sidebar"
+              aria-label="Expand sidebar"
+              class="desktop-sidebar-expand-btn hidden w-8 h-8 rounded-full bg-white/90 hover:bg-zinc-100 backdrop-blur-md border border-zinc-200/80 shadow-2xs items-center justify-center text-zinc-600 hover:text-zinc-950 shrink-0 transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="18" height="18" x="3" y="3" rx="2"/>
+                <path d="M9 3v18"/>
               </svg>
             </button>
-            <div class="flex items-center gap-2 min-w-0">
-              <span id="header-active-title" class="text-xs sm:text-sm font-semibold text-zinc-900 truncate">New conversation</span>
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-white/80 backdrop-blur-md border border-zinc-200/90 rounded-full shadow-xs min-w-0">
+              <button type="button" onclick="toggleMobileSidebar()" aria-label="Open Navigation Menu" class="lg:hidden w-6 h-6 -ml-1 rounded-full flex items-center justify-center text-zinc-700 hover:text-zinc-900 shrink-0 cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
+                  <path d="M4 7H20M4 12H16M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </button>
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="header-active-title" class="text-xs sm:text-sm font-semibold text-zinc-900 truncate max-w-[140px] sm:max-w-[240px] md:max-w-[300px]">New conversation</span>
+              </div>
             </div>
+          </div>
+
+          <!-- Center Cluster: Floating Circular Liquid Glass Windface Cloud Mascot (shown during active conversations) -->
+          <div id="chat-header-mascot" class="hidden pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full liquid-glass-orb items-center justify-center p-0.5 overflow-hidden select-none">
+            <img src="/assets/aistudio/Firefly_RemoveBackground_2d6d12cb.png" alt="Windface" class="w-full h-full object-contain scale-[1.16] relative z-10" />
           </div>
 
           <!-- Action Buttons Capsule -->
           <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button onclick="startNewChatSession()" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 bg-white/80 backdrop-blur-md border border-zinc-200/90 rounded-full shadow-xs whitespace-nowrap cursor-pointer hover:bg-white transition-colors">
+            <button onclick="startNewChatSession()" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-white/90 backdrop-blur-md border border-zinc-200/80 rounded-full shadow-2xs whitespace-nowrap cursor-pointer hover:bg-zinc-50 transition-colors">
               <svg class="w-3.5 h-3.5 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
                 <path d="M12 5v14M5 12h14"/>
               </svg>
@@ -418,15 +460,36 @@ export function renderWindfaceDashboardHtml(): string {
           </div>
         </div>
 
-        <!-- Chat Messages Stream (Padded top & bottom so messages scroll freely behind both floating top and bottom glass bars) -->
-        <div id="chat-messages-container" class="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 pt-14 sm:pt-16 pb-44 sm:pb-36 space-y-4 sm:space-y-5 bg-[#F4F4F5]">
+        <!-- Chat Messages Stream (Visible for active conversations; hidden during centered New Chat welcome state) -->
+        <div id="chat-messages-container" class="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 pt-14 sm:pt-16 pb-44 sm:pb-36 space-y-4 sm:space-y-5 bg-white">
           <div id="chat-loading-spiral-wrapper" class="flex-1 min-h-[55vh] flex items-center justify-center p-6 select-none">
             <div class="w-9 h-9 rounded-full border-[3px] border-pink-200 border-t-[#ff477e] animate-spin"></div>
           </div>
         </div>
 
-        <!-- Floating Chat Composer Dock (Floating Overlay with No Solid Opaque Background) -->
-        <div id="chat-composer-wrapper" class="absolute bottom-0 inset-x-0 px-3 sm:px-6 pb-4 pt-1 pointer-events-none z-20 flex flex-col justify-end">
+        <!-- New Chat Empty-State Top Flex Spacer (centers hero + composer + cards optically without clipping short viewports) -->
+        <div id="chat-empty-top-spacer" class="hidden flex-1 min-h-[60px] shrink-0"></div>
+
+        <!-- New Chat Welcome Hero (Shown only when active chat has 0 messages) -->
+        <div id="chat-empty-hero" class="hidden w-full max-w-[660px] mx-auto px-4 sm:px-6 flex flex-col items-center text-center mb-6 sm:mb-7 shrink-0 select-none">
+          <div class="flex flex-col items-center">
+            <div class="relative w-[96px] h-[96px] rounded-full liquid-glass-orb overflow-hidden flex items-center justify-center p-0.5">
+              <img src="/assets/aistudio/Firefly_RemoveBackground_2d6d12cb.png" alt="Windface" class="w-full h-full object-contain scale-[1.16] relative z-10" />
+            </div>
+            <span class="-mt-3 relative z-10 inline-flex items-center px-3 py-0.5 rounded-full bg-white border border-zinc-200/80 shadow-[0_2px_8px_rgba(24,24,27,0.06)] text-[11px] font-semibold text-zinc-900 tracking-[-0.01em]">
+              Windface
+            </span>
+          </div>
+          <h1 id="chat-empty-greeting" class="mt-4 text-[26px] sm:text-[32px] font-bold tracking-[-0.025em] text-zinc-950 leading-tight">
+            Good morning
+          </h1>
+          <p class="mt-1.5 text-[14px] sm:text-[15px] font-normal text-zinc-400">
+            What should I take care of today?
+          </p>
+        </div>
+
+        <!-- Chat Composer Dock (Bottom-docked in active chats; centered between hero & cards in New Chat state) -->
+        <div id="chat-composer-wrapper" class="absolute bottom-0 inset-x-0 px-3 sm:px-6 pb-4 pt-6 pointer-events-none z-20 flex flex-col justify-end bg-gradient-to-t from-white via-white/90 to-transparent">
           <!-- Google AI Studio Style Floating Question Modal on Top of the Type Box -->
           <div id="ask-user-floating-dock" class="pointer-events-auto hidden w-[896px] max-w-full mx-auto mb-2.5 z-30 transition-all duration-200"></div>
 
@@ -436,7 +499,7 @@ export function renderWindfaceDashboardHtml(): string {
               <img id="chat-image-preview-thumb" src="" alt="Attached image" class="w-11 h-11 rounded-xl object-cover border border-zinc-200/80 shrink-0 bg-zinc-100" />
               <div class="min-w-0">
                 <div id="chat-image-preview-name" class="text-xs font-semibold text-zinc-900 truncate">document.jpg</div>
-                <div class="text-[11px] text-zinc-500">Windface will read this image &amp; auto-save any ID or document details to Vault</div>
+                <div class="text-[11px] text-zinc-500">Windface will read this image &amp; auto-save any profile or delivery address details to Agent Memory</div>
               </div>
             </div>
             <button
@@ -451,7 +514,7 @@ export function renderWindfaceDashboardHtml(): string {
           <form
             id="chat-form"
             onsubmit="handleChatSubmit(event)"
-            class="pointer-events-auto w-[896px] max-w-full mx-auto bg-white border border-zinc-200 rounded-[28px] shadow-[0_8px_30px_rgb(0,0,0,0.06)] focus-within:border-zinc-300 focus-within:shadow-[0_12px_40px_rgb(0,0,0,0.1)] px-4 pt-3.5 pb-3 transition-all duration-200 flex flex-col gap-2 relative"
+            class="pointer-events-auto w-[896px] max-w-full mx-auto bg-white border border-zinc-200/90 rounded-[24px] shadow-[0_8px_30px_rgba(24,24,27,0.06)] focus-within:border-zinc-300 focus-within:shadow-[0_12px_36px_rgba(24,24,27,0.09)] px-4 sm:px-5 pt-4 pb-3.5 transition-all duration-200 flex flex-col gap-2.5 relative"
           >
             <!-- Active Voice Recording Bar (shown when recording speech) -->
             <div id="chat-voice-recording-bar" class="hidden w-full items-center justify-between gap-3 px-3 py-1.5 rounded-xl bg-pink-50/90 border border-pink-200 text-xs font-medium text-pink-700 animate-in fade-in duration-150">
@@ -479,7 +542,7 @@ export function renderWindfaceDashboardHtml(): string {
               <textarea
                 id="chat-input"
                 rows="1"
-                placeholder="Ask Windface anything..."
+                placeholder="Ask Windface a task..."
                 oninput="handleChatInputAutoResize(this)"
                 onkeydown="handleChatInputKeydown(event)"
                 class="w-full min-w-0 resize-none bg-transparent text-zinc-900 placeholder-zinc-400 text-[15px] leading-relaxed focus:outline-none p-0 max-h-44 overflow-y-auto break-words box-border whitespace-pre-wrap"
@@ -489,8 +552,8 @@ export function renderWindfaceDashboardHtml(): string {
 
             <!-- Bottom Action Controls Row -->
             <div class="w-full flex items-center justify-between gap-2 shrink-0">
-              <!-- Left Action: + Icon Attachment Menu + Active Slash Nudge Indicator -->
-              <div class="relative flex items-center gap-2 min-w-0">
+              <!-- Left Action: + Icon Attachment Menu + Active Indicators -->
+              <div class="relative flex items-center gap-2 min-w-0 flex-wrap">
                 <!-- Hidden inputs for Files, Media, and Camera -->
                 <input
                   type="file"
@@ -515,16 +578,16 @@ export function renderWindfaceDashboardHtml(): string {
                   onchange="handleChatImageSelected(event)"
                 />
 
-                <!-- + Button (Crisp Solid Style with Stealth Indicator) -->
+                <!-- + Button (Clean White Circle with Stealth Indicator) -->
                 <button
                   type="button"
                   id="chat-attach-btn"
                   onclick="toggleChatAttachMenu(event)"
                   title="Add files, use Nudges, or toggle Stealth Mode"
                   aria-label="Attach"
-                  class="relative w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 active:bg-zinc-300 text-zinc-700 hover:text-zinc-950 border border-zinc-200 shadow-sm active:scale-95 flex items-center justify-center transition-all duration-150 cursor-pointer shrink-0 select-none"
+                  class="relative w-9 h-9 rounded-full bg-white hover:bg-zinc-100 active:bg-zinc-200 text-zinc-700 hover:text-zinc-950 border border-zinc-200/90 shadow-2xs active:scale-95 flex items-center justify-center transition-all duration-150 cursor-pointer shrink-0 select-none"
                 >
-                  <svg id="chat-attach-icon" class="w-4 h-4 transition-transform duration-200 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg id="chat-attach-icon" class="w-4 h-4 transition-transform duration-200 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="12" y1="5" x2="12" y2="19"></line>
                     <line x1="5" y1="12" x2="19" y2="12"></line>
                   </svg>
@@ -744,9 +807,9 @@ export function renderWindfaceDashboardHtml(): string {
                   onclick="toggleVoiceRecording(event)"
                   title="Voice message (Speech-to-Text) · Click to speak your task"
                   aria-label="Voice input"
-                  class="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 active:bg-zinc-300 text-zinc-700 hover:text-zinc-950 flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0 select-none"
+                  class="w-9 h-9 rounded-full bg-transparent hover:bg-zinc-100 active:bg-zinc-200 text-zinc-700 hover:text-zinc-950 flex items-center justify-center transition-all cursor-pointer shrink-0 select-none"
                 >
-                  <svg id="chat-voice-icon" class="w-4 h-4 text-zinc-600 transition-colors pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg id="chat-voice-icon" class="w-4 h-4 text-zinc-700 transition-colors pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
                     <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
                     <line x1="12" y1="19" x2="12" y2="22"></line>
@@ -758,7 +821,7 @@ export function renderWindfaceDashboardHtml(): string {
                   id="chat-send-btn"
                   title="Send"
                   aria-label="Send"
-                  class="w-8 h-8 rounded-full bg-zinc-900 hover:bg-zinc-800 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs shrink-0"
+                  class="w-9 h-9 rounded-full bg-[#E60076] hover:bg-[#CC0069] active:bg-[#B8005E] active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs shrink-0"
                 >
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 19V5M5 12l7-7 7 7"/>
@@ -768,253 +831,544 @@ export function renderWindfaceDashboardHtml(): string {
             </div>
           </form>
         </div>
+
+        <!-- New Chat Quick-Action Cards -->
+        <div id="chat-empty-suggestions" class="hidden w-full px-4 sm:px-6 mt-5 shrink-0">
+          <div class="w-full max-w-[660px] mx-auto">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <!-- Card 1: Book a train -->
+            <button
+              type="button"
+              onclick="useEmptyChatSuggestion('Book a train ticket on IRCTC from ')"
+              class="group flex flex-col items-start p-4 rounded-[18px] bg-[#F4F4F5]/80 hover:bg-[#ECECEE] active:scale-[0.99] border border-zinc-200/50 transition-all text-left cursor-pointer"
+            >
+              <div class="w-8 h-8 rounded-[10px] bg-[#FFEDD5] text-[#EA580C] flex items-center justify-center mb-3.5 shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="3" width="16" height="14" rx="3"/>
+                  <path d="M4 11h16"/>
+                  <path d="M12 3v8"/>
+                  <circle cx="8.5" cy="14" r="1" fill="currentColor" stroke="none"/>
+                  <circle cx="15.5" cy="14" r="1" fill="currentColor" stroke="none"/>
+                  <path d="m8 17-2 4"/>
+                  <path d="m16 17 2 4"/>
+                </svg>
+              </div>
+              <span class="text-[13.5px] font-semibold text-zinc-950 leading-snug">Book a train</span>
+              <span class="text-[11.5px] font-normal text-zinc-500 mt-0.5 leading-snug">IRCTC · ConfirmTkt</span>
+            </button>
+
+            <!-- Card 2: Order groceries -->
+            <button
+              type="button"
+              onclick="useEmptyChatSuggestion('Order groceries on Blinkit: ')"
+              class="group flex flex-col items-start p-4 rounded-[18px] bg-[#F4F4F5]/80 hover:bg-[#ECECEE] active:scale-[0.99] border border-zinc-200/50 transition-all text-left cursor-pointer"
+            >
+              <div class="w-8 h-8 rounded-[10px] bg-[#FEF3C7] text-[#D97706] flex items-center justify-center mb-3.5 shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m5 11 4-7"/>
+                  <path d="m19 11-4-7"/>
+                  <path d="M2 11h20"/>
+                  <path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.6-7.4"/>
+                  <path d="m9 11 1 9"/>
+                  <path d="m15 11-1 9"/>
+                </svg>
+              </div>
+              <span class="text-[13.5px] font-semibold text-zinc-950 leading-snug">Order groceries</span>
+              <span class="text-[11.5px] font-normal text-zinc-500 mt-0.5 leading-snug">Blinkit · Zepto</span>
+            </button>
+
+            <!-- Card 3: Pay a bill -->
+            <button
+              type="button"
+              onclick="useEmptyChatSuggestion('Pay my electricity bill ')"
+              class="group flex flex-col items-start p-4 rounded-[18px] bg-[#F4F4F5]/80 hover:bg-[#ECECEE] active:scale-[0.99] border border-zinc-200/50 transition-all text-left cursor-pointer"
+            >
+              <div class="w-8 h-8 rounded-[10px] bg-[#D1FAE5] text-[#059669] flex items-center justify-center mb-3.5 shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M13 2L4.09 12.63A1 1 0 0 0 4.86 14.27H11L10 22L18.91 11.37A1 1 0 0 0 18.14 9.73H12L13 2Z"/>
+                </svg>
+              </div>
+              <span class="text-[13.5px] font-semibold text-zinc-950 leading-snug">Pay a bill</span>
+              <span class="text-[11.5px] font-normal text-zinc-500 mt-0.5 leading-snug">Electricity · Water</span>
+            </button>
+
+            <!-- Card 4: Recharge mobile -->
+            <button
+              type="button"
+              onclick="useEmptyChatSuggestion('Recharge my Jio mobile number ')"
+              class="group flex flex-col items-start p-4 rounded-[18px] bg-[#F4F4F5]/80 hover:bg-[#ECECEE] active:scale-[0.99] border border-zinc-200/50 transition-all text-left cursor-pointer"
+            >
+              <div class="w-8 h-8 rounded-[10px] bg-[#DBEAFE] text-[#2563EB] flex items-center justify-center mb-3.5 shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="6" y="2" width="12" height="20" rx="2.5"/>
+                  <line x1="12" y1="18" x2="12.01" y2="18"/>
+                </svg>
+              </div>
+              <span class="text-[13.5px] font-semibold text-zinc-950 leading-snug">Recharge mobile</span>
+              <span class="text-[11.5px] font-normal text-zinc-500 mt-0.5 leading-snug">Jio · Airtel</span>
+            </button>
+          </div>
+          </div>
+        </div>
+
+        <!-- New Chat Empty-State Bottom Flex Spacer -->
+        <div id="chat-empty-bottom-spacer" class="hidden flex-[1.2] min-h-[36px] shrink-0"></div>
       </section>
 
-      <!-- VIEW 2: CONTROL CENTER (WEBSITE LOGIN ACCESS & REVOKE - Pastel White Background) -->
-      <section id="view-control" class="hidden flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto space-y-5 sm:space-y-6 bg-[#FAF9F6]">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-zinc-200/80">
-          <div class="flex items-start gap-3">
-            <button type="button" onclick="toggleMobileSidebar()" aria-label="Open Navigation Menu" class="lg:hidden glass-btn w-8 h-8 rounded-full flex items-center justify-center text-zinc-700 hover:text-zinc-900 shrink-0 mt-0.5">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none">
-                <path d="M4 7H20M4 12H16M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              </svg>
-            </button>
-            <div>
-              <h1 class="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight" style="text-wrap: balance;">Control Center — Website Logins &amp; Auto-Login Credentials</h1>
-              <p class="text-xs sm:text-sm text-zinc-500 mt-1">
-                View and manage saved website credentials stored in Supabase for automatic re-login when sessions expire. Ephemeral OTPs and verification codes are never stored. Revoking access immediately logs out of the website and wipes both browser cookies and saved Supabase credentials.
-              </p>
+      <!-- VIEW 2: CONNECTIONS (CONTROL CENTER + CONSUMER APP DIRECTORY) -->
+      <section id="view-control" class="hidden flex-1 px-5 sm:px-8 lg:px-10 py-6 sm:py-8 overflow-y-auto bg-white">
+        <div class="max-w-[1140px] mx-auto space-y-7">
+          <!-- Header Row -->
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex items-start gap-3">
+              <button type="button" onclick="toggleDesktopSidebar()" title="Expand sidebar" aria-label="Expand sidebar" class="desktop-sidebar-expand-btn hidden w-8 h-8 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200/90 shadow-2xs items-center justify-center text-zinc-600 hover:text-zinc-950 shrink-0 mt-1 transition-colors cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="18" x="3" y="3" rx="2"/>
+                  <path d="M9 3v18"/>
+                </svg>
+              </button>
+              <button type="button" onclick="toggleMobileSidebar()" aria-label="Open Navigation Menu" class="lg:hidden glass-btn w-8 h-8 rounded-full flex items-center justify-center text-zinc-700 hover:text-zinc-900 shrink-0 mt-1 cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none">
+                  <path d="M4 7H20M4 12H16M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </button>
+              <div>
+                <h1 class="text-[26px] sm:text-[28px] font-bold text-zinc-950 tracking-tight leading-tight" style="text-wrap: balance;">Connections</h1>
+                <p class="text-[13.5px] text-zinc-500 mt-1">
+                  Connect popular Indian and daily-life apps in real time, and manage Windface's active website sessions.
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
+              <button
+                type="button"
+                id="btn-refresh-logins"
+                onclick="loadWebsiteLogins(true, true)"
+                title="Refresh connections"
+                aria-label="Refresh connections"
+                class="w-9 h-9 rounded-full bg-white hover:bg-zinc-50 active:scale-95 border border-zinc-200/90 flex items-center justify-center text-zinc-700 hover:text-zinc-950 transition-all cursor-pointer shrink-0"
+              >
+                <svg id="icon-refresh-logins" class="w-4 h-4 transition-transform" viewBox="0 0 24 24" fill="none">
+                  <path d="M4 12C4 7.58 7.58 4 12 4C15.07 4 17.73 5.73 19.07 8.25M20 4V8.5H15.5M20 12C20 16.42 16.42 20 12 20C8.93 20 6.27 18.27 4.93 15.75M4 20V15.5H8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <button
+                type="button"
+                onclick="openWebsiteLoginModal()"
+                class="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-zinc-950 hover:bg-zinc-800 active:scale-[0.98] text-white text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shrink-0"
+              >
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                </svg>
+                <span>Add login</span>
+              </button>
             </div>
           </div>
-          <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
-            <span id="control-sync-status" class="text-xs text-zinc-400 hidden sm:inline tabular-nums">Supabase sync active</span>
-            <button type="button" onclick="openWebsiteLoginModal()" class="glass-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white rounded-xl whitespace-nowrap cursor-pointer">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
-                <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-              </svg>
-              <span>Add Website Login</span>
-            </button>
-            <button id="btn-refresh-logins" onclick="loadWebsiteLogins(true, true)" class="glass-btn inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-zinc-800 rounded-xl whitespace-nowrap">
-              <svg id="icon-refresh-logins" class="w-3.5 h-3.5 text-zinc-600 transition-transform" viewBox="0 0 24 24" fill="none">
-                <path d="M4 12C4 7.58 7.58 4 12 4C15.07 4 17.73 5.73 19.07 8.25M20 4V8.5H15.5M20 12C20 16.42 16.42 20 12 20C8.93 20 6.27 18.27 4.93 15.75M4 20V15.5H8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <span id="text-refresh-logins">Refresh Logins</span>
-            </button>
-          </div>
-        </div>
 
-        <!-- Summary Metrics Row -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          <div class="glass-card p-4 sm:p-5 rounded-2xl">
-            <div class="text-xs font-semibold text-zinc-500">Active Logged-In Websites</div>
-            <div id="metric-active-logins" class="text-2xl font-bold text-zinc-900 mt-1.5 tabular-nums">0</div>
-            <div class="text-xs text-zinc-500 mt-1">Live browser sessions active right now</div>
-          </div>
-          <div class="glass-card p-4 sm:p-5 rounded-2xl">
-            <div class="text-xs font-semibold text-zinc-500">Saved Auto-Login Credentials</div>
-            <div id="metric-saved-credentials" class="text-2xl font-bold text-zinc-900 mt-1.5 tabular-nums">0</div>
-            <div class="text-xs text-zinc-500 mt-1">Stored in Supabase (Fixed IDs &amp; Passwords, zero OTPs)</div>
-          </div>
-          <div class="glass-card p-4 sm:p-5 rounded-2xl">
-            <div class="text-xs font-semibold text-zinc-500">Total Auth &amp; Session Cookies</div>
-            <div id="metric-total-cookies" class="text-2xl font-bold text-zinc-900 mt-1.5 tabular-nums">0</div>
-            <div class="text-xs text-zinc-500 mt-1">Part of active website login sessions</div>
-          </div>
-        </div>
+          <!-- Summary KPI Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-[#F4F4F5]/90 rounded-[20px] px-5 py-4 flex items-center gap-4">
+              <div class="w-11 h-11 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-center shrink-0 text-emerald-600">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"/>
+                  <path d="M3.6 9h16.8M3.6 15h16.8"/>
+                  <path d="M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/>
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <div id="metric-active-logins" class="text-[22px] font-bold text-zinc-950 leading-none [font-variant-numeric:tabular-nums]">0</div>
+                <div class="text-xs text-zinc-500 mt-1.5">Signed in now</div>
+              </div>
+            </div>
 
-        <!-- Quick Domain Revoke Bar -->
-        <form onsubmit="handleCustomDomainRevoke(event)" class="glass-card p-4 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div class="text-xs font-semibold text-zinc-800 shrink-0">Revoke Specific Website Domain:</div>
-          <input
-            type="text"
-            id="custom-revoke-domain"
-            placeholder="e.g. parivahan.gov.in, incometax.gov.in, blinkit.com, amazon.in"
-            class="flex-1 min-w-0 px-3.5 py-2 text-sm bg-white/90 text-zinc-900 placeholder-zinc-400 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e] focus:ring-2 focus:ring-[#ff477e]/15"
-          />
-          <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 active:bg-red-800 border border-red-700/80 rounded-xl shadow-xs hover:shadow-sm whitespace-nowrap shrink-0 cursor-pointer transition-all">
-            Revoke Access
-          </button>
-        </form>
+            <div class="bg-[#F4F4F5]/90 rounded-[20px] px-5 py-4 flex items-center gap-4">
+              <div class="w-11 h-11 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-center shrink-0 text-zinc-800">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="7.5" cy="15.5" r="4.5"/>
+                  <path d="m21 2-9.6 9.6"/>
+                  <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <div id="metric-saved-credentials" class="text-[22px] font-bold text-zinc-950 leading-none [font-variant-numeric:tabular-nums]">0</div>
+                <div class="text-xs text-zinc-500 mt-1.5">Saved logins</div>
+              </div>
+            </div>
 
-        <!-- Website Logins Table -->
-        <div class="glass-card rounded-2xl overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full min-w-[780px] text-left border-collapse">
-              <thead>
-                <tr class="bg-zinc-50/80 border-b border-zinc-200/80 text-xs font-semibold text-zinc-600">
-                  <th class="py-3.5 px-4">Website / Service</th>
-                  <th class="py-3.5 px-4">Domain</th>
-                  <th class="py-3.5 px-4">Session &amp; Auto-Login State</th>
-                  <th class="py-3.5 px-4">Stored Login Details (Supabase)</th>
-                  <th class="py-3.5 px-4 text-right">Session Cookies</th>
-                  <th class="py-3.5 px-4 text-right">Actions &amp; Access Control</th>
-                </tr>
-              </thead>
-              <tbody id="logins-table-body" class="divide-y divide-zinc-200/70 text-sm text-zinc-900">
-                <tr>
-                  <td colspan="6" class="py-8 text-center text-zinc-500">Loading website logins...</td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="bg-[#F4F4F5]/90 rounded-[20px] px-5 py-4 flex items-center gap-4">
+              <div class="w-11 h-11 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-center shrink-0 text-amber-600">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2a10 10 0 1 0 10 10c0-.46-.03-.92-.09-1.36a.75.75 0 0 0-1.08-.57 3 3 0 0 1-3.98-3.98.75.75 0 0 0-.57-1.08A10.1 10.1 0 0 0 12 2Zm-3 7.25a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5Zm1.5 6.25a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5Zm4.75-2.75a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5Z"/>
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <div id="metric-total-cookies" class="text-[22px] font-bold text-zinc-950 leading-none [font-variant-numeric:tabular-nums]">0</div>
+                <div class="text-xs text-zinc-500 mt-1.5">Session cookies</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Unified View Mode Switcher -->
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 pb-3.5">
+            <div class="inline-flex items-center p-1 rounded-full bg-[#F4F4F5] gap-1">
+              <button
+                type="button"
+                id="connections-view-discover"
+                onclick="setConnectionsViewMode('discover')"
+                class="px-3.5 h-8 rounded-full bg-white text-zinc-950 text-xs font-semibold shadow-2xs whitespace-nowrap transition-all cursor-pointer"
+              >
+                App Directory
+              </button>
+              <button
+                type="button"
+                id="connections-view-active"
+                onclick="setConnectionsViewMode('active')"
+                class="px-3.5 h-8 rounded-full bg-transparent text-zinc-500 hover:text-zinc-900 text-xs font-medium whitespace-nowrap transition-all cursor-pointer"
+              >
+                Active Logins &amp; Permissions
+              </button>
+            </div>
+            <div id="connections-directory-summary" class="text-xs text-zinc-500 [font-variant-numeric:tabular-nums]">
+              54 apps · 9 categories
+            </div>
+          </div>
+
+          <!-- PART 1: APP STORE CONSUMER DIRECTORY -->
+          <div id="connections-discover-section" class="space-y-4">
+            <!-- Explore by Category Grid -->
+            <div class="space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-[17px] font-bold text-zinc-950 tracking-tight leading-snug">Explore apps</h2>
+                  <p class="text-xs text-zinc-500 mt-0.5">Local Indian consumer portals and global daily-life apps across every category.</p>
+                </div>
+                <div class="w-full sm:w-[320px] h-10 rounded-full bg-[#F4F4F5]/90 border border-transparent focus-within:border-zinc-300 focus-within:bg-white px-4 flex items-center gap-2.5 transition-all">
+                  <svg class="w-4 h-4 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="m20 20-3.5-3.5"/>
+                  </svg>
+                  <input
+                    type="text"
+                    id="connections-app-search"
+                    oninput="renderConsumerAppsDirectory()"
+                    placeholder="Search apps, trains, food, bills, ID..."
+                    autocomplete="off"
+                    class="flex-1 min-w-0 bg-transparent text-[13px] text-zinc-900 placeholder-zinc-400 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    id="connections-app-search-clear"
+                    onclick="clearConsumerAppSearch()"
+                    aria-label="Clear search"
+                    class="hidden w-5 h-5 rounded-full bg-zinc-200/80 hover:bg-zinc-300 text-zinc-600 flex items-center justify-center text-[11px] cursor-pointer shrink-0"
+                  >
+                    &times;
+                  </button>
+                </div>
+              </div>
+
+              <!-- App Store Category Filter Strip -->
+              <div id="connections-category-tabs" class="flex flex-wrap items-center gap-1.5">
+                <!-- Rendered dynamically by renderConsumerCategoryTabs() -->
+              </div>
+
+              <!-- Consumer Apps Listing Grid -->
+              <div id="connections-catalog-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                <!-- Rendered dynamically by renderConsumerAppsDirectory() -->
+              </div>
+            </div>
+          </div>
+
+          <!-- PART 2: ACTIVE LOGINS & GLOBAL AGENT PERMISSIONS -->
+          <div id="connections-active-section" class="hidden space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <div>
+                <h2 class="text-[17px] font-bold text-zinc-950 tracking-tight leading-snug">Active logins &amp; guardrails</h2>
+                <p class="text-xs text-zinc-500 mt-0.5">Live browser sessions, saved credentials, and global safety settings.</p>
+              </div>
+            </div>
+
+            <!-- Two-Column Workspace Body -->
+            <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_304px] xl:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+              <!-- Left Column: Search, Filter & Websites Accordion -->
+              <div class="min-w-0 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div class="flex-1 min-w-0 h-10 rounded-full bg-[#F4F4F5]/90 border border-transparent focus-within:border-zinc-300 focus-within:bg-white px-4 flex items-center gap-2.5 transition-all">
+                    <svg class="w-4 h-4 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="11" cy="11" r="7"/>
+                      <path d="m20 20-3.5-3.5"/>
+                    </svg>
+                    <input
+                      type="text"
+                      id="control-search-input"
+                      oninput="renderWebsiteLogins()"
+                      placeholder="Search active logins"
+                      autocomplete="off"
+                      class="flex-1 min-w-0 bg-transparent text-[13.5px] text-zinc-900 placeholder-zinc-400 focus:outline-none"
+                    />
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      id="control-filter-all"
+                      onclick="setControlFilter('all')"
+                      class="px-3.5 h-9 rounded-full bg-white border border-zinc-200/90 text-zinc-950 text-xs font-semibold shadow-2xs whitespace-nowrap transition-all cursor-pointer"
+                    >
+                      All
+                    </button>
+                    <button
+                      type="button"
+                      id="control-filter-signed_in"
+                      onclick="setControlFilter('signed_in')"
+                      class="px-3 h-9 rounded-full bg-transparent border border-transparent text-zinc-500 hover:text-zinc-900 text-xs font-medium whitespace-nowrap transition-all cursor-pointer"
+                    >
+                      Signed in
+                    </button>
+                    <button
+                      type="button"
+                      id="control-filter-signed_out"
+                      onclick="setControlFilter('signed_out')"
+                      class="px-3 h-9 rounded-full bg-transparent border border-transparent text-zinc-500 hover:text-zinc-900 text-xs font-medium whitespace-nowrap transition-all cursor-pointer"
+                    >
+                      Signed out
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Websites Accordion Card -->
+                <div id="logins-accordion-list" class="bg-white rounded-[22px] border border-zinc-200/80 divide-y divide-zinc-100 overflow-hidden">
+                  <div class="py-12 px-6 text-center text-sm text-zinc-500">Loading website logins...</div>
+                </div>
+              </div>
+
+              <!-- Right Column: Global Agent Permissions & Sign Out Everywhere -->
+              <div class="space-y-4">
+                <!-- Agent Permissions Card -->
+                <div class="bg-white rounded-[22px] border border-zinc-200/80 p-5">
+                  <div class="pb-3.5">
+                    <h3 class="text-[14.5px] font-semibold text-zinc-950 leading-snug">Agent permissions</h3>
+                    <p class="text-xs text-zinc-500 mt-0.5">Applies to every website.</p>
+                  </div>
+                  <div id="control-global-permissions" class="divide-y divide-zinc-100">
+                    <!-- Rendered dynamically by renderControlGlobalPermissions() -->
+                  </div>
+                </div>
+
+                <!-- Sign Out Everywhere Danger Card -->
+                <div class="bg-white rounded-[20px] border border-red-200/80 p-5 space-y-3.5">
+                  <div>
+                    <h3 class="text-[14px] font-semibold text-zinc-950 leading-snug">Sign out everywhere</h3>
+                    <p class="text-xs text-zinc-500 mt-1">Clears all cookies and saved logins.</p>
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-revoke-all-access"
+                    onclick="handleRevokeAllAccess()"
+                    class="inline-flex items-center gap-2 px-4 h-9 rounded-full bg-[#FEE2E2]/80 hover:bg-[#FECACA]/90 active:scale-[0.98] text-xs font-semibold text-[#DC2626] whitespace-nowrap transition-all cursor-pointer"
+                  >
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                      <polyline points="16 17 21 12 16 7"/>
+                      <line x1="21" x2="9" y1="12" y2="12"/>
+                    </svg>
+                    <span id="text-revoke-all-access">Revoke all access</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
         <!-- ADD / EDIT WEBSITE LOGIN MODAL -->
-        <div id="website-login-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/45 backdrop-blur-xs">
-          <div class="bg-white rounded-3xl border border-zinc-200/90 shadow-2xl max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div class="px-6 py-4 border-b border-zinc-200/80 flex items-center justify-between bg-zinc-50/60">
-              <div>
-                <h3 id="website-login-modal-title" class="text-base font-bold text-zinc-900">Save Website Login Credentials</h3>
-                <p class="text-xs text-zinc-500 mt-0.5">Stored in Supabase for automatic agent re-login when sessions expire.</p>
+        <div
+          id="website-login-modal"
+          onclick="if(event.target===this) closeWebsiteLoginModal()"
+          class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/35 backdrop-blur-sm"
+        >
+          <div class="bg-white rounded-[24px] border border-zinc-200/80 shadow-[0_24px_64px_rgba(0,0,0,0.14)] max-w-[560px] w-full overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
+            <!-- Modal Header -->
+            <div class="px-6 py-5 border-b border-zinc-100 flex items-start justify-between gap-4 bg-white shrink-0">
+              <div class="flex items-center gap-3.5 min-w-0">
+                <div class="w-10 h-10 rounded-[14px] bg-zinc-950 text-white flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="7.5" cy="15.5" r="4.5"/>
+                    <path d="m21 2-9.6 9.6"/>
+                    <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <h3 id="website-login-modal-title" class="text-[16px] font-semibold text-zinc-950 tracking-tight leading-snug truncate">Add website login</h3>
+                  <p id="website-login-modal-subtitle" class="text-xs text-zinc-500 mt-0.5 leading-snug">Saved securely for automatic sign-in when sessions expire.</p>
+                </div>
               </div>
-              <button type="button" onclick="closeWebsiteLoginModal()" class="glass-btn w-8 h-8 rounded-full flex items-center justify-center text-zinc-500 hover:text-zinc-900">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none">
+              <button
+                type="button"
+                onclick="closeWebsiteLoginModal()"
+                aria-label="Close modal"
+                class="w-8 h-8 rounded-full bg-white hover:bg-zinc-100 border border-zinc-200/80 flex items-center justify-center text-zinc-500 hover:text-zinc-900 transition-colors shrink-0 cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
                   <path d="M6 6L18 18M6 18L18 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                 </svg>
               </button>
             </div>
-            <form id="website-login-form" onsubmit="handleSaveWebsiteLogin(event)" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+
+            <!-- Modal Form Body -->
+            <form id="website-login-form" onsubmit="handleSaveWebsiteLogin(event)" class="flex flex-col min-h-0 flex-1">
+              <div class="p-6 space-y-5 overflow-y-auto flex-1">
+                <!-- WEBSITE -->
                 <div>
-                  <label class="block text-xs font-semibold text-zinc-700 mb-1">Website Domain or URL *</label>
-                  <input type="text" id="wl-domain" required placeholder="e.g. parivahan.gov.in" class="w-full px-3.5 py-2 text-sm bg-zinc-50/90 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
+                  <div class="text-[11px] font-semibold tracking-[0.06em] text-zinc-400 uppercase mb-2.5">Website</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label for="wl-domain" class="block text-xs font-medium text-zinc-800 mb-1.5">Website domain or URL <span class="text-rose-500">*</span></label>
+                      <input type="text" id="wl-domain" required placeholder="e.g. parivahan.gov.in" class="w-full px-3.5 h-10 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors" />
+                    </div>
+                    <div>
+                      <label for="wl-site-name" class="block text-xs font-medium text-zinc-800 mb-1.5">Portal name</label>
+                      <input type="text" id="wl-site-name" placeholder="e.g. Parivahan Sewa" class="w-full px-3.5 h-10 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors" />
+                    </div>
+                  </div>
                 </div>
+
+                <!-- SIGN-IN METHOD -->
                 <div>
-                  <label class="block text-xs font-semibold text-zinc-700 mb-1">Website / Portal Name</label>
-                  <input type="text" id="wl-site-name" placeholder="e.g. Parivahan Sewa Portal" class="w-full px-3.5 py-2 text-sm bg-zinc-50/90 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
+                  <div class="text-[11px] font-semibold tracking-[0.06em] text-zinc-400 uppercase mb-2.5">Sign-in method</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label for="wl-auth-method" class="block text-xs font-medium text-zinc-800 mb-1.5">Login type</label>
+                      <div class="relative">
+                        <select id="wl-auth-method" onchange="handleLoginAuthMethodChange()" class="w-full appearance-none px-3.5 pr-9 h-10 text-[13.5px] bg-white text-zinc-900 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors cursor-pointer">
+                          <option value="password">Fixed password</option>
+                          <option value="otp_only">OTP / verification code</option>
+                        </select>
+                        <svg class="w-4 h-4 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="m6 9 6 6 6-6"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div>
+                      <label for="wl-category" class="block text-xs font-medium text-zinc-800 mb-1.5">Category</label>
+                      <input type="text" id="wl-category" placeholder="e.g. Government, Shopping" class="w-full px-3.5 h-10 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors" />
+                    </div>
+                  </div>
                 </div>
+
+                <!-- CREDENTIALS -->
+                <div>
+                  <div class="text-[11px] font-semibold tracking-[0.06em] text-zinc-400 uppercase mb-2.5">Credentials</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label for="wl-username" class="block text-xs font-medium text-zinc-800 mb-1.5">Username or ID</label>
+                      <input type="text" id="wl-username" placeholder="Username or ID" class="w-full px-3.5 h-10 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors" />
+                    </div>
+                    <div>
+                      <label for="wl-email" class="block text-xs font-medium text-zinc-800 mb-1.5">Email address</label>
+                      <input type="email" id="wl-email" placeholder="you@example.com" class="w-full px-3.5 h-10 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors" />
+                    </div>
+                    <div>
+                      <label for="wl-phone" class="block text-xs font-medium text-zinc-800 mb-1.5">Phone / mobile</label>
+                      <input type="text" id="wl-phone" placeholder="10-digit number" class="w-full px-3.5 h-10 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- PASSWORD -->
+                <div id="wl-password-container">
+                  <div class="text-[11px] font-semibold tracking-[0.06em] text-zinc-400 uppercase mb-2.5">Password</div>
+                  <label for="wl-password" class="block text-xs font-medium text-zinc-800 mb-1.5">Fixed account password</label>
+                  <div class="relative">
+                    <input type="password" id="wl-password" placeholder="Enter fixed account password" class="w-full px-3.5 pr-16 h-10 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors" />
+                    <button
+                      type="button"
+                      onclick="toggleModalPasswordVisibility()"
+                      id="wl-password-toggle-btn"
+                      class="absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-1 text-xs font-medium text-zinc-600 hover:text-zinc-950 transition-colors cursor-pointer"
+                    >
+                      Show
+                    </button>
+                  </div>
+                  <div class="mt-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[#92400E] leading-relaxed">
+                    <svg class="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 2.25 4.5 5.4v5.35c0 4.95 3.2 9.48 7.5 11 4.3-1.52 7.5-6.05 7.5-11V5.4L12 2.25Zm-.75 5.5h1.5v5h-1.5v-5Zm0 6.5h1.5v1.5h-1.5v-1.5Z"/>
+                    </svg>
+                    <span>Never enter OTPs or temporary codes. 4–8 digit one-time codes are automatically rejected and never stored.</span>
+                  </div>
+                </div>
+
+                <!-- OTP NOTICE (shown when OTP login type is chosen) -->
+                <div id="wl-otp-notice" class="hidden rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-3 flex items-start gap-2.5 text-xs text-[#92400E] leading-relaxed">
+                  <svg class="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2.25 4.5 5.4v5.35c0 4.95 3.2 9.48 7.5 11 4.3-1.52 7.5-6.05 7.5-11V5.4L12 2.25Zm-.75 5.5h1.5v5h-1.5v-5Zm0 6.5h1.5v1.5h-1.5v-1.5Z"/>
+                  </svg>
+                  <span><strong>OTP-based login selected.</strong> Only your fixed identifier (phone, email, or username) is saved. When signed out, Windface will pre-fill your identifier and ask you for the live OTP.</span>
+                </div>
+
+                <!-- OPTIONAL -->
+                <div>
+                  <div class="text-[11px] font-semibold tracking-[0.06em] text-zinc-400 uppercase mb-2.5">Optional</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label for="wl-login-url" class="block text-xs font-medium text-zinc-800 mb-1.5">Login page URL</label>
+                      <input type="text" id="wl-login-url" placeholder="https://" class="w-full px-3.5 h-10 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors" />
+                    </div>
+                    <div>
+                      <label for="wl-notes" class="block text-xs font-medium text-zinc-800 mb-1.5">Notes or portal hint</label>
+                      <input type="text" id="wl-notes" placeholder="e.g. Select the Citizen Login tab" class="w-full px-3.5 h-10 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- AUTO SIGN-IN CARD -->
+                <label class="flex items-start gap-3 rounded-2xl border border-zinc-200/80 px-4 py-3.5 hover:bg-zinc-50/70 transition-colors cursor-pointer select-none">
+                  <input type="checkbox" id="wl-auto-relogin" checked class="w-4 h-4 mt-0.5 rounded accent-zinc-950 cursor-pointer shrink-0" />
+                  <div class="min-w-0">
+                    <div class="text-[13px] font-semibold text-zinc-950 leading-snug">Sign back in automatically</div>
+                    <div class="text-xs text-zinc-500 mt-0.5 leading-snug">Use these credentials when the website session expires.</div>
+                  </div>
+                </label>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-700 mb-1">Login Type</label>
-                  <select id="wl-auth-method" onchange="handleLoginAuthMethodChange()" class="w-full px-3.5 py-2 text-sm bg-zinc-50/90 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]">
-                    <option value="password">Fixed Password Login (Email / Phone / Username + Password)</option>
-                    <option value="otp_only">OTP / Verification Code Login (Save Identifier Only)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-700 mb-1">Category</label>
-                  <input type="text" id="wl-category" placeholder="e.g. Government Portal, E-Commerce" class="w-full px-3.5 py-2 text-sm bg-zinc-50/90 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-700 mb-1">Username / User ID</label>
-                  <input type="text" id="wl-username" placeholder="Username / Citizen ID" class="w-full px-3 py-2 text-sm bg-zinc-50/90 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-700 mb-1">Email Address</label>
-                  <input type="email" id="wl-email" placeholder="user@example.com" class="w-full px-3 py-2 text-sm bg-zinc-50/90 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-700 mb-1">Phone / Mobile</label>
-                  <input type="text" id="wl-phone" placeholder="10-digit mobile" class="w-full px-3 py-2 text-sm bg-zinc-50/90 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
-                </div>
-              </div>
-
-              <div id="wl-password-container">
-                <label class="block text-xs font-semibold text-zinc-700 mb-1">Fixed Password (Never enter OTPs or temporary codes)</label>
-                <div class="relative">
-                  <input type="password" id="wl-password" placeholder="Enter fixed account password" class="w-full px-3.5 py-2 pr-20 text-sm bg-zinc-50/90 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
-                  <button type="button" onclick="toggleModalPasswordVisibility()" id="wl-password-toggle-btn" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 text-[11px] font-semibold text-zinc-600 hover:text-zinc-900 rounded-lg bg-zinc-200/60">
-                    Show
+              <!-- Modal Footer -->
+              <div class="px-6 py-4 border-t border-zinc-100 bg-white flex items-center justify-between gap-3 shrink-0">
+                <span class="text-xs text-zinc-400"><span class="text-rose-500">*</span> Required</span>
+                <div class="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onclick="closeWebsiteLoginModal()"
+                    class="px-4 h-9 rounded-full bg-white hover:bg-zinc-50 border border-zinc-200/90 text-xs font-semibold text-zinc-700 hover:text-zinc-950 transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    id="wl-save-btn"
+                    class="inline-flex items-center gap-2 px-5 h-9 rounded-full bg-zinc-950 hover:bg-zinc-800 active:scale-[0.98] text-xs font-semibold text-white transition-all cursor-pointer disabled:opacity-60"
+                  >
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 13v8"/>
+                      <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/>
+                      <path d="m8 17 4-4 4 4"/>
+                    </svg>
+                    <span id="wl-save-btn-text">Save login</span>
                   </button>
                 </div>
-                <p class="text-[11px] text-zinc-500 mt-1">Strict guardrail: 4–8 digit one-time codes (OTPs) are automatically rejected and never stored.</p>
-              </div>
-
-              <div id="wl-otp-notice" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-800">
-                <strong>OTP-Based Login Selected:</strong> Only your fixed identifier (Phone, Email, or Username) will be stored in Supabase. When logged out, Windface will pre-fill your identifier and request the OTP code from you live.
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-700 mb-1">Login Page URL (Optional)</label>
-                  <input type="text" id="wl-login-url" placeholder="https://..." class="w-full px-3.5 py-2 text-sm bg-zinc-50/90 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-700 mb-1">Notes / Portal Hint (Optional)</label>
-                  <input type="text" id="wl-notes" placeholder="e.g. Select Citizen Login tab" class="w-full px-3.5 py-2 text-sm bg-zinc-50/90 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
-                </div>
-              </div>
-
-              <label class="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
-                <input type="checkbox" id="wl-auto-relogin" checked class="w-4 h-4 rounded accent-[#ff477e]" />
-                <span class="text-xs font-medium text-zinc-700">Automatically sign back in using these credentials when the website session expires</span>
-              </label>
-
-              <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-zinc-200/80">
-                <button type="button" onclick="closeWebsiteLoginModal()" class="glass-btn px-4 py-2 text-xs font-semibold text-zinc-700 rounded-xl">Cancel</button>
-                <button type="submit" id="wl-save-btn" class="glass-btn-primary px-5 py-2 text-xs font-semibold text-white rounded-xl cursor-pointer">Save to Supabase</button>
               </div>
             </form>
           </div>
         </div>
       </section>
 
-      <!-- VIEW 3: VAULT (AGENT-DRIVEN PERSONAL & OFFICIAL RECORDS IN SUPABASE - Pastel White Background) -->
-      <section id="view-vault" class="hidden flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto space-y-5 sm:space-y-6 bg-[#FAF9F6]">
+      <!-- VIEW 3: INTEGRATIONS -->
+      <section id="view-integrations" class="hidden flex-1 p-5 sm:p-6 lg:p-8 overflow-y-auto space-y-5 sm:space-y-6 bg-white">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-zinc-200/80">
           <div class="flex items-start gap-3">
-            <button type="button" onclick="toggleMobileSidebar()" aria-label="Open Navigation Menu" class="lg:hidden glass-btn w-8 h-8 rounded-full flex items-center justify-center text-zinc-700 hover:text-zinc-900 shrink-0 mt-0.5">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none">
-                <path d="M4 7H20M4 12H16M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <button type="button" onclick="toggleDesktopSidebar()" title="Expand sidebar" aria-label="Expand sidebar" class="desktop-sidebar-expand-btn hidden w-8 h-8 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200/90 shadow-2xs items-center justify-center text-zinc-600 hover:text-zinc-950 shrink-0 mt-0.5 transition-colors cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="18" height="18" x="3" y="3" rx="2"/>
+                <path d="M9 3v18"/>
               </svg>
             </button>
-            <div>
-              <h1 class="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight" style="text-wrap: balance;">Vault</h1>
-              <p class="text-xs sm:text-sm text-zinc-500 mt-1">
-                Official IDs, addresses, and personal information cards automatically organized by Windface and persisted in Database. Click any card to inspect its full details.
-              </p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2.5 shrink-0">
-            <button onclick="loadVaultDocuments(true)" class="glass-btn inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-zinc-800 rounded-xl whitespace-nowrap">
-              <svg class="w-3.5 h-3.5 text-zinc-600" viewBox="0 0 24 24" fill="none">
-                <path d="M4 12C4 7.58 7.58 4 12 4C15.07 4 17.73 5.73 19.07 8.25M20 4V8.5H15.5M20 12C20 16.42 16.42 20 12 20C8.93 20 6.27 18.27 4.93 15.75M4 20V15.5H8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <span>Sync Database</span>
-            </button>
-            <button onclick="openVaultModal()" class="glass-btn inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-zinc-800 rounded-xl whitespace-nowrap cursor-pointer">
-              <svg class="w-3.5 h-3.5 text-zinc-600" viewBox="0 0 24 24" fill="none">
-                <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-              </svg>
-              <span>New Vault Card</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Category Filter Tabs -->
-        <div class="flex items-center gap-2 p-1.5 bg-zinc-200/60 border border-zinc-200/90 rounded-2xl max-w-full overflow-x-auto shadow-2xs">
-          <button onclick="setVaultFilter('all')" id="vault-filter-all" class="h-9 px-4 sm:px-5 flex items-center justify-center text-xs sm:text-sm font-semibold rounded-xl bg-white text-zinc-950 shadow-xs border border-zinc-200/90 whitespace-nowrap transition-all cursor-pointer">
-            All Cards
-          </button>
-          <button onclick="setVaultFilter('government_id')" id="vault-filter-government_id" class="h-9 px-4 sm:px-5 flex items-center justify-center text-xs sm:text-sm font-medium rounded-xl text-zinc-600 hover:text-zinc-900 hover:bg-white/70 active:bg-white/90 whitespace-nowrap transition-all cursor-pointer">
-            Government IDs
-          </button>
-          <button onclick="setVaultFilter('address')" id="vault-filter-address" class="h-9 px-4 sm:px-5 flex items-center justify-center text-xs sm:text-sm font-medium rounded-xl text-zinc-600 hover:text-zinc-900 hover:bg-white/70 active:bg-white/90 whitespace-nowrap transition-all cursor-pointer">
-            Addresses
-          </button>
-          <button onclick="setVaultFilter('personal_info')" id="vault-filter-personal_info" class="h-9 px-4 sm:px-5 flex items-center justify-center text-xs sm:text-sm font-medium rounded-xl text-zinc-600 hover:text-zinc-900 hover:bg-white/70 active:bg-white/90 whitespace-nowrap transition-all cursor-pointer">
-            Personal Info
-          </button>
-          <button onclick="setVaultFilter('official_record')" id="vault-filter-official_record" class="h-9 px-4 sm:px-5 flex items-center justify-center text-xs sm:text-sm font-medium rounded-xl text-zinc-600 hover:text-zinc-900 hover:bg-white/70 active:bg-white/90 whitespace-nowrap transition-all cursor-pointer">
-            Official Records
-          </button>
-        </div>
-
-        <!-- Front-Page Vault Cards Grid -->
-        <div id="vault-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          <div class="col-span-full p-8 text-center text-sm text-zinc-500">Loading Vault cards from Database...</div>
-        </div>
-      </section>
-
-      <!-- VIEW 4: INTEGRATIONS (COMPOSIO 50-APP INTEGRATION HUB - Pastel White Background) -->
-      <section id="view-integrations" class="hidden flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto space-y-5 sm:space-y-6 bg-[#FAF9F6]">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-zinc-200/80">
-          <div class="flex items-start gap-3">
             <button type="button" onclick="toggleMobileSidebar()" aria-label="Open Navigation Menu" class="lg:hidden glass-btn w-8 h-8 rounded-full flex items-center justify-center text-zinc-700 hover:text-zinc-900 shrink-0 mt-0.5">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none">
                 <path d="M4 7H20M4 12H16M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -1042,7 +1396,7 @@ export function renderWindfaceDashboardHtml(): string {
           <div class="bg-white rounded-2xl p-4 sm:p-5 border border-zinc-200/80 shadow-2xs hover:shadow-xs transition-all relative overflow-hidden flex flex-col justify-between">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">Connected Apps</span>
-              <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/60 flex items-center justify-center shrink-0">
+              <div class="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-600 border border-zinc-200/70 flex items-center justify-center shrink-0">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
                 </svg>
@@ -1051,7 +1405,7 @@ export function renderWindfaceDashboardHtml(): string {
             <div class="mt-2.5">
               <div id="composio-kpi-connected" class="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight tabular-nums">0 / 100</div>
               <div class="text-[11px] text-zinc-400 mt-1 flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-[#146C50]"></span>
                 <span>Active OAuth &amp; API credentials</span>
               </div>
             </div>
@@ -1060,7 +1414,7 @@ export function renderWindfaceDashboardHtml(): string {
           <div class="bg-white rounded-2xl p-4 sm:p-5 border border-zinc-200/80 shadow-2xs hover:shadow-xs transition-all relative overflow-hidden flex flex-col justify-between">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">App Toolkits</span>
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 border border-blue-200/60 flex items-center justify-center shrink-0">
+              <div class="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-600 border border-zinc-200/70 flex items-center justify-center shrink-0">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <rect x="3" y="3" width="7" height="7" rx="1.5" />
                   <rect x="14" y="3" width="7" height="7" rx="1.5" />
@@ -1078,7 +1432,7 @@ export function renderWindfaceDashboardHtml(): string {
           <div class="bg-white rounded-2xl p-4 sm:p-5 border border-zinc-200/80 shadow-2xs hover:shadow-xs transition-all relative overflow-hidden flex flex-col justify-between">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">Agent Action Schemas</span>
-              <div class="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 border border-purple-200/60 flex items-center justify-center shrink-0">
+              <div class="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-600 border border-zinc-200/70 flex items-center justify-center shrink-0">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
@@ -1100,22 +1454,22 @@ export function renderWindfaceDashboardHtml(): string {
                 id="integrations-search-input"
                 oninput="renderIntegrations()"
                 placeholder="Search apps by name, category, scope, or capability (e.g. Gmail, GitHub, Slack, Notion, Zoho, Razorpay, Cashfree, Splitwise)..."
-                class="w-full px-4 py-2.5 text-sm bg-zinc-50/90 text-zinc-900 placeholder-zinc-400 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e] focus:ring-2 focus:ring-[#ff477e]/15"
+                class="w-full px-4 py-2.5 text-sm bg-zinc-50/90 text-zinc-900 placeholder-zinc-400 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#1E75A6]/60 focus:ring-2 focus:ring-[#89CFF0]/30"
               />
             </div>
           </div>
 
           <div id="integrations-category-tabs" class="flex items-center gap-1.5 overflow-x-auto pb-1">
-            <button onclick="setIntegrationCategory('all')" id="int-cat-all" class="px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-zinc-800 text-white border border-zinc-700 shadow-xs whitespace-nowrap shrink-0">All (100)</button>
-            <button onclick="setIntegrationCategory('connected')" id="int-cat-connected" class="px-3.5 py-1.5 text-xs font-medium rounded-xl glass-btn text-zinc-700 whitespace-nowrap shrink-0">Connected</button>
-            <button onclick="setIntegrationCategory('Google Workspace')" id="int-cat-Google Workspace" class="px-3.5 py-1.5 text-xs font-medium rounded-xl glass-btn text-zinc-700 whitespace-nowrap shrink-0">Google Workspace</button>
-            <button onclick="setIntegrationCategory('Developer')" id="int-cat-Developer" class="px-3.5 py-1.5 text-xs font-medium rounded-xl glass-btn text-zinc-700 whitespace-nowrap shrink-0">Developer</button>
-            <button onclick="setIntegrationCategory('Communication')" id="int-cat-Communication" class="px-3.5 py-1.5 text-xs font-medium rounded-xl glass-btn text-zinc-700 whitespace-nowrap shrink-0">Communication</button>
-            <button onclick="setIntegrationCategory('Productivity')" id="int-cat-Productivity" class="px-3.5 py-1.5 text-xs font-medium rounded-xl glass-btn text-zinc-700 whitespace-nowrap shrink-0">Productivity</button>
-            <button onclick="setIntegrationCategory('Project Mgmt')" id="int-cat-Project Mgmt" class="px-3.5 py-1.5 text-xs font-medium rounded-xl glass-btn text-zinc-700 whitespace-nowrap shrink-0">Project Mgmt</button>
-            <button onclick="setIntegrationCategory('CRM & Sales')" id="int-cat-CRM & Sales" class="px-3.5 py-1.5 text-xs font-medium rounded-xl glass-btn text-zinc-700 whitespace-nowrap shrink-0">CRM &amp; Sales</button>
-            <button onclick="setIntegrationCategory('Media & Social')" id="int-cat-Media & Social" class="px-3.5 py-1.5 text-xs font-medium rounded-xl glass-btn text-zinc-700 whitespace-nowrap shrink-0">Media &amp; Social</button>
-            <button onclick="setIntegrationCategory('Finance & Commerce')" id="int-cat-Finance & Commerce" class="px-3.5 py-1.5 text-xs font-medium rounded-xl glass-btn text-zinc-700 whitespace-nowrap shrink-0">Finance &amp; Commerce</button>
+            <button onclick="setIntegrationCategory('all')" id="int-cat-all" class="px-3.5 py-1.5 text-xs font-semibold rounded-full bg-[#1E75A6] text-white shadow-2xs whitespace-nowrap shrink-0 cursor-pointer">All (100)</button>
+            <button onclick="setIntegrationCategory('connected')" id="int-cat-connected" class="px-3.5 py-1.5 text-xs font-medium rounded-full bg-zinc-100/90 text-zinc-700 hover:bg-[#89CFF0]/25 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer">Connected</button>
+            <button onclick="setIntegrationCategory('Google Workspace')" id="int-cat-Google Workspace" class="px-3.5 py-1.5 text-xs font-medium rounded-full bg-zinc-100/90 text-zinc-700 hover:bg-[#89CFF0]/25 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer">Google Workspace</button>
+            <button onclick="setIntegrationCategory('Developer')" id="int-cat-Developer" class="px-3.5 py-1.5 text-xs font-medium rounded-full bg-zinc-100/90 text-zinc-700 hover:bg-[#89CFF0]/25 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer">Developer</button>
+            <button onclick="setIntegrationCategory('Communication')" id="int-cat-Communication" class="px-3.5 py-1.5 text-xs font-medium rounded-full bg-zinc-100/90 text-zinc-700 hover:bg-[#89CFF0]/25 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer">Communication</button>
+            <button onclick="setIntegrationCategory('Productivity')" id="int-cat-Productivity" class="px-3.5 py-1.5 text-xs font-medium rounded-full bg-zinc-100/90 text-zinc-700 hover:bg-[#89CFF0]/25 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer">Productivity</button>
+            <button onclick="setIntegrationCategory('Project Mgmt')" id="int-cat-Project Mgmt" class="px-3.5 py-1.5 text-xs font-medium rounded-full bg-zinc-100/90 text-zinc-700 hover:bg-[#89CFF0]/25 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer">Project Mgmt</button>
+            <button onclick="setIntegrationCategory('CRM & Sales')" id="int-cat-CRM & Sales" class="px-3.5 py-1.5 text-xs font-medium rounded-full bg-zinc-100/90 text-zinc-700 hover:bg-[#89CFF0]/25 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer">CRM &amp; Sales</button>
+            <button onclick="setIntegrationCategory('Media & Social')" id="int-cat-Media & Social" class="px-3.5 py-1.5 text-xs font-medium rounded-full bg-zinc-100/90 text-zinc-700 hover:bg-[#89CFF0]/25 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer">Media &amp; Social</button>
+            <button onclick="setIntegrationCategory('Finance & Commerce')" id="int-cat-Finance & Commerce" class="px-3.5 py-1.5 text-xs font-medium rounded-full bg-zinc-100/90 text-zinc-700 hover:bg-[#89CFF0]/25 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer">Finance &amp; Commerce</button>
           </div>
         </div>
 
@@ -1124,279 +1478,221 @@ export function renderWindfaceDashboardHtml(): string {
         </div>
       </section>
 
-      <!-- VIEW 5: MEMORY & DATA (SINGLE CONSTRAINED EDITABLE & DELETABLE AGENT MEMORY BOX - Pastel White Background) -->
-      <section id="view-memory" class="hidden flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto space-y-5 sm:space-y-6 bg-[#FAF9F6]">
-        <div class="max-w-3xl mx-auto space-y-5 sm:space-y-6">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-zinc-200/80">
+      <!-- TAB 5: NUDGES (ROUTINES, SCHEDULED TASKS & PROACTIVE CHECK-INS) -->
+      <section id="view-nudges" class="hidden flex-1 overflow-y-auto bg-white px-5 sm:px-8 lg:px-10 py-6 sm:py-8">
+        <div class="max-w-[1040px] mx-auto space-y-5">
+          <!-- Header Row -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-start gap-3">
-              <button type="button" onclick="toggleMobileSidebar()" aria-label="Open Navigation Menu" class="lg:hidden glass-btn w-8 h-8 rounded-full flex items-center justify-center text-zinc-700 hover:text-zinc-900 shrink-0 mt-0.5">
+              <button type="button" onclick="toggleDesktopSidebar()" title="Expand sidebar" aria-label="Expand sidebar" class="desktop-sidebar-expand-btn hidden w-8 h-8 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200/90 shadow-2xs items-center justify-center text-zinc-600 hover:text-zinc-950 shrink-0 mt-1 transition-colors cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="18" x="3" y="3" rx="2"/>
+                  <path d="M9 3v18"/>
+                </svg>
+              </button>
+              <button type="button" onclick="toggleMobileSidebar()" aria-label="Open Navigation Menu" class="lg:hidden glass-btn w-8 h-8 rounded-full flex items-center justify-center text-zinc-700 hover:text-zinc-900 shrink-0 mt-1 cursor-pointer">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none">
                   <path d="M4 7H20M4 12H16M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                 </svg>
               </button>
               <div>
-                <h1 class="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight" style="text-wrap: balance;">Agent Memory</h1>
-                <p class="text-xs sm:text-sm text-zinc-500 mt-1">
-                  Everything the Windface AI Agent remembers across sessions is constrained inside the single editable box below. Edit it directly or delete it completely at any time.
+                <h1 class="text-2xl font-bold tracking-tight text-zinc-950" style="text-wrap: balance;">Nudges</h1>
+                <p class="text-[13px] text-zinc-400 mt-0.5">
+                  Routines Windface runs for you, on time.
                 </p>
               </div>
             </div>
             <div class="flex items-center gap-2.5 shrink-0">
-              <button onclick="sendResetCommand()" class="glass-btn inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-zinc-700 hover:text-zinc-900 rounded-xl whitespace-nowrap">
-                <svg class="w-3.5 h-3.5 text-zinc-600" viewBox="0 0 24 24" fill="none">
-                  <path d="M4 12C4 7.58172 7.58172 4 12 4C15.07 4 17.73 5.73 19.07 8.25M20 4V8.5H15.5M20 12C20 16.4183 16.4183 20 12 20C8.93 20 6.27 18.27 4.93 15.75M4 20V15.5H8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span>Reset Session</span>
-              </button>
-              <button onclick="loadMemoryContext(true)" class="glass-btn inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-zinc-700 hover:text-zinc-900 rounded-xl whitespace-nowrap">
-                <svg class="w-3.5 h-3.5 text-zinc-600" viewBox="0 0 24 24" fill="none">
-                  <path d="M4 12C4 7.58 7.58 4 12 4C15.07 4 17.73 5.73 19.07 8.25M20 4V8.5H15.5M20 12C20 16.42 16.42 20 12 20C8.93 20 6.27 18.27 4.93 15.75M4 20V15.5H8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span>Sync</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- SINGLE CONSTRAINED AGENT MEMORY BOX -->
-          <div class="bg-white rounded-3xl border border-zinc-200/90 shadow-xl shadow-zinc-200/50 p-5 sm:p-7 space-y-5 relative overflow-hidden transition-all">
-            <!-- Subtle top accent gradient bar -->
-            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#ff477e] via-purple-500 to-indigo-500"></div>
-
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-100">
-              <div class="space-y-0.5">
-                <div class="flex items-center gap-2">
-                  <h2 class="text-base font-bold text-zinc-900 tracking-tight">Memory</h2>
-                  <span id="memory-sync-status" class="px-2 py-0.5 text-[11px] font-medium rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Synced</span>
-                </div>
-                <p id="memory-updated-meta" class="text-xs text-zinc-500 tabular-nums">
-                  Loaded from Database · 0 lines
-                </p>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  id="memory-delete-btn"
-                  onclick="clearAgentMemoryFromUi()"
-                  class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border border-red-200/80 bg-red-50/70 text-red-600 hover:bg-red-100 hover:text-red-700 transition-all cursor-pointer whitespace-nowrap"
-                >
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                  </svg>
-                  <span>Delete All Memory</span>
-                </button>
-                <button
-                  type="button"
-                  id="memory-save-btn"
-                  onclick="saveAgentMemoryFromUi()"
-                  class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-zinc-900 hover:bg-zinc-800 active:bg-black border border-zinc-900 rounded-xl shadow-xs hover:shadow transition-all cursor-pointer whitespace-nowrap"
-                >
-                  <svg class="w-3.5 h-3.5 text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                    <polyline points="7 3 7 8 15 8"></polyline>
-                  </svg>
-                  <span>Save Memory</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Streamlined, Distraction-Free Directive Editor Shell -->
-            <div class="rounded-2xl border border-zinc-200/90 bg-zinc-50/40 hover:bg-zinc-50/70 focus-within:bg-white focus-within:border-zinc-400 focus-within:ring-4 focus-within:ring-zinc-900/5 shadow-2xs transition-all overflow-hidden">
-              <div class="relative">
-                <textarea
-                  id="agent-memory-editor"
-                  rows="12"
-                  oninput="handleMemoryEditorInput()"
-                  placeholder="Agent memory is currently empty.&#10;&#10;Add standing preferences, login numbers, or permanent rules for Windface here (e.g.&#10;• Always check connected integrations before executing external actions&#10;• Use phone number 6206220795 for Flipkart and Blinkit logins&#10;• Prefer morning delivery slots&#10;• Default delivery address: Primary Home Vault card)..."
-                  class="w-full p-4 sm:p-5 text-sm font-mono leading-relaxed bg-transparent text-zinc-900 placeholder-zinc-400 border-0 focus:outline-none resize-y min-h-[260px]"
-                ></textarea>
-              </div>
-            </div>
-
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 text-xs text-zinc-500 border-t border-zinc-100">
-              <div class="flex items-center gap-2 font-mono text-[11px]">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span id="memory-char-counter" class="tabular-nums font-semibold text-zinc-700">0 characters · 0 lines</span>
-              </div>
-              <div class="flex items-center gap-1.5 text-zinc-400 text-[11px]">
-                <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                </svg>
-                <span>Injected directly into Windface Agent context on every task</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 6: NUDGES (DAILY & WEEKLY NUDGES, NUDGE SCHEDULE & 3x/DAY PROACTIVE ENGINE) -->
-      <section id="view-nudges" class="hidden flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div class="max-w-3xl mx-auto space-y-5">
-          <!-- Simple Top Header -->
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-start gap-3">
-              <button type="button" onclick="toggleMobileSidebar()" aria-label="Open Navigation Menu" class="lg:hidden glass-btn w-8 h-8 rounded-full flex items-center justify-center text-zinc-700 hover:text-zinc-900 shrink-0 mt-0.5 cursor-pointer">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none">
-                  <path d="M4 7H20M4 12H16M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-              </button>
-              <div>
-                <h1 class="text-lg sm:text-xl font-bold tracking-tight text-zinc-900">Nudges</h1>
-                <p class="text-xs sm:text-sm text-zinc-500 mt-0.5">
-                  Daily &amp; weekly tasks, fixed-time Nudge Schedules, and 3× daily proactive check-ins when you're idle.
-                </p>
-              </div>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onclick="startNewNudgeInChat()"
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-50/80 hover:bg-zinc-100/90 active:bg-zinc-200/80 backdrop-blur-xl text-zinc-700 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_12px_-2px_rgba(24,24,27,0.06)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,1),0_6px_16px_-3px_rgba(24,24,27,0.1)] transition-all duration-150 active:scale-[0.98] whitespace-nowrap cursor-pointer"
-                title="Use /nudge in Chat"
-              >
-                <span class="font-mono text-[#ff477e] font-semibold">/nudge</span>
-              </button>
-              <button
-                type="button"
-                onclick="openNudgeModal()"
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-50/80 hover:bg-zinc-100/90 active:bg-zinc-200/80 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_12px_-2px_rgba(24,24,27,0.06)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,1),0_6px_16px_-3px_rgba(24,24,27,0.1)] transition-all duration-150 active:scale-[0.98] whitespace-nowrap cursor-pointer"
-              >
-                <svg class="w-3.5 h-3.5 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 5v14M5 12h14"/>
-                </svg>
-                <span>New Nudge</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- DAILY & WEEKLY NUDGES LIST -->
-          <div class="bg-white rounded-2xl border border-zinc-200/90 shadow-sm p-4 sm:p-5 space-y-3.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-sm font-bold text-zinc-900">Daily &amp; Weekly Nudges</h2>
-              <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-zinc-100/80 backdrop-blur-md border border-zinc-200/60">
-                <button onclick="setNudgesFilter('all')" id="nudge-filter-all" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/80 backdrop-blur-md text-zinc-900 shadow-sm transition-all cursor-pointer">All</button>
-                <button onclick="setNudgesFilter('daily')" id="nudge-filter-daily" class="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer">Daily</button>
-                <button onclick="setNudgesFilter('weekly')" id="nudge-filter-weekly" class="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer">Weekly</button>
-                <button onclick="setNudgesFilter('active')" id="nudge-filter-active" class="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer">Active</button>
-                <button onclick="setNudgesFilter('paused')" id="nudge-filter-paused" class="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer">Paused</button>
-              </div>
-            </div>
-
-            <!-- Repetitive Tasks Container -->
-            <div id="nudges-list-container" class="space-y-2.5">
-            </div>
-
-            <!-- Bottom "New nudge" row (starts /nudge in Chat) + Quick Presets -->
-            <div class="pt-2.5 border-t border-zinc-100 flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onclick="startNewNudgeInChat()"
-                class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-zinc-50/80 hover:bg-zinc-100/90 active:bg-zinc-200/80 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_12px_-2px_rgba(24,24,27,0.06)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,1),0_6px_16px_-3px_rgba(24,24,27,0.1)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
-              >
-                <svg class="w-3.5 h-3.5 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 5v14M5 12h14"/>
-                </svg>
-                <span>New nudge</span>
-                <span class="font-mono text-[11px] font-semibold text-[#ff477e] bg-white/80 border border-zinc-200/80 px-1.5 py-0.5 rounded-md">/nudge</span>
-              </button>
-
-              <div class="flex flex-wrap items-center gap-1.5">
-                <button onclick="quickCreatePresetNudge('morning', 'Open Blinkit and check the current price and availability of Amul Taaza 500ml milk and daily essentials, and let me know if any discounts are live.', '08:30', 'Daily Routine', 'daily')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-zinc-50/80 hover:bg-zinc-100/90 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.05)] transition-all duration-150 active:scale-[0.98] cursor-pointer">
-                  <span class="text-zinc-400">+</span>
-                  <span class="font-mono font-semibold text-[#ff477e]">/morning</span>
-                  <span class="text-zinc-500 font-normal">(08:30)</span>
-                </button>
-                <button onclick="quickCreatePresetNudge('weekly-irctc', 'Every Friday morning, check official IRCTC weekend train availability and active PNR status updates from my recent travel queries.', '10:00', 'Travel & IRCTC', 'weekly', [5])" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-zinc-50/80 hover:bg-zinc-100/90 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.05)] transition-all duration-150 active:scale-[0.98] cursor-pointer">
-                  <span class="text-zinc-400">+</span>
-                  <span class="font-mono font-semibold text-[#ff477e]">/weekly-irctc</span>
-                  <span class="text-zinc-500 font-normal">(Fri 10:00)</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- NUDGE SCHEDULE (LIST ONLY — CREATION HANDLED IN MODAL) -->
-          <div class="bg-white rounded-2xl border border-zinc-200/90 shadow-sm p-4 sm:p-5 space-y-3.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <h2 class="text-sm font-bold text-zinc-900">Nudge Schedule</h2>
-                <span class="px-2 py-0.5 text-[11px] font-medium rounded-md bg-zinc-100/90 text-zinc-600 border border-zinc-200/80">Fixed Time · Expires When Done</span>
-                <span id="kairos-active-count-pill" class="text-xs font-mono text-zinc-400">0 active</span>
-              </div>
               <button
                 type="button"
                 onclick="openNudgeModal(null, 'one_time')"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-zinc-50/80 hover:bg-zinc-100/90 active:bg-zinc-200/80 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_12px_-2px_rgba(24,24,27,0.06)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,1),0_6px_16px_-3px_rgba(24,24,27,0.1)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-white hover:bg-zinc-50 active:bg-zinc-100 text-zinc-800 border border-zinc-200/90 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <svg class="w-3.5 h-3.5 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg class="w-3.5 h-3.5 text-zinc-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
                   <line x1="16" y1="2" x2="16" y2="6"/>
                   <line x1="8" y1="2" x2="8" y2="6"/>
                   <line x1="3" y1="10" x2="21" y2="10"/>
                 </svg>
-                <span>Schedule Nudge</span>
+                <span>Schedule once</span>
+              </button>
+              <button
+                type="button"
+                onclick="openNudgeModal()"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#1E75A6] hover:bg-[#18608A] active:bg-[#134E70] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 5v14M5 12h14"/>
+                </svg>
+                <span>New nudge</span>
               </button>
             </div>
+          </div>
 
-            <!-- Active Nudge Schedule List -->
-            <div id="kairos-active-list-container" class="space-y-2">
+          <!-- Quick Natural Routine Bar + Try Presets -->
+          <div class="space-y-3">
+            <form
+              onsubmit="handleQuickRoutineInputSubmit(event)"
+              class="w-full rounded-full bg-white border border-zinc-200/90 shadow-[0_2px_10px_rgba(24,24,27,0.03)] focus-within:border-zinc-300 focus-within:shadow-[0_4px_16px_rgba(24,24,27,0.06)] pl-4 pr-2 py-1.5 flex items-center gap-3 transition-all"
+            >
+              <svg class="w-4 h-4 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <polyline points="12 7 12 12 15.5 14"/>
+              </svg>
+              <input
+                type="text"
+                id="nudges-quick-routine-input"
+                placeholder='Describe a routine — &ldquo;Every Friday 10 AM, check IRCTC Tatkal for Patna&rdquo;'
+                class="flex-1 min-w-0 bg-transparent text-[13.5px] text-zinc-900 placeholder-zinc-400 focus:outline-none py-1"
+                autocomplete="off"
+              />
+              <button
+                type="submit"
+                id="nudges-quick-routine-submit"
+                title="Create nudge from description"
+                aria-label="Create routine"
+                class="w-8 h-8 rounded-full bg-zinc-950 hover:bg-zinc-800 active:scale-95 text-white flex items-center justify-center shrink-0 transition-all cursor-pointer"
+              >
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 19V5M5 12l7-7 7 7"/>
+                </svg>
+              </button>
+            </form>
+
+            <!-- Quick Preset Try Chips -->
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="text-zinc-400 font-medium mr-0.5">Try</span>
+              <button
+                type="button"
+                onclick="quickCreatePresetNudge('Morning Blinkit check', 'Open Blinkit and check the current price and availability of Amul Taaza 500ml milk and daily essentials, and confirm delivery slot.', '08:30', 'Daily Routine', 'daily')"
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-100/90 hover:bg-zinc-200/80 text-zinc-800 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span class="font-mono font-medium text-zinc-900">/morning</span>
+                <span class="text-zinc-500 tabular-nums">08:30</span>
+              </button>
+              <button
+                type="button"
+                onclick="quickCreatePresetNudge('Weekly IRCTC Tatkal', 'Every Friday morning, check official IRCTC train availability and active PNR status updates from my recent travel queries.', '10:00', 'Travel & IRCTC', 'weekly', [5])"
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-100/90 hover:bg-zinc-200/80 text-zinc-800 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span class="font-mono font-medium text-zinc-900">/weekly-irctc</span>
+                <span class="text-zinc-500 tabular-nums">Fri 10:00</span>
+              </button>
+              <button
+                type="button"
+                onclick="quickCreatePresetNudge('Monthly bill check', 'Check my upcoming electricity, mobile postpaid, and broadband bills from saved portals and summarize amounts due.', '09:00', 'Finance & Bills', 'daily')"
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-100/90 hover:bg-zinc-200/80 text-zinc-800 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span class="font-mono font-medium text-zinc-900">/bill</span>
+                <span class="text-zinc-500">Monthly</span>
+              </button>
             </div>
           </div>
 
-          <!-- COMPLETED NUDGE SCHEDULES (SEPARATE SECTION FOR COMPLETED FIXED-TIME TASKS) -->
-          <div class="bg-white rounded-2xl border border-zinc-200/90 shadow-sm p-4 sm:p-5 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <h2 class="text-sm font-bold text-zinc-900">Completed Nudge Schedules</h2>
-                <span class="px-2 py-0.5 text-[11px] font-medium rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Completed</span>
-              </div>
-              <span id="kairos-completed-count-pill" class="text-xs font-mono text-zinc-400">0 completed</span>
-            </div>
-
-            <div id="kairos-completed-list-container" class="space-y-2">
-            </div>
-          </div>
-
-          <!-- PROACTIVE 3x/DAY ENGINE CARD (COMPACT & CLEAN) -->
-          <div class="bg-white rounded-2xl border border-zinc-200/90 shadow-sm p-4 sm:p-5 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="space-y-0.5">
-                <div class="flex items-center gap-2">
-                  <h2 class="text-sm font-bold text-zinc-900">Proactive Check-Ins (3× Daily)</h2>
-                  <span id="proactive-status-pill" class="px-2 py-0.5 text-[11px] font-medium rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Active · 3× Daily</span>
+          <!-- 2-Column Main Content + Right Schedule Rail -->
+          <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start pt-1">
+            <!-- Left Main Column: Filter Tabs + Unified List Card -->
+            <div class="min-w-0 space-y-4">
+              <!-- Toolbar Row -->
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <!-- Primary View Tabs (Routines / Scheduled / Completed) -->
+                <div class="inline-flex items-center p-1 rounded-full bg-zinc-100/90">
+                  <button
+                    type="button"
+                    onclick="setNudgesViewMode('routines')"
+                    id="nudges-tab-routines"
+                    class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <span>Routines</span>
+                    <span id="nudges-tab-count-routines" class="text-zinc-400 font-normal tabular-nums">0</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="setNudgesViewMode('scheduled')"
+                    id="nudges-tab-scheduled"
+                    class="px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <span>Scheduled</span>
+                    <span id="nudges-tab-count-scheduled" class="text-zinc-400 font-normal tabular-nums">0</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="setNudgesViewMode('completed')"
+                    id="nudges-tab-completed"
+                    class="px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <span>Completed</span>
+                    <span id="nudges-tab-count-completed" class="text-zinc-400 font-normal tabular-nums">0</span>
+                  </button>
                 </div>
-                <p class="text-xs text-zinc-500">
-                  When you're idle, Windface checks your Vault, Memory, Connected Apps &amp; Logins 3 times a day and messages you if something needs attention.
-                </p>
+
+                <!-- Secondary Cadence Sub-filters -->
+                <div id="nudges-frequency-filters" class="flex items-center gap-1 text-xs">
+                  <button type="button" onclick="setNudgesFilter('all')" id="nudge-filter-all" class="px-3 py-1 rounded-full text-xs font-semibold bg-white text-zinc-900 border border-zinc-200/90 shadow-2xs transition-all cursor-pointer">All</button>
+                  <button type="button" onclick="setNudgesFilter('daily')" id="nudge-filter-daily" class="px-2.5 py-1 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all cursor-pointer">Daily</button>
+                  <button type="button" onclick="setNudgesFilter('weekly')" id="nudge-filter-weekly" class="px-2.5 py-1 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all cursor-pointer">Weekly</button>
+                  <button type="button" onclick="setNudgesFilter('paused')" id="nudge-filter-paused" class="px-2.5 py-1 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all cursor-pointer">Paused</button>
+                </div>
               </div>
-              <div class="flex items-center gap-2 shrink-0">
+
+              <!-- Unified Nudges List Card -->
+              <div id="nudges-list-container" class="bg-white rounded-2xl border border-zinc-200/85 divide-y divide-zinc-100">
+              </div>
+            </div>
+
+            <!-- Right Rail: Up Next Today + Proactive Check-Ins -->
+            <div class="space-y-4">
+              <!-- Card 1: Up next today -->
+              <div class="rounded-2xl bg-[#F4F4F5]/75 border border-zinc-200/60 p-4 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-xs font-bold text-zinc-900">Up next today</h2>
+                  <span id="nudges-today-date-label" class="text-[11px] font-medium text-zinc-400 tabular-nums">Today</span>
+                </div>
+                <div id="nudges-up-next-timeline" class="relative pl-5 space-y-3.5">
+                </div>
+              </div>
+
+              <!-- Card 2: Proactive check-ins -->
+              <div class="rounded-2xl bg-white border border-zinc-200/85 p-4 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-[13px] font-bold text-zinc-900">Proactive check-ins</h2>
+                  <button
+                    type="button"
+                    onclick="toggleProactiveEngine()"
+                    id="proactive-toggle-switch"
+                    role="switch"
+                    aria-checked="true"
+                    title="Toggle Proactive Check-Ins"
+                    class="w-9 h-5 rounded-full bg-zinc-950 p-0.5 flex items-center justify-end transition-colors cursor-pointer shrink-0"
+                  >
+                    <span class="w-4 h-4 rounded-full bg-white shadow-xs transition-transform"></span>
+                  </button>
+                </div>
+                <p class="text-xs text-zinc-400 leading-relaxed">
+                  When you're idle, I look through your memory, connected apps and chats and ping you if something needs you.
+                </p>
+
+                <!-- 3 Daily Check-In Slots -->
+                <div class="space-y-2" id="proactive-slots-grid">
+                </div>
+
+                <!-- Check now Button -->
                 <button
+                  type="button"
                   onclick="triggerProactiveCheckNow('manual')"
                   id="nudges-trigger-proactive-btn"
-                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-zinc-50/80 hover:bg-zinc-100/90 active:bg-zinc-200/80 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_12px_-2px_rgba(24,24,27,0.06)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
+                  class="w-full py-2 px-3 rounded-xl bg-white hover:bg-zinc-50 active:bg-zinc-100 border border-zinc-200/90 text-xs font-semibold text-zinc-900 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                 >
-                  <svg class="w-3.5 h-3.5 text-[#ff477e]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg class="w-3.5 h-3.5 text-[#ff477e]" viewBox="0 0 24 24" fill="currentColor">
                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
                   </svg>
                   <span>Check now</span>
                 </button>
-                <button
-                  onclick="toggleProactiveEngine()"
-                  id="proactive-toggle-btn"
-                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/55 hover:bg-zinc-100/85 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_12px_-2px_rgba(24,24,27,0.06)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
-                >
-                  Pause
-                </button>
+
+                <!-- Optional Recent Proactive Logs -->
+                <div id="proactive-logs-list" class="space-y-2 empty:hidden pt-1 border-t border-zinc-100">
+                </div>
               </div>
-            </div>
-
-            <!-- 3 Daily Check-In Slots -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="proactive-slots-grid">
-            </div>
-
-            <!-- Recent Proactive Messages Sent -->
-            <div id="proactive-logs-list" class="space-y-2">
             </div>
           </div>
         </div>
@@ -1405,221 +1701,285 @@ export function renderWindfaceDashboardHtml(): string {
   </div>
 
   <!-- MODAL: CREATE / EDIT NUDGE -->
-  <div id="nudge-modal" onclick="if(event.target===this) closeNudgeModal()" class="hidden fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div class="bg-white/95 backdrop-blur-2xl border border-white/80 ring-1 ring-zinc-900/10 shadow-2xl rounded-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
-      <div class="flex items-center justify-between border-b border-zinc-200/80 pb-3">
-        <h2 id="nudge-modal-title" class="text-base sm:text-lg font-bold text-zinc-900">New Nudge</h2>
-        <button type="button" onclick="closeNudgeModal()" class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-zinc-50/80 hover:bg-zinc-100/90 backdrop-blur-xl border border-zinc-200/80 ring-1 ring-inset ring-white/85 text-zinc-600 hover:text-zinc-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.06)] transition-all cursor-pointer" aria-label="Close">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="M6 6l12 12M6 18L18 6"/>
+  <div id="nudge-modal" onclick="if(event.target===this) closeNudgeModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/35 backdrop-blur-sm">
+    <div class="bg-white rounded-[24px] border border-zinc-200/80 shadow-[0_24px_64px_rgba(0,0,0,0.14)] max-w-[560px] w-full overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
+      <!-- Modal Header -->
+      <div class="px-6 py-5 border-b border-zinc-100 flex items-start justify-between gap-4 bg-white shrink-0">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-10 h-10 rounded-[14px] bg-zinc-950 text-white flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/>
+              <polyline points="12 7 12 12 15.5 14"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h2 id="nudge-modal-title" class="text-[16px] font-semibold text-zinc-950 tracking-tight leading-snug truncate">New nudge</h2>
+            <p id="nudge-modal-subtitle" class="text-xs text-zinc-500 mt-0.5 leading-snug">Automate a recurring routine or schedule a one-time task.</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="closeNudgeModal()"
+          aria-label="Close modal"
+          class="w-8 h-8 rounded-full bg-white hover:bg-zinc-100 border border-zinc-200/80 flex items-center justify-center text-zinc-500 hover:text-zinc-900 transition-colors shrink-0 cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
+            <path d="M6 6L18 18M6 18L18 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
           </svg>
         </button>
       </div>
-      <form onsubmit="handleSaveNudgeModal(event)" class="space-y-4">
+
+      <!-- Modal Form -->
+      <form onsubmit="handleSaveNudgeModal(event)" class="flex flex-col min-h-0 flex-1">
         <input type="hidden" id="nudge-form-id" />
         <input type="hidden" id="nudge-form-type" value="recurring" />
 
-        <!-- Mode Switcher: Daily/Weekly vs Nudge Schedule -->
-        <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100/80 backdrop-blur-md border border-zinc-200/60">
-          <button
-            type="button"
-            id="nudge-mode-tab-recurring"
-            onclick="setNudgeModalType('recurring')"
-            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/80 backdrop-blur-md text-zinc-900 shadow-sm transition-all cursor-pointer"
-          >
-            Daily / Weekly Nudge
-          </button>
-          <button
-            type="button"
-            id="nudge-mode-tab-onetime"
-            onclick="setNudgeModalType('one_time')"
-            class="px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer"
-          >
-            Nudge Schedule (Fixed Time)
-          </button>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-zinc-700 mb-1">Task Title</label>
-          <input type="text" id="nudge-form-title" required placeholder="e.g. Check Blinkit Milk Price &amp; Discounts" class="w-full px-3.5 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:bg-white focus:border-zinc-400" />
-        </div>
-        <div>
-          <label id="nudge-form-instruction-label" class="block text-xs font-semibold text-zinc-700 mb-1">Instructions for Windface</label>
-          <textarea id="nudge-form-instruction" rows="3" required placeholder="Describe the task you want Windface to perform..." class="w-full px-3.5 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:bg-white focus:border-zinc-400"></textarea>
-        </div>
-
-        <!-- RECURRING CADENCE FIELDS -->
-        <div id="nudge-recurring-fields" class="space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-zinc-700 mb-1">Frequency</label>
-              <select id="nudge-form-frequency" onchange="handleNudgeFrequencyChange()" class="w-full px-3 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:bg-white focus:border-zinc-400">
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="weekdays">Weekdays (Mon–Fri)</option>
-                <option value="3x_daily">3× A Day</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-zinc-700 mb-1">Category</label>
-              <input type="text" id="nudge-form-category" value="Daily Routine" placeholder="e.g. Shopping, Travel" class="w-full px-3 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:bg-white focus:border-zinc-400" />
-            </div>
-          </div>
-
-          <!-- Interactive Time Chooser Button + Analog Clock Dial + Quick Time Pills -->
-          <div class="p-3 rounded-xl bg-zinc-50/90 border border-zinc-200/80 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <label class="block text-xs font-semibold text-zinc-800">Time of Day (IST)</label>
-                <p class="text-[11px] text-zinc-500">Set any exact time on the interactive clock dial</p>
-              </div>
-              <div class="relative flex items-center gap-1.5">
-                <input type="hidden" id="nudge-form-recurring-clock" value="09:00" />
-                <button
-                  type="button"
-                  onclick="toggleNudgeRecurringClockPanel()"
-                  class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-zinc-100 text-zinc-900 border border-zinc-200/90 shadow-2xs transition-all duration-150 active:scale-[0.98] cursor-pointer"
-                >
-                  <svg class="w-4 h-4 text-[#ff477e]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"/>
-                    <polyline points="12 6 12 12 16 14"/>
-                  </svg>
-                  <span id="nudge-form-recurring-clock-label" class="font-mono font-bold">09:00 AM</span>
-                  <svg class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
-                </button>
-              </div>
-            </div>
-
-            <!-- Interactive Analog Dial Clock Panel for Recurring Nudge -->
-            <div id="nudge-recurring-clock-panel" class="hidden p-4 rounded-2xl bg-white border border-zinc-200/90 shadow-md space-y-3 select-none">
-              <div id="nudge-rec-analog-clock-mount"></div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-1.5">
-              <input type="text" id="nudge-form-times" value="09:00" oninput="handleRecurringTimesManualInput(this.value)" placeholder="09:00 or 09:00, 14:00, 20:00" class="flex-1 min-w-[140px] px-3 py-1.5 text-xs font-mono bg-white text-zinc-900 border border-zinc-200 rounded-lg focus:outline-none focus:border-zinc-400" />
-              <button type="button" onclick="applyModalRecurringClockTime('08:00')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium bg-white/75 hover:bg-zinc-100 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all cursor-pointer">08:00</button>
-              <button type="button" onclick="applyModalRecurringClockTime('08:30')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium bg-white/75 hover:bg-zinc-100 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all cursor-pointer">08:30</button>
-              <button type="button" onclick="applyModalRecurringClockTime('09:00')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium bg-white/75 hover:bg-zinc-100 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all cursor-pointer">09:00</button>
-              <button type="button" onclick="applyModalRecurringClockTime('14:00')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium bg-white/75 hover:bg-zinc-100 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all cursor-pointer">14:00</button>
-              <button type="button" onclick="applyModalRecurringClockTime('20:00')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium bg-white/75 hover:bg-zinc-100 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all cursor-pointer">20:00</button>
-              <button type="button" onclick="applyModalRecurringClockTime('21:00')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium bg-white/75 hover:bg-zinc-100 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all cursor-pointer">21:00</button>
-            </div>
-          </div>
-
-          <div id="nudge-weekly-days-wrap" class="hidden p-3 rounded-xl bg-zinc-50 border border-zinc-200/80 space-y-2">
-            <label class="block text-xs font-semibold text-zinc-700">Days of the week</label>
-            <div class="flex flex-wrap items-center gap-1.5" id="nudge-weekly-days-buttons">
-              <button type="button" data-day="0" onclick="toggleNudgeWeeklyDay(0)" class="nudge-day-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-zinc-200 bg-white text-zinc-600 cursor-pointer">Sun</button>
-              <button type="button" data-day="1" onclick="toggleNudgeWeeklyDay(1)" class="nudge-day-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-zinc-300 bg-zinc-200/70 text-zinc-900 cursor-pointer">Mon</button>
-              <button type="button" data-day="2" onclick="toggleNudgeWeeklyDay(2)" class="nudge-day-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-zinc-200 bg-white text-zinc-600 cursor-pointer">Tue</button>
-              <button type="button" data-day="3" onclick="toggleNudgeWeeklyDay(3)" class="nudge-day-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-zinc-200 bg-white text-zinc-600 cursor-pointer">Wed</button>
-              <button type="button" data-day="4" onclick="toggleNudgeWeeklyDay(4)" class="nudge-day-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-zinc-200 bg-white text-zinc-600 cursor-pointer">Thu</button>
-              <button type="button" data-day="5" onclick="toggleNudgeWeeklyDay(5)" class="nudge-day-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-zinc-200 bg-white text-zinc-600 cursor-pointer">Fri</button>
-              <button type="button" data-day="6" onclick="toggleNudgeWeeklyDay(6)" class="nudge-day-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-zinc-200 bg-white text-zinc-600 cursor-pointer">Sat</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- ONE-TIME FIXED NUDGE SCHEDULE FIELDS (INTERACTIVE DATE & ANALOG CLOCK CHOOSER) -->
-        <div id="nudge-onetime-fields" class="hidden p-3.5 rounded-xl bg-zinc-50/90 border border-zinc-200/80 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <label class="block text-xs font-semibold text-zinc-800">Choose Schedule Date &amp; Time</label>
-              <p class="text-[11px] text-zinc-500">Pick a date on the calendar and set any exact time on the clock dial</p>
-            </div>
-          </div>
-
-          <input type="hidden" id="nudge-form-date-picker" />
-          <input type="hidden" id="nudge-form-time-picker" value="21:00" />
-
-          <!-- Interactive Choose Date & Choose Time Buttons -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div class="relative">
-              <button
-                type="button"
-                onclick="toggleNudgeOneTimeDatePanel()"
-                class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white hover:bg-zinc-100 text-zinc-800 hover:text-zinc-950 border border-zinc-200/90 shadow-2xs transition-all duration-150 active:scale-[0.99] cursor-pointer"
-              >
-                <span class="inline-flex items-center gap-2">
-                  <svg class="w-4 h-4 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                    <line x1="16" y1="2" x2="16" y2="6"/>
-                    <line x1="8" y1="2" x2="8" y2="6"/>
-                    <line x1="3" y1="10" x2="21" y2="10"/>
-                  </svg>
-                  <span id="nudge-form-date-btn-label" class="font-bold">Choose Date</span>
-                </span>
-                <span class="text-[11px] font-mono text-zinc-500">Calendar ▾</span>
-              </button>
-            </div>
-
-            <div class="relative">
-              <button
-                type="button"
-                onclick="toggleNudgeOneTimeTimePanel()"
-                class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white hover:bg-zinc-100 text-zinc-800 hover:text-zinc-950 border border-zinc-200/90 shadow-2xs transition-all duration-150 active:scale-[0.99] cursor-pointer"
-              >
-                <span class="inline-flex items-center gap-2">
-                  <svg class="w-4 h-4 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"/>
-                    <polyline points="12 6 12 12 16 14"/>
-                  </svg>
-                  <span id="nudge-form-time-btn-label" class="font-mono font-bold">09:00 PM</span>
-                </span>
-                <span class="text-[11px] font-mono text-zinc-500">Clock ▾</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Inline Interactive Calendar Panel for One-Time Date -->
-          <div id="nudge-onetime-date-panel" class="hidden p-3.5 rounded-2xl bg-white border border-zinc-200/90 shadow-md space-y-2.5 select-none">
-            <div class="flex items-center justify-between">
-              <button type="button" onclick="shiftNudgeCalendarMonth(-1)" class="w-7 h-7 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center font-bold text-xs cursor-pointer">‹</button>
-              <span id="nudge-calendar-month-label" class="text-xs font-bold text-zinc-900">November 2026</span>
-              <button type="button" onclick="shiftNudgeCalendarMonth(1)" class="w-7 h-7 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center font-bold text-xs cursor-pointer">›</button>
-            </div>
-            <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-zinc-400">
-              <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
-            </div>
-            <div id="nudge-calendar-days-grid" class="grid grid-cols-7 gap-1 text-center"></div>
-            <div class="flex items-center justify-between pt-1.5 border-t border-zinc-100">
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="selectRelativeNudgeDate(0)" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-700 cursor-pointer">Today</button>
-                <button type="button" onclick="selectRelativeNudgeDate(1)" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-700 cursor-pointer">Tomorrow</button>
-                <button type="button" onclick="selectRelativeNudgeDate(7)" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-700 cursor-pointer">+7 Days</button>
-              </div>
-              <button type="button" onclick="toggleNudgeOneTimeDatePanel(false)" class="px-3 py-1 rounded-lg text-xs font-semibold bg-[#ff477e] text-white hover:bg-[#e6396d] cursor-pointer">Done</button>
-            </div>
-          </div>
-
-          <!-- Inline Interactive Analog Clock Panel for One-Time Time -->
-          <div id="nudge-onetime-time-panel" class="hidden p-4 rounded-2xl bg-white border border-zinc-200/90 shadow-md space-y-3 select-none">
-            <div id="nudge-one-analog-clock-mount"></div>
-          </div>
-
-          <!-- Quick Preset Date/Time Buttons -->
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-medium text-zinc-500">Quick pick:</span>
-            <button type="button" onclick="applyModalQuickSchedulePreset('2 November at 9pm', '2026-11-02', '21:00')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium bg-white/75 hover:bg-zinc-100 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all cursor-pointer">2 Nov · 9:00 PM</button>
-            <button type="button" onclick="applyModalQuickSchedulePreset('15 November at 10am', '2026-11-15', '10:00')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium bg-white/75 hover:bg-zinc-100 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all cursor-pointer">15 Nov · 10:00 AM</button>
-            <button type="button" onclick="applyModalQuickSchedulePreset('5 December at 8pm', '2026-12-05', '20:00')" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium bg-white/75 hover:bg-zinc-100 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all cursor-pointer">5 Dec · 8:00 PM</button>
-          </div>
-
+        <div class="p-6 space-y-5 overflow-y-auto flex-1">
+          <!-- SCHEDULE TYPE -->
           <div>
-            <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Scheduled Date &amp; Time Summary (or type naturally)</label>
-            <input
-              type="text"
-              id="nudge-form-natural-schedule"
-              placeholder="e.g. 2 November at 9pm"
-              class="w-full px-3.5 py-2 text-xs sm:text-sm font-mono bg-white text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-zinc-400"
-            />
-            <input type="hidden" id="nudge-form-scheduled-at" />
+            <div class="text-[11px] font-semibold tracking-[0.06em] text-zinc-400 uppercase mb-2.5">Schedule type</div>
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#F4F4F5]">
+              <button
+                type="button"
+                id="nudge-mode-tab-recurring"
+                onclick="setNudgeModalType('recurring')"
+                class="px-3.5 py-2 rounded-full text-xs font-semibold bg-white text-zinc-950 shadow-xs transition-all cursor-pointer"
+              >
+                Daily / Weekly routine
+              </button>
+              <button
+                type="button"
+                id="nudge-mode-tab-onetime"
+                onclick="setNudgeModalType('one_time')"
+                class="px-3.5 py-2 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all cursor-pointer"
+              >
+                One-time schedule
+              </button>
+            </div>
+          </div>
+
+          <!-- TASK DETAILS -->
+          <div>
+            <div class="text-[11px] font-semibold tracking-[0.06em] text-zinc-400 uppercase mb-2.5">Task details</div>
+            <div class="flex items-end gap-3.5">
+              <div id="nudge-form-icon-preview" title="Auto-matched icon from Integrations, Connections & activities" class="w-14 h-14 rounded-2xl bg-[#FDF2F8] text-[#ff477e] flex items-center justify-center shrink-0 transition-all">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <label for="nudge-form-title" class="block text-xs font-medium text-zinc-800 mb-1.5">Task title <span class="text-rose-500">*</span></label>
+                <input type="text" id="nudge-form-title" required oninput="updateNudgeModalIconPreview()" placeholder="e.g. Blinkit Price Check, Slack Digest, Morning Jogging" class="w-full px-3.5 h-10 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors" />
+              </div>
+            </div>
+
+            <div class="mt-3.5">
+              <label id="nudge-form-instruction-label" for="nudge-form-instruction" class="block text-xs font-medium text-zinc-800 mb-1.5">Instructions for Windface <span class="text-rose-500">*</span></label>
+              <textarea id="nudge-form-instruction" rows="3" required oninput="updateNudgeModalIconPreview()" placeholder="Describe the task you want Windface to perform..." class="w-full px-3.5 py-2.5 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors resize-none leading-relaxed"></textarea>
+            </div>
+          </div>
+
+          <!-- RECURRING CADENCE FIELDS -->
+          <div id="nudge-recurring-fields" class="space-y-4">
+            <div>
+              <div class="text-[11px] font-semibold tracking-[0.06em] text-zinc-400 uppercase mb-2.5">Cadence &amp; category</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label for="nudge-form-frequency" class="block text-xs font-medium text-zinc-800 mb-1.5">Frequency</label>
+                  <div class="relative">
+                    <select id="nudge-form-frequency" onchange="handleNudgeFrequencyChange()" class="w-full appearance-none px-3.5 pr-9 h-10 text-[13.5px] bg-white text-zinc-900 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors cursor-pointer">
+                      <option value="daily">Daily</option>
+                      <option value="weekly">Weekly</option>
+                      <option value="weekdays">Weekdays (Mon–Fri)</option>
+                      <option value="3x_daily">3× A Day</option>
+                    </select>
+                    <svg class="w-4 h-4 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m6 9 6 6 6-6"/>
+                    </svg>
+                  </div>
+                </div>
+                <div>
+                  <label for="nudge-form-category" class="block text-xs font-medium text-zinc-800 mb-1.5">Category</label>
+                  <input type="text" id="nudge-form-category" value="Daily Routine" placeholder="e.g. Shopping, Travel, Fitness" class="w-full px-3.5 h-10 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive Time Chooser Card -->
+            <div class="rounded-2xl border border-zinc-200/80 bg-zinc-50/50 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <label class="block text-[13px] font-semibold text-zinc-950 leading-snug">Time of day (IST)</label>
+                  <p class="text-xs text-zinc-500 mt-0.5 leading-snug">Set an exact time on the clock dial or pick a quick slot.</p>
+                </div>
+                <div class="relative flex items-center gap-1.5">
+                  <input type="hidden" id="nudge-form-recurring-clock" value="09:00" />
+                  <button
+                    type="button"
+                    onclick="toggleNudgeRecurringClockPanel()"
+                    class="inline-flex items-center gap-2 px-3.5 h-9 rounded-xl text-xs font-semibold bg-white hover:bg-zinc-50 text-zinc-900 border border-zinc-200/90 transition-colors cursor-pointer"
+                  >
+                    <svg class="w-3.5 h-3.5 text-zinc-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"/>
+                      <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    <span id="nudge-form-recurring-clock-label" class="font-mono font-semibold">09:00 AM</span>
+                    <svg class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Interactive Analog Dial Clock Panel for Recurring Nudge -->
+              <div id="nudge-recurring-clock-panel" class="hidden p-4 rounded-2xl bg-white border border-zinc-200/90 shadow-sm space-y-3 select-none">
+                <div id="nudge-rec-analog-clock-mount"></div>
+              </div>
+
+              <div class="space-y-2">
+                <input type="text" id="nudge-form-times" value="09:00" oninput="handleRecurringTimesManualInput(this.value)" placeholder="09:00 or 09:00, 14:00, 20:00" class="w-full px-3.5 h-9 text-xs font-mono bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors" />
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onclick="applyModalRecurringClockTime('08:00')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-white hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 transition-colors cursor-pointer">08:00</button>
+                  <button type="button" onclick="applyModalRecurringClockTime('08:30')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-white hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 transition-colors cursor-pointer">08:30</button>
+                  <button type="button" onclick="applyModalRecurringClockTime('09:00')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-white hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 transition-colors cursor-pointer">09:00</button>
+                  <button type="button" onclick="applyModalRecurringClockTime('14:00')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-white hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 transition-colors cursor-pointer">14:00</button>
+                  <button type="button" onclick="applyModalRecurringClockTime('20:00')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-white hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 transition-colors cursor-pointer">20:00</button>
+                  <button type="button" onclick="applyModalRecurringClockTime('21:00')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-white hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 transition-colors cursor-pointer">21:00</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="nudge-weekly-days-wrap" class="hidden rounded-2xl border border-zinc-200/80 bg-zinc-50/50 p-4 space-y-2.5">
+              <label class="block text-xs font-medium text-zinc-800">Days of the week</label>
+              <div class="flex flex-wrap items-center gap-1.5" id="nudge-weekly-days-buttons">
+                <button type="button" data-day="0" onclick="toggleNudgeWeeklyDay(0)" class="nudge-day-btn px-3 py-1.5 rounded-full text-xs font-medium border border-zinc-200/90 bg-white text-zinc-700 cursor-pointer">Sun</button>
+                <button type="button" data-day="1" onclick="toggleNudgeWeeklyDay(1)" class="nudge-day-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-zinc-950 bg-zinc-950 text-white cursor-pointer">Mon</button>
+                <button type="button" data-day="2" onclick="toggleNudgeWeeklyDay(2)" class="nudge-day-btn px-3 py-1.5 rounded-full text-xs font-medium border border-zinc-200/90 bg-white text-zinc-700 cursor-pointer">Tue</button>
+                <button type="button" data-day="3" onclick="toggleNudgeWeeklyDay(3)" class="nudge-day-btn px-3 py-1.5 rounded-full text-xs font-medium border border-zinc-200/90 bg-white text-zinc-700 cursor-pointer">Wed</button>
+                <button type="button" data-day="4" onclick="toggleNudgeWeeklyDay(4)" class="nudge-day-btn px-3 py-1.5 rounded-full text-xs font-medium border border-zinc-200/90 bg-white text-zinc-700 cursor-pointer">Thu</button>
+                <button type="button" data-day="5" onclick="toggleNudgeWeeklyDay(5)" class="nudge-day-btn px-3 py-1.5 rounded-full text-xs font-medium border border-zinc-200/90 bg-white text-zinc-700 cursor-pointer">Fri</button>
+                <button type="button" data-day="6" onclick="toggleNudgeWeeklyDay(6)" class="nudge-day-btn px-3 py-1.5 rounded-full text-xs font-medium border border-zinc-200/90 bg-white text-zinc-700 cursor-pointer">Sat</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ONE-TIME FIXED NUDGE SCHEDULE FIELDS -->
+          <div id="nudge-onetime-fields" class="hidden space-y-3">
+            <div class="text-[11px] font-semibold tracking-[0.06em] text-zinc-400 uppercase">Date &amp; time</div>
+            <div class="rounded-2xl border border-zinc-200/80 bg-zinc-50/50 p-4 space-y-3.5">
+              <div>
+                <div class="text-[13px] font-semibold text-zinc-950 leading-snug">Choose schedule date &amp; time</div>
+                <p class="text-xs text-zinc-500 mt-0.5 leading-snug">Pick a date on the calendar and set an exact time on the clock dial.</p>
+              </div>
+
+              <input type="hidden" id="nudge-form-date-picker" />
+              <input type="hidden" id="nudge-form-time-picker" value="21:00" />
+
+              <!-- Interactive Choose Date & Choose Time Buttons -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="relative">
+                  <button
+                    type="button"
+                    onclick="toggleNudgeOneTimeDatePanel()"
+                    class="w-full h-10 flex items-center justify-between gap-2 px-3.5 rounded-xl text-xs font-semibold bg-white hover:bg-zinc-50 text-zinc-800 hover:text-zinc-950 border border-zinc-200/90 transition-colors cursor-pointer"
+                  >
+                    <span class="inline-flex items-center gap-2 min-w-0">
+                      <svg class="w-4 h-4 text-zinc-900 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                        <line x1="16" y1="2" x2="16" y2="6"/>
+                        <line x1="8" y1="2" x2="8" y2="6"/>
+                        <line x1="3" y1="10" x2="21" y2="10"/>
+                      </svg>
+                      <span id="nudge-form-date-btn-label" class="font-semibold truncate">Choose Date</span>
+                    </span>
+                    <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+
+                <div class="relative">
+                  <button
+                    type="button"
+                    onclick="toggleNudgeOneTimeTimePanel()"
+                    class="w-full h-10 flex items-center justify-between gap-2 px-3.5 rounded-xl text-xs font-semibold bg-white hover:bg-zinc-50 text-zinc-800 hover:text-zinc-950 border border-zinc-200/90 transition-colors cursor-pointer"
+                  >
+                    <span class="inline-flex items-center gap-2 min-w-0">
+                      <svg class="w-4 h-4 text-zinc-900 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <polyline points="12 6 12 12 16 14"/>
+                      </svg>
+                      <span id="nudge-form-time-btn-label" class="font-mono font-semibold truncate">09:00 PM</span>
+                    </span>
+                    <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Inline Interactive Calendar Panel for One-Time Date -->
+              <div id="nudge-onetime-date-panel" class="hidden p-3.5 rounded-2xl bg-white border border-zinc-200/90 shadow-sm space-y-2.5 select-none">
+                <div class="flex items-center justify-between">
+                  <button type="button" onclick="shiftNudgeCalendarMonth(-1)" class="w-7 h-7 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center font-bold text-xs cursor-pointer">‹</button>
+                  <span id="nudge-calendar-month-label" class="text-xs font-semibold text-zinc-950">November 2026</span>
+                  <button type="button" onclick="shiftNudgeCalendarMonth(1)" class="w-7 h-7 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center font-bold text-xs cursor-pointer">›</button>
+                </div>
+                <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-zinc-400">
+                  <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+                </div>
+                <div id="nudge-calendar-days-grid" class="grid grid-cols-7 gap-1 text-center"></div>
+                <div class="flex items-center justify-between pt-2 border-t border-zinc-100">
+                  <div class="flex items-center gap-1">
+                    <button type="button" onclick="selectRelativeNudgeDate(0)" class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-100 hover:bg-zinc-200 text-zinc-700 cursor-pointer">Today</button>
+                    <button type="button" onclick="selectRelativeNudgeDate(1)" class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-100 hover:bg-zinc-200 text-zinc-700 cursor-pointer">Tomorrow</button>
+                    <button type="button" onclick="selectRelativeNudgeDate(7)" class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-100 hover:bg-zinc-200 text-zinc-700 cursor-pointer">+7 Days</button>
+                  </div>
+                  <button type="button" onclick="toggleNudgeOneTimeDatePanel(false)" class="px-3 py-1 rounded-full text-xs font-semibold bg-zinc-950 text-white hover:bg-zinc-800 cursor-pointer">Done</button>
+                </div>
+              </div>
+
+              <!-- Inline Interactive Analog Clock Panel for One-Time Time -->
+              <div id="nudge-onetime-time-panel" class="hidden p-4 rounded-2xl bg-white border border-zinc-200/90 shadow-sm space-y-3 select-none">
+                <div id="nudge-one-analog-clock-mount"></div>
+              </div>
+
+              <!-- Quick Preset Date/Time Buttons -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-medium text-zinc-400 mr-0.5">Quick pick:</span>
+                <button type="button" onclick="applyModalQuickSchedulePreset('2 November at 9pm', '2026-11-02', '21:00')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-white hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 transition-colors cursor-pointer">2 Nov · 9:00 PM</button>
+                <button type="button" onclick="applyModalQuickSchedulePreset('15 November at 10am', '2026-11-15', '10:00')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-white hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 transition-colors cursor-pointer">15 Nov · 10:00 AM</button>
+                <button type="button" onclick="applyModalQuickSchedulePreset('5 December at 8pm', '2026-12-05', '20:00')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-white hover:bg-zinc-100 text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 transition-colors cursor-pointer">5 Dec · 8:00 PM</button>
+              </div>
+
+              <div>
+                <label for="nudge-form-natural-schedule" class="block text-xs font-medium text-zinc-800 mb-1.5">Scheduled summary (or type naturally)</label>
+                <input
+                  type="text"
+                  id="nudge-form-natural-schedule"
+                  placeholder="e.g. 2 November at 9pm"
+                  class="w-full px-3.5 h-10 text-[13.5px] bg-white text-zinc-900 placeholder-zinc-400 border border-zinc-200/90 rounded-xl focus:outline-none focus:border-zinc-900 transition-colors"
+                />
+                <input type="hidden" id="nudge-form-scheduled-at" />
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100">
-          <button type="button" onclick="closeNudgeModal()" class="inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-semibold bg-white/70 hover:bg-zinc-100 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/85 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_12px_-2px_rgba(24,24,27,0.06)] transition-all duration-150 active:scale-[0.98] cursor-pointer">Cancel</button>
-          <button type="submit" id="nudge-form-save-btn" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-50/90 hover:bg-zinc-100 active:bg-zinc-200/80 backdrop-blur-xl text-zinc-800 hover:text-zinc-950 border border-zinc-200/90 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_12px_-2px_rgba(24,24,27,0.07)] transition-all duration-150 active:scale-[0.98] cursor-pointer">Save Nudge</button>
+        <!-- Modal Footer -->
+        <div class="px-6 py-4 border-t border-zinc-100 bg-white flex items-center justify-between gap-3 shrink-0">
+          <span class="text-xs text-zinc-400"><span class="text-rose-500">*</span> Required</span>
+          <div class="flex items-center gap-2.5">
+            <button
+              type="button"
+              onclick="closeNudgeModal()"
+              class="px-4 h-9 rounded-full bg-white hover:bg-zinc-50 border border-zinc-200/90 text-xs font-semibold text-zinc-700 hover:text-zinc-950 transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              id="nudge-form-save-btn"
+              class="inline-flex items-center gap-2 px-5 h-9 rounded-full bg-zinc-950 hover:bg-zinc-800 active:scale-[0.98] text-xs font-semibold text-white transition-all cursor-pointer disabled:opacity-60"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              <span id="nudge-form-save-btn-text">Save nudge</span>
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -1627,92 +1987,6 @@ export function renderWindfaceDashboardHtml(): string {
 
   <!-- Mobile & Tablet Sidebar Backdrop Overlay -->
   <div id="mobile-sidebar-backdrop" onclick="closeMobileSidebar()" class="hidden fixed inset-0 z-40 bg-zinc-900/25 backdrop-blur-xs lg:hidden"></div>
-
-  <!-- MODAL: VAULT CARD FULL DETAILS INSPECTOR (OPENED WHEN CLICKING A VAULT CARD) -->
-  <div id="vault-detail-modal" onclick="if(event.target===this) closeVaultDetailModal()" class="hidden fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div id="vault-detail-modal-body" class="bg-white border border-zinc-200/90 shadow-2xl rounded-3xl max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-6 sm:p-8 space-y-6">
-    </div>
-  </div>
-
-  <!-- MODAL: CREATE / EDIT VAULT CARD -->
-  <div id="vault-modal" onclick="if(event.target===this) closeVaultModal()" class="hidden fixed inset-0 z-50 bg-zinc-900/35 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div class="bg-white/95 backdrop-blur-xl border border-zinc-200 shadow-2xl rounded-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6 space-y-4">
-      <div class="flex items-center justify-between border-b border-zinc-200/80 pb-3">
-        <h2 id="vault-modal-title" class="text-base sm:text-lg font-bold text-zinc-900">Create Vault Card</h2>
-        <button onclick="closeVaultModal()" class="glass-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-900">Close</button>
-      </div>
-      <form onsubmit="handleSaveVaultDoc(event)" class="space-y-3.5">
-        <input type="hidden" id="vault-doc-id" />
-        <div>
-          <label class="block text-xs font-semibold text-zinc-700 mb-1">Card Heading (Front Page Title)</label>
-          <input type="text" id="vault-doc-title" required placeholder="e.g. Primary Home Delivery Address or Aadhaar Card" class="w-full px-3.5 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-zinc-700 mb-1">Front-Page Description</label>
-          <textarea id="vault-doc-description" rows="2" required placeholder="Short summary shown on the front of the card..." class="w-full px-3.5 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]"></textarea>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-zinc-700 mb-1">Category</label>
-            <select id="vault-doc-category" class="w-full px-3 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]">
-              <option value="government_id">Government ID</option>
-              <option value="address">Address</option>
-              <option value="personal_info">Personal Info</option>
-              <option value="official_record">Official Record</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-zinc-700 mb-1">Record Type Label</label>
-            <input type="text" id="vault-doc-type" required placeholder="e.g. Residential Address, Aadhaar Card, PAN" class="w-full px-3 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-zinc-700 mb-1">Holder / Person Name (Optional)</label>
-            <input type="text" id="vault-doc-holder" placeholder="Full Name" class="w-full px-3 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-zinc-700 mb-1">Primary ID / PIN / Reference (Optional)</label>
-            <input type="text" id="vault-doc-number" placeholder="e.g. 4829 7310 9482 or PIN 844101" class="w-full px-3 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl tabular-nums focus:outline-none focus:border-[#ff477e]" />
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-zinc-700 mb-1">Issued By / Source (Optional)</label>
-            <input type="text" id="vault-doc-issuer" placeholder="e.g. UIDAI / Verified Address" class="w-full px-3 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-zinc-700 mb-1">Valid Until / Status</label>
-            <input type="text" id="vault-doc-valid" placeholder="e.g. Lifetime or Active" class="w-full px-3 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl tabular-nums focus:outline-none focus:border-[#ff477e]" />
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-zinc-700 mb-1">Structured Details (One "Key: Value" per line)</label>
-          <textarea id="vault-doc-fields" rows="4" placeholder="Flat / House: 42 Station Road&#10;City: Hajipur&#10;State: Bihar&#10;PIN Code: 844101&#10;Phone: +91 9876543210" class="w-full px-3 py-2 text-xs font-mono bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]"></textarea>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-zinc-700 mb-1">Additional Notes / Autofill Instructions (Optional)</label>
-          <textarea id="vault-doc-notes" rows="2" placeholder="Optional notes or autofill guidance..." class="w-full px-3 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]"></textarea>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-zinc-700 mb-1">Agent Autofill Permission</label>
-          <select id="vault-doc-permission" class="w-full px-3 py-2 text-sm bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#ff477e]">
-            <option value="allowed">Allow Agent Autofill Automatically</option>
-            <option value="ask_first">Ask Confirmation Before Using</option>
-            <option value="blocked">Blocked (Never Share with Agent)</option>
-          </select>
-        </div>
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-zinc-200/80">
-          <button type="button" onclick="closeVaultModal()" class="glass-btn px-4 py-2 text-xs font-semibold rounded-xl text-zinc-700">
-            Cancel
-          </button>
-          <button type="submit" class="glass-btn-primary px-5 py-2 text-xs font-semibold text-white rounded-xl">
-            Save Card to Database Vault
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
 
   <!-- MODAL: COMPOSIO OFFICIAL AUTH CONNECTION -->
   <div id="oauth-modal" onclick="if(event.target===this) closeOAuthModal()" class="hidden fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
@@ -1839,6 +2113,366 @@ export function renderWindfaceDashboardHtml(): string {
     </aside>
   </div>
 
+  <!-- PROFILE & SETTINGS MODAL (Memory & data, Agent preferences, Data & session, Profile) -->
+  <div
+    id="profile-settings-modal"
+    onclick="if(event.target===this) closeProfileSettingsModal()"
+    class="hidden fixed inset-0 z-50 bg-zinc-950/35 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
+  >
+    <div class="bg-white border border-zinc-200/90 shadow-[0_24px_70px_rgba(24,24,27,0.16)] rounded-2xl w-full max-w-[880px] h-[min(88dvh,680px)] flex flex-col sm:flex-row overflow-hidden">
+      <!-- Left Modal Navigation Rail -->
+      <div class="w-full sm:w-[228px] shrink-0 bg-[#FAF9F7] border-b sm:border-b-0 sm:border-r border-zinc-200/80 p-3 sm:p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2 px-1">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-full bg-[#FCE7F3] text-[#E60076] font-semibold text-xs flex items-center justify-center shrink-0">
+              AS
+            </div>
+            <div class="min-w-0">
+              <div class="text-[13px] font-semibold text-zinc-950 truncate leading-tight">Ashutosh Singh</div>
+              <div class="text-[11px] text-zinc-500 truncate">Workspace settings</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onclick="closeProfileSettingsModal()"
+            aria-label="Close modal"
+            class="sm:hidden w-8 h-8 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/60 flex items-center justify-center cursor-pointer shrink-0"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <nav class="flex sm:flex-col gap-1 overflow-x-auto sm:overflow-visible pb-0.5 sm:pb-0" aria-label="Profile Settings Navigation">
+          <button
+            type="button"
+            id="profile-nav-memory"
+            onclick="switchProfileModalTab('memory')"
+            class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-semibold glass-nav-active transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5a3 3 0 1 0-5.997.125a4 4 0 0 0-2.526 5.77a4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
+              <path d="M12 5a3 3 0 1 1 5.997.125a4 4 0 0 1 2.526 5.77a4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" />
+              <path d="M12 5v13" />
+            </svg>
+            <span>Memory &amp; data</span>
+          </button>
+
+          <button
+            type="button"
+            id="profile-nav-preferences"
+            onclick="switchProfileModalTab('preferences')"
+            class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium glass-nav-inactive transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="21" x2="14" y1="4" y2="4" />
+              <line x1="10" x2="3" y1="4" y2="4" />
+              <line x1="21" x2="12" y1="12" y2="12" />
+              <line x1="8" x2="3" y1="12" y2="12" />
+              <line x1="21" x2="16" y1="20" y2="20" />
+              <line x1="12" x2="3" y1="20" y2="20" />
+              <circle cx="12" cy="4" r="2" />
+              <circle cx="10" cy="12" r="2" />
+              <circle cx="14" cy="20" r="2" />
+            </svg>
+            <span>Agent preferences</span>
+          </button>
+
+          <button
+            type="button"
+            id="profile-nav-data"
+            onclick="switchProfileModalTab('data')"
+            class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium glass-nav-inactive transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="12" cy="5" rx="9" ry="3"/>
+              <path d="M3 5v14a9 3 0 0 0 18 0V5"/>
+              <path d="M3 12a9 3 0 0 0 18 0"/>
+            </svg>
+            <span>Data &amp; session</span>
+          </button>
+
+          <button
+            type="button"
+            id="profile-nav-profile"
+            onclick="switchProfileModalTab('profile')"
+            class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium glass-nav-inactive transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+            <span>Profile</span>
+          </button>
+        </nav>
+
+        <div class="hidden sm:block mt-auto pt-3 border-t border-zinc-200/70 px-1 text-[11px] text-zinc-400 leading-relaxed">
+          All memory and workspace data stays private to your workspace.
+        </div>
+      </div>
+
+      <!-- Right Modal Content Pane -->
+      <div class="flex-1 min-w-0 flex flex-col bg-white overflow-hidden">
+        <!-- Modal Top Bar -->
+        <div class="px-5 sm:px-7 py-4 border-b border-zinc-200/75 flex items-center justify-between gap-3 shrink-0 bg-white">
+          <div class="min-w-0">
+            <h2 id="profile-modal-pane-title" class="text-base sm:text-lg font-bold text-zinc-950 tracking-tight truncate">Memory &amp; data</h2>
+            <p id="profile-modal-pane-subtitle" class="text-xs text-zinc-500 truncate mt-0.5">Edit or clear everything Windface remembers across sessions.</p>
+          </div>
+          <button
+            type="button"
+            onclick="closeProfileSettingsModal()"
+            title="Close (Esc)"
+            aria-label="Close modal"
+            class="hidden sm:flex w-8 h-8 rounded-xl bg-white/80 hover:bg-zinc-100 border border-zinc-200/80 text-zinc-500 hover:text-zinc-900 items-center justify-center transition-colors cursor-pointer shrink-0"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Scrollable Tab Panels -->
+        <div class="flex-1 overflow-y-auto px-5 sm:px-7 py-5 sm:py-6">
+          <!-- TAB 1: MEMORY & DATA -->
+          <div id="profile-tab-memory" class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="space-y-0.5 min-w-0 flex-1">
+                <div class="flex items-center gap-2 text-xs">
+                  <span class="font-semibold text-zinc-900">Agent Memory</span>
+                  <span class="text-zinc-300" aria-hidden="true">·</span>
+                  <span id="memory-sync-status" class="font-medium text-emerald-700">Synced</span>
+                </div>
+                <p id="memory-updated-meta" class="text-xs text-zinc-500 tabular-nums truncate">
+                  Loaded from Database · 0 lines
+                </p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+                <button
+                  type="button"
+                  onclick="loadMemoryContext(true)"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-white hover:bg-zinc-50 border border-zinc-200/90 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <svg class="w-3.5 h-3.5 text-zinc-500" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 12C4 7.58 7.58 4 12 4C15.07 4 17.73 5.73 19.07 8.25M20 4V8.5H15.5M20 12C20 16.42 16.42 20 12 20C8.93 20 6.27 18.27 4.93 15.75M4 20V15.5H8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Sync</span>
+                </button>
+                <button
+                  type="button"
+                  id="memory-delete-btn"
+                  onclick="clearAgentMemoryFromUi()"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-red-200/80 bg-red-50/70 text-red-600 hover:bg-red-100 hover:text-red-700 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <span>Delete All</span>
+                </button>
+                <button
+                  type="button"
+                  id="memory-save-btn"
+                  onclick="saveAgentMemoryFromUi()"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-zinc-950 hover:bg-zinc-800 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <span>Save Memory</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-zinc-200/90 bg-zinc-50/40 focus-within:bg-white focus-within:border-zinc-400 focus-within:ring-2 focus-within:ring-zinc-900/5 transition-all overflow-hidden">
+              <textarea
+                id="agent-memory-editor"
+                rows="12"
+                oninput="handleMemoryEditorInput()"
+                placeholder="Agent memory is currently empty.&#10;&#10;Add your personal profile, delivery/residential addresses, phone numbers, or standing preferences for Windface here (e.g.&#10;• Personal profile: Full Name; Residential address: ...&#10;• Delivery address: ...&#10;• Prefer morning delivery slots)..."
+                class="w-full p-4 text-[13px] font-mono leading-relaxed bg-transparent text-zinc-900 placeholder-zinc-400 border-0 focus:outline-none resize-y min-h-[260px]"
+              ></textarea>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-xs text-zinc-500">
+              <span id="memory-char-counter" class="tabular-nums font-medium text-zinc-600 text-[11px]">0 characters · 0 lines</span>
+              <span class="text-[11px] text-zinc-400">Injected into Windface context on every task</span>
+            </div>
+          </div>
+
+          <!-- TAB 2: AGENT PREFERENCES -->
+          <div id="profile-tab-preferences" class="hidden divide-y divide-zinc-100">
+            <!-- Stealth Mode -->
+            <div class="py-4 first:pt-0 flex items-center justify-between gap-4">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-zinc-950">Stealth Mode</div>
+                <p class="text-xs text-zinc-500 mt-0.5 leading-relaxed">
+                  Ultra-cautious execution that strictly avoids risky actions, irreversible purchases, or deletions.
+                </p>
+              </div>
+              <button
+                type="button"
+                id="modal-pref-stealth-toggle"
+                role="switch"
+                aria-checked="false"
+                onclick="toggleStealthMode(event)"
+                class="w-10 h-6 rounded-full bg-zinc-200 flex items-center p-0.5 transition-colors shrink-0 cursor-pointer"
+              >
+                <span id="modal-pref-stealth-thumb" class="w-5 h-5 rounded-full bg-white shadow-xs transition-transform duration-150 translate-x-0"></span>
+              </button>
+            </div>
+
+            <!-- Voice Audio Replies -->
+            <div class="py-4 flex items-center justify-between gap-4">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-zinc-950">Voice audio replies</div>
+                <p class="text-xs text-zinc-500 mt-0.5 leading-relaxed">
+                  Read Windface replies out loud automatically when voice mode is enabled.
+                </p>
+              </div>
+              <button
+                type="button"
+                id="modal-pref-voice-toggle"
+                role="switch"
+                aria-checked="false"
+                onclick="toggleVoiceModeAudioResponse(event)"
+                class="w-10 h-6 rounded-full bg-zinc-200 flex items-center p-0.5 transition-colors shrink-0 cursor-pointer"
+              >
+                <span id="modal-pref-voice-thumb" class="w-5 h-5 rounded-full bg-white shadow-xs transition-transform duration-150 translate-x-0"></span>
+              </button>
+            </div>
+
+            <!-- Proactive Check-ins -->
+            <div class="py-4 flex items-center justify-between gap-4">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-zinc-950">Proactive check-ins</div>
+                <p class="text-xs text-zinc-500 mt-0.5 leading-relaxed">
+                  Let Windface review your Memory, Connected Apps, and Nudges at scheduled times when you are idle.
+                </p>
+              </div>
+              <button
+                type="button"
+                id="modal-pref-proactive-toggle"
+                role="switch"
+                aria-checked="true"
+                onclick="toggleProactiveEngine()"
+                class="w-10 h-6 rounded-full bg-zinc-950 flex items-center p-0.5 transition-colors shrink-0 cursor-pointer"
+              >
+                <span id="modal-pref-proactive-thumb" class="w-5 h-5 rounded-full bg-white shadow-xs transition-transform duration-150 translate-x-4"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- TAB 3: DATA & SESSION -->
+          <div id="profile-tab-data" class="hidden space-y-6">
+            <!-- Workspace Overview Strip -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onclick="closeProfileSettingsModal(); switchTab('control');"
+                class="p-3.5 rounded-xl bg-zinc-50/80 hover:bg-zinc-100/80 border border-zinc-200/80 text-left transition-colors cursor-pointer"
+              >
+                <div id="modal-stat-logins" class="text-lg font-bold text-zinc-950 tabular-nums">0</div>
+                <div class="text-xs text-zinc-500 mt-0.5">Saved logins</div>
+              </button>
+              <button
+                type="button"
+                onclick="closeProfileSettingsModal(); switchTab('chat');"
+                class="p-3.5 rounded-xl bg-zinc-50/80 hover:bg-zinc-100/80 border border-zinc-200/80 text-left transition-colors cursor-pointer"
+              >
+                <div id="modal-stat-tasks" class="text-lg font-bold text-zinc-950 tabular-nums">0</div>
+                <div class="text-xs text-zinc-500 mt-0.5">Chat tasks</div>
+              </button>
+              <button
+                type="button"
+                onclick="switchProfileModalTab('memory')"
+                class="p-3.5 rounded-xl bg-zinc-50/80 hover:bg-zinc-100/80 border border-zinc-200/80 text-left transition-colors cursor-pointer"
+              >
+                <div id="modal-stat-memory" class="text-lg font-bold text-zinc-950 tabular-nums">0</div>
+                <div class="text-xs text-zinc-500 mt-0.5">Memory lines</div>
+              </button>
+            </div>
+
+            <div class="divide-y divide-zinc-100 border-t border-zinc-100">
+              <div class="py-4 flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-zinc-950">Export Agent Memory</div>
+                  <p class="text-xs text-zinc-500 mt-0.5">Download your saved Windface memory directives as a plain text file.</p>
+                </div>
+                <button
+                  type="button"
+                  onclick="exportAgentMemoryFile()"
+                  class="px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:text-zinc-950 bg-white hover:bg-zinc-50 border border-zinc-200/90 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Download .txt
+                </button>
+              </div>
+
+              <div class="py-4 flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-zinc-950">Reset active session</div>
+                  <p class="text-xs text-zinc-500 mt-0.5">Clears the current agent runtime state without deleting your saved memory.</p>
+                </div>
+                <button
+                  type="button"
+                  onclick="sendResetCommand()"
+                  class="px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:text-zinc-950 bg-white hover:bg-zinc-50 border border-zinc-200/90 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Reset Session
+                </button>
+              </div>
+
+              <div class="py-4 flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-zinc-950">Delete all saved memory</div>
+                  <p class="text-xs text-zinc-500 mt-0.5">Permanently removes all custom memory directives stored for the agent.</p>
+                </div>
+                <button
+                  type="button"
+                  onclick="clearAgentMemoryFromUi()"
+                  class="px-3.5 py-2 text-xs font-semibold text-red-600 hover:text-red-700 bg-red-50/70 hover:bg-red-100 border border-red-200/80 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Delete Memory
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: PROFILE -->
+          <div id="profile-tab-profile" class="hidden space-y-6">
+            <div class="flex items-center gap-4 pb-5 border-b border-zinc-100">
+              <div class="w-14 h-14 rounded-full bg-[#FCE7F3] text-[#E60076] font-bold text-lg flex items-center justify-center shrink-0">
+                AS
+              </div>
+              <div class="min-w-0">
+                <div class="text-base font-bold text-zinc-950">Ashutosh Singh</div>
+                <div class="text-xs text-zinc-500 mt-0.5">Personal workspace · Single-user mode</div>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div class="text-xs font-semibold text-zinc-900">Keyboard shortcuts</div>
+              <div class="divide-y divide-zinc-100 border border-zinc-200/80 rounded-xl px-4">
+                <div class="py-2.5 flex items-center justify-between text-xs">
+                  <span class="text-zinc-600">Start a new chat</span>
+                  <kbd class="px-2 py-0.5 rounded-md bg-zinc-100 border border-zinc-200/80 font-mono text-[11px] text-zinc-700">⌘K</kbd>
+                </div>
+                <div class="py-2.5 flex items-center justify-between text-xs">
+                  <span class="text-zinc-600">Close active modal or panel</span>
+                  <kbd class="px-2 py-0.5 rounded-md bg-zinc-100 border border-zinc-200/80 font-mono text-[11px] text-zinc-700">Esc</kbd>
+                </div>
+                <div class="py-2.5 flex items-center justify-between text-xs">
+                  <span class="text-zinc-600">Send message</span>
+                  <kbd class="px-2 py-0.5 rounded-md bg-zinc-100 border border-zinc-200/80 font-mono text-[11px] text-zinc-700">Enter</kbd>
+                </div>
+                <div class="py-2.5 flex items-center justify-between text-xs">
+                  <span class="text-zinc-600">Insert new line in composer</span>
+                  <kbd class="px-2 py-0.5 rounded-md bg-zinc-100 border border-zinc-200/80 font-mono text-[11px] text-zinc-700">Shift + Enter</kbd>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- FULLSCREEN IMAGE LIGHTBOX MODAL -->
   <div
     id="image-viewer-modal"
@@ -1903,9 +2537,6 @@ export function renderWindfaceDashboardHtml(): string {
     let chatThreads = [];
     let inlineRenamingChatId = null;
     let activeThreadMenuId = null;
-    let vaultDocuments = [];
-    let currentVaultFilter = 'all';
-    let unmaskedVaultIds = new Set();
     let websiteLogins = [];
     let oauthIntegrations = [];
     let supabaseContext = { activeChatId: 0, users: [], messages: [] };
@@ -1916,6 +2547,11 @@ export function renderWindfaceDashboardHtml(): string {
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        const profileModal = document.getElementById('profile-settings-modal');
+        if (profileModal && !profileModal.classList.contains('hidden')) {
+          closeProfileSettingsModal();
+          return;
+        }
         const imgModal = document.getElementById('image-viewer-modal');
         if (imgModal && !imgModal.classList.contains('hidden')) {
           closeImageLightbox();
@@ -1958,6 +2594,10 @@ export function renderWindfaceDashboardHtml(): string {
         activeThreadMenuId = null;
         renderSidebarChatHistory();
       }
+      if (typeof openNudgeActionMenuId !== 'undefined' && openNudgeActionMenuId !== null && !e.target.closest('[data-nudge-menu]')) {
+        openNudgeActionMenuId = null;
+        renderNudgesPage();
+      }
     });
 
     function toggleMobileSidebar() {
@@ -1993,6 +2633,26 @@ export function renderWindfaceDashboardHtml(): string {
       if (backdrop) backdrop.classList.add('hidden');
     }
 
+    let isDesktopSidebarCollapsed = false;
+    function toggleDesktopSidebar() {
+      const sb = document.getElementById('app-sidebar');
+      const expandBtns = document.querySelectorAll('.desktop-sidebar-expand-btn');
+      if (!sb) return;
+      isDesktopSidebarCollapsed = !isDesktopSidebarCollapsed;
+      if (isDesktopSidebarCollapsed) {
+        sb.classList.add('lg:hidden');
+        expandBtns.forEach((btn) => {
+          btn.classList.add('hidden', 'lg:inline-flex');
+        });
+      } else {
+        sb.classList.remove('lg:hidden');
+        expandBtns.forEach((btn) => {
+          btn.classList.add('hidden');
+          btn.classList.remove('lg:inline-flex');
+        });
+      }
+    }
+
     function showToast(msg) {
       const banner = document.getElementById('toast-banner');
       const text = document.getElementById('toast-text');
@@ -2010,10 +2670,151 @@ export function renderWindfaceDashboardHtml(): string {
       if (banner) banner.classList.add('hidden');
     }
 
+    let activeProfileModalTab = 'memory';
+
+    function openProfileSettingsModal(initialTab = 'memory') {
+      closeMobileSidebar();
+      const modal = document.getElementById('profile-settings-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      switchProfileModalTab(initialTab || 'memory');
+      loadMemoryContext();
+      syncProfileModalPreferencesUI();
+      syncProfileModalDataStats();
+    }
+
+    function closeProfileSettingsModal() {
+      const modal = document.getElementById('profile-settings-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function switchProfileModalTab(tabName) {
+      const validTabs = ['memory', 'preferences', 'data', 'profile'];
+      const target = validTabs.includes(tabName) ? tabName : 'memory';
+      activeProfileModalTab = target;
+
+      const metaMap = {
+        memory: {
+          title: 'Memory & data',
+          subtitle: 'Edit or clear everything Windface remembers across sessions.',
+        },
+        preferences: {
+          title: 'Agent preferences',
+          subtitle: 'Control safety, voice responses, and scheduled check-ins.',
+        },
+        data: {
+          title: 'Data & session',
+          subtitle: 'Overview of workspace records, memory export, and session reset.',
+        },
+        profile: {
+          title: 'Profile',
+          subtitle: 'Workspace details and helpful keyboard shortcuts.',
+        },
+      };
+
+      const titleEl = document.getElementById('profile-modal-pane-title');
+      const subEl = document.getElementById('profile-modal-pane-subtitle');
+      if (titleEl) titleEl.textContent = metaMap[target].title;
+      if (subEl) subEl.textContent = metaMap[target].subtitle;
+
+      for (const t of validTabs) {
+        const panel = document.getElementById('profile-tab-' + t);
+        const navBtn = document.getElementById('profile-nav-' + t);
+        if (panel) {
+          if (t === target) panel.classList.remove('hidden');
+          else panel.classList.add('hidden');
+        }
+        if (navBtn) {
+          navBtn.className =
+            t === target
+              ? 'flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-semibold glass-nav-active transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+              : 'flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium glass-nav-inactive transition-colors whitespace-nowrap shrink-0 cursor-pointer';
+        }
+      }
+
+      if (target === 'memory') loadMemoryContext();
+      if (target === 'preferences') syncProfileModalPreferencesUI();
+      if (target === 'data') syncProfileModalDataStats();
+    }
+
+    function syncProfileModalPreferencesUI() {
+      const stealthOn = typeof isStealthModeEnabled === 'function' ? isStealthModeEnabled() : false;
+      const stealthBtn = document.getElementById('modal-pref-stealth-toggle');
+      const stealthThumb = document.getElementById('modal-pref-stealth-thumb');
+      if (stealthBtn && stealthThumb) {
+        stealthBtn.setAttribute('aria-checked', String(stealthOn));
+        stealthBtn.className = stealthOn
+          ? 'w-10 h-6 rounded-full bg-zinc-950 flex items-center p-0.5 transition-colors shrink-0 cursor-pointer'
+          : 'w-10 h-6 rounded-full bg-zinc-200 flex items-center p-0.5 transition-colors shrink-0 cursor-pointer';
+        stealthThumb.className = stealthOn
+          ? 'w-5 h-5 rounded-full bg-white shadow-xs transition-transform duration-150 translate-x-4'
+          : 'w-5 h-5 rounded-full bg-white shadow-xs transition-transform duration-150 translate-x-0';
+      }
+
+      const voiceOn = typeof isVoiceResponseEnabled === 'function' ? isVoiceResponseEnabled() : false;
+      const voiceBtn = document.getElementById('modal-pref-voice-toggle');
+      const voiceThumb = document.getElementById('modal-pref-voice-thumb');
+      if (voiceBtn && voiceThumb) {
+        voiceBtn.setAttribute('aria-checked', String(voiceOn));
+        voiceBtn.className = voiceOn
+          ? 'w-10 h-6 rounded-full bg-zinc-950 flex items-center p-0.5 transition-colors shrink-0 cursor-pointer'
+          : 'w-10 h-6 rounded-full bg-zinc-200 flex items-center p-0.5 transition-colors shrink-0 cursor-pointer';
+        voiceThumb.className = voiceOn
+          ? 'w-5 h-5 rounded-full bg-white shadow-xs transition-transform duration-150 translate-x-4'
+          : 'w-5 h-5 rounded-full bg-white shadow-xs transition-transform duration-150 translate-x-0';
+      }
+
+      const proactiveOn = proactiveEngineConfig ? proactiveEngineConfig.enabled !== false : true;
+      const proBtn = document.getElementById('modal-pref-proactive-toggle');
+      const proThumb = document.getElementById('modal-pref-proactive-thumb');
+      if (proBtn && proThumb) {
+        proBtn.setAttribute('aria-checked', String(proactiveOn));
+        proBtn.className = proactiveOn
+          ? 'w-10 h-6 rounded-full bg-zinc-950 flex items-center p-0.5 transition-colors shrink-0 cursor-pointer'
+          : 'w-10 h-6 rounded-full bg-zinc-200 flex items-center p-0.5 transition-colors shrink-0 cursor-pointer';
+        proThumb.className = proactiveOn
+          ? 'w-5 h-5 rounded-full bg-white shadow-xs transition-transform duration-150 translate-x-4'
+          : 'w-5 h-5 rounded-full bg-white shadow-xs transition-transform duration-150 translate-x-0';
+      }
+    }
+
+    function syncProfileModalDataStats() {
+      const loginsEl = document.getElementById('modal-stat-logins');
+      const tasksEl = document.getElementById('modal-stat-tasks');
+      const memEl = document.getElementById('modal-stat-memory');
+      if (loginsEl) loginsEl.textContent = String(Array.isArray(websiteLogins) ? websiteLogins.length : 0);
+      if (tasksEl) tasksEl.textContent = String(Array.isArray(chatThreads) ? chatThreads.length : 0);
+      if (memEl) {
+        const editor = document.getElementById('agent-memory-editor');
+        const txt = editor ? editor.value : (typeof lastLoadedAgentMemory === 'string' ? lastLoadedAgentMemory : '');
+        const lines = txt.trim() ? txt.split('\\n').filter((l) => l.trim().length > 0).length : 0;
+        memEl.textContent = String(lines);
+      }
+    }
+
+    function exportAgentMemoryFile() {
+      const editor = document.getElementById('agent-memory-editor');
+      const content = editor ? editor.value : (typeof lastLoadedAgentMemory === 'string' ? lastLoadedAgentMemory : '');
+      const blob = new Blob([content || ''], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'windface-memory.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Exported windface-memory.txt');
+    }
+
     function switchTab(tab) {
+      if (tab === 'memory') {
+        openProfileSettingsModal('memory');
+        return;
+      }
       currentTab = tab;
       closeMobileSidebar();
-      const tabs = ['chat', 'control', 'vault', 'integrations', 'memory', 'nudges'];
+      const tabs = ['chat', 'control', 'integrations', 'nudges'];
       for (const t of tabs) {
         const viewEl = document.getElementById('view-' + t);
         const sideBtn = document.getElementById('side-nav-' + t);
@@ -2025,23 +2826,24 @@ export function renderWindfaceDashboardHtml(): string {
           if (t === 'nudges') {
             sideBtn.className =
               t === tab
-                ? 'w-full h-[40px] flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold glass-nav-active transition-colors whitespace-nowrap cursor-pointer'
-                : 'w-full h-[40px] flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer';
+                ? 'w-full h-[38px] flex items-center justify-between gap-2 px-2.5 rounded-xl text-[13px] font-semibold glass-nav-active transition-colors whitespace-nowrap cursor-pointer'
+                : 'w-full h-[38px] flex items-center justify-between gap-2 px-2.5 rounded-xl text-[13px] font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer';
           } else {
             sideBtn.className =
               t === tab
-                ? 'w-full h-[40px] flex items-center justify-start gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold glass-nav-active transition-colors whitespace-nowrap cursor-pointer'
-                : 'w-full h-[40px] flex items-center justify-start gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer';
+                ? 'w-full h-[38px] flex items-center justify-start gap-2.5 px-2.5 rounded-xl text-[13px] font-semibold glass-nav-active transition-colors whitespace-nowrap cursor-pointer'
+                : 'w-full h-[38px] flex items-center justify-start gap-2.5 px-2.5 rounded-xl text-[13px] font-medium glass-nav-inactive transition-colors whitespace-nowrap cursor-pointer';
           }
         }
       }
-      if (tab === 'control') loadWebsiteLogins(true);
-      if (tab === 'vault') loadVaultDocuments();
+      if (tab === 'control') {
+        renderConsumerAppsDirectory();
+        loadWebsiteLogins(true);
+      }
       if (tab === 'integrations') {
         loadIntegrations(false, true);
         loadIntegrations(true, true);
       }
-      if (tab === 'memory') loadMemoryContext();
       if (tab === 'nudges') loadNudgesData(true);
     }
 
@@ -2373,7 +3175,7 @@ export function renderWindfaceDashboardHtml(): string {
 
           if (Number(inlineRenamingChatId) === Number(t.chatId)) {
             return \`
-              <form onsubmit="submitInlineRenameThread(event, \${Number(t.chatId)})" class="w-full h-[40px] px-2 rounded-xl bg-white border border-zinc-300 flex items-center gap-1.5 shadow-2xs">
+              <form onsubmit="submitInlineRenameThread(event, \${Number(t.chatId)})" class="w-full h-[36px] px-2 rounded-xl bg-white border border-zinc-300 flex items-center gap-1.5 shadow-2xs">
                 <input
                   type="text"
                   id="inline-rename-input-\${Number(t.chatId)}"
@@ -2393,23 +3195,23 @@ export function renderWindfaceDashboardHtml(): string {
               role="button"
               tabindex="0"
               onkeydown="if(event.key==='Enter'){switchChatThread(\${Number(t.chatId)});}"
-              class="group relative w-full h-[40px] px-2.5 flex items-center justify-between gap-2 rounded-xl cursor-pointer transition-colors duration-140 select-none \${
+              class="group relative w-full h-[36px] px-2.5 flex items-center justify-between gap-2 rounded-xl cursor-pointer transition-colors duration-140 select-none \${
                 isMenuOpen
-                  ? 'z-30 bg-zinc-200/90 text-zinc-950 font-semibold'
+                  ? 'z-30 bg-[#EBEAE6] text-zinc-950 font-medium'
                   : isCurrent
-                  ? 'z-10 bg-zinc-200 text-zinc-950 font-semibold'
-                  : 'z-0 bg-transparent hover:bg-zinc-100 active:bg-zinc-200 text-zinc-600 hover:text-zinc-900 font-medium'
+                  ? 'z-10 bg-[#EBEAE6]/90 text-zinc-950 font-medium'
+                  : 'z-0 bg-transparent hover:bg-[#F2F1ED] active:bg-[#EBEAE6] text-zinc-600 hover:text-zinc-950 font-normal'
               }"
             >
               <div class="flex items-center gap-2 min-w-0 flex-1">
                 \${
                   isRunningThread
-                    ? '<span class="w-2 h-2 rounded-full bg-[#ff477e] animate-pulse shrink-0" title="Task running"></span>'
+                    ? '<span class="w-1.5 h-1.5 rounded-full bg-[#ff477e] animate-pulse shrink-0" title="Task running"></span>'
                     : t.pinned
                     ? '<svg class="w-3 h-3 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1 1 1 0 0 1 1 1z"/></svg>'
                     : ''
                 }
-                <span class="text-xs truncate leading-normal min-w-0 flex-1">
+                <span class="text-[13px] truncate leading-normal min-w-0 flex-1">
                   \${escapeHtml(naturalTitle)}
                 </span>
               </div>
@@ -2420,14 +3222,14 @@ export function renderWindfaceDashboardHtml(): string {
                   type="button"
                   onclick="toggleThreadMenu(\${Number(t.chatId)}, event)"
                   title="More actions"
-                  class="w-6 h-6 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-800 hover:bg-zinc-200/80 transition-colors cursor-pointer \${
-                    isMenuOpen ? 'opacity-100 bg-zinc-300/70 text-zinc-900' : isCurrent ? 'opacity-70 group-hover:opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  class="w-6 h-6 rounded-lg flex items-center justify-center text-zinc-500 hover:text-zinc-900 hover:bg-black/5 transition-colors cursor-pointer \${
+                    isMenuOpen ? 'opacity-100 bg-black/5 text-zinc-950' : isCurrent ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                   }"
                 >
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="1"/>
-                    <circle cx="12" cy="5" r="1"/>
-                    <circle cx="12" cy="19" r="1"/>
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="5" cy="12" r="1.6"/>
+                    <circle cx="12" cy="12" r="1.6"/>
+                    <circle cx="19" cy="12" r="1.6"/>
                   </svg>
                 </button>
 
@@ -2619,7 +3421,106 @@ export function renderWindfaceDashboardHtml(): string {
       }
     }
 
+    function getWindfaceTimeGreeting() {
+      const hour = new Date().getHours();
+      if (hour >= 5 && hour < 12) return 'Good morning';
+      if (hour >= 12 && hour < 17) return 'Good afternoon';
+      return 'Good evening';
+    }
+
+    function setChatEmptyStateLayout(isEmpty) {
+      const viewChat = document.getElementById('view-chat');
+      const messagesContainer = document.getElementById('chat-messages-container');
+      const topSpacer = document.getElementById('chat-empty-top-spacer');
+      const hero = document.getElementById('chat-empty-hero');
+      const greeting = document.getElementById('chat-empty-greeting');
+      const suggestions = document.getElementById('chat-empty-suggestions');
+      const bottomSpacer = document.getElementById('chat-empty-bottom-spacer');
+      const composerWrapper = document.getElementById('chat-composer-wrapper');
+      const chatForm = document.getElementById('chat-form');
+      const previewBar = document.getElementById('chat-image-preview-bar');
+      const askDock = document.getElementById('ask-user-floating-dock');
+      const headerMascot = document.getElementById('chat-header-mascot');
+
+      if (greeting) {
+        const nextGreeting = getWindfaceTimeGreeting();
+        if (greeting.textContent !== nextGreeting) greeting.textContent = nextGreeting;
+      }
+
+      if (isEmpty) {
+        if (viewChat) {
+          viewChat.classList.remove('overflow-hidden');
+          viewChat.classList.add('overflow-y-auto', 'bg-white');
+        }
+        if (headerMascot) {
+          headerMascot.classList.add('hidden');
+          headerMascot.classList.remove('flex');
+        }
+        if (messagesContainer) messagesContainer.classList.add('hidden');
+        if (topSpacer) topSpacer.classList.remove('hidden');
+        if (hero) hero.classList.remove('hidden');
+        if (suggestions) suggestions.classList.remove('hidden');
+        if (bottomSpacer) bottomSpacer.classList.remove('hidden');
+        if (composerWrapper) {
+          composerWrapper.className = 'relative w-full px-4 sm:px-6 py-0 pointer-events-auto z-20 flex flex-col items-center shrink-0';
+        }
+        if (chatForm) {
+          chatForm.className = 'pointer-events-auto w-full max-w-[660px] mx-auto bg-white border border-zinc-200/90 rounded-[24px] shadow-[0_6px_28px_rgba(24,24,27,0.06)] focus-within:border-zinc-300 focus-within:shadow-[0_10px_32px_rgba(24,24,27,0.08)] px-4 sm:px-5 pt-4 pb-3.5 min-h-[124px] justify-between transition-all duration-200 flex flex-col gap-3 relative';
+        }
+        if (previewBar) {
+          previewBar.classList.remove('w-[896px]');
+          previewBar.classList.add('w-full', 'max-w-[660px]');
+        }
+        if (askDock) {
+          askDock.classList.remove('w-[896px]');
+          askDock.classList.add('w-full', 'max-w-[660px]');
+        }
+      } else {
+        if (viewChat) {
+          viewChat.classList.remove('overflow-y-auto');
+          viewChat.classList.add('overflow-hidden', 'bg-white');
+          viewChat.scrollTop = 0;
+        }
+        if (headerMascot) {
+          headerMascot.classList.remove('hidden');
+          headerMascot.classList.add('flex');
+        }
+        if (messagesContainer) messagesContainer.classList.remove('hidden');
+        if (topSpacer) topSpacer.classList.add('hidden');
+        if (hero) hero.classList.add('hidden');
+        if (suggestions) suggestions.classList.add('hidden');
+        if (bottomSpacer) bottomSpacer.classList.add('hidden');
+        if (composerWrapper) {
+          composerWrapper.className = 'absolute bottom-0 inset-x-0 px-3 sm:px-6 pb-4 pt-6 pointer-events-none z-20 flex flex-col justify-end bg-gradient-to-t from-white via-white/90 to-transparent';
+        }
+        if (chatForm) {
+          chatForm.className = 'pointer-events-auto w-[896px] max-w-full mx-auto bg-white border border-zinc-200/90 rounded-[24px] shadow-[0_8px_30px_rgba(24,24,27,0.06)] focus-within:border-zinc-300 focus-within:shadow-[0_12px_36px_rgba(24,24,27,0.08)] px-4 sm:px-5 pt-3.5 pb-3 transition-all duration-200 flex flex-col gap-2.5 relative';
+        }
+        if (previewBar) {
+          previewBar.classList.remove('w-full', 'max-w-[660px]');
+          previewBar.classList.add('w-[896px]');
+        }
+        if (askDock) {
+          askDock.classList.remove('w-full', 'max-w-[660px]');
+          askDock.classList.add('w-[896px]');
+        }
+      }
+    }
+
+    function useEmptyChatSuggestion(promptText) {
+      const input = document.getElementById('chat-input');
+      if (!input) return;
+      input.value = String(promptText || '');
+      handleChatInputAutoResize(input);
+      input.focus();
+      try {
+        const end = input.value.length;
+        input.setSelectionRange(end, end);
+      } catch {}
+    }
+
     function renderChatSwitchLoadingSpiral() {
+      setChatEmptyStateLayout(false);
       const container = document.getElementById('chat-messages-container');
       if (!container) return;
 
@@ -2644,11 +3545,29 @@ export function renderWindfaceDashboardHtml(): string {
       isChatPollInFlight = false;
     }
 
+    function resetAskUserModalForThreadSwitch() {
+      latestPendingAskUser = null;
+      latestQueuedTasks = [];
+      latestMessageReactions = {};
+      if (typeof askPromptsRegistry !== 'undefined' && askPromptsRegistry && typeof askPromptsRegistry.clear === 'function') {
+        askPromptsRegistry.clear();
+      }
+      if (typeof syncActiveAskModalTarget === 'function') {
+        syncActiveAskModalTarget('', null, '', false);
+      }
+      const dock = document.getElementById('ask-user-floating-dock');
+      if (dock) {
+        dock.classList.add('hidden');
+        dock.innerHTML = '';
+      }
+    }
+
     async function startNewChatSession() {
       switchTab('chat');
       activeThreadMenuId = null;
       chatSwitchEpoch++;
       abortInFlightChatPoll();
+      resetAskUserModalForThreadSwitch();
       try {
         const res = await fetch('/api/dashboard/chat/new', {
           method: 'POST',
@@ -2667,6 +3586,7 @@ export function renderWindfaceDashboardHtml(): string {
           lastRenderedChatSignature = '';
           lastPatchedChatHtml = '';
           lastPatchedChatId = 0;
+          resetAskUserModalForThreadSwitch();
           closeStepsInspectorDrawer();
           saveChatSnapshotToSessionCache(activeChatId, {
             messages: [],
@@ -2697,6 +3617,7 @@ export function renderWindfaceDashboardHtml(): string {
       switchTab('chat');
       chatSwitchEpoch++;
       abortInFlightChatPoll();
+      resetAskUserModalForThreadSwitch();
       activeChatId = numericTargetId;
       optimisticUserPrompt = null;
       fallbackScreenshotDataUrl = '';
@@ -3878,7 +4799,7 @@ export function renderWindfaceDashboardHtml(): string {
             const rawQ = String(input.question || '').trim();
             const resText = toolRes ? String(toolRes.cleanText || '') : '';
             const isAutoOrSkipped =
-              resText.includes('Vault Auto-Lookup') || resText.includes('Skipped stale action');
+              resText.includes('Memory Auto-Lookup') || resText.includes('Auto-Lookup Result') || resText.includes('Skipped stale action');
             if (rawQ && !isAutoOrSkipped) {
               if (!finishSummary) {
                 finishSummary = rawQ.startsWith('❓') ? rawQ : '❓ ' + rawQ;
@@ -4772,7 +5693,7 @@ export function renderWindfaceDashboardHtml(): string {
             ? 'Use the question modal above, or type a reply directly here...'
             : data.isRunning
             ? 'Ask Windface a question mid-task (instant reply), steer current work, or queue next task...'
-            : 'Ask Windface a task, or attach/paste an image or ID document to save to Vault...';
+            : 'Ask Windface a task...';
           if (chatInput.placeholder !== nextPlaceholder) {
             chatInput.placeholder = nextPlaceholder;
           }
@@ -4827,7 +5748,7 @@ export function renderWindfaceDashboardHtml(): string {
         }
         if (wasRunning && !data.isRunning) {
           loadWebsiteLogins(true, false);
-          loadVaultDocuments(false);
+          loadMemoryContext(false);
           if (isVoiceResponseEnabled() && messages.length > 0) {
             for (let idx = messages.length - 1; idx >= 0; idx--) {
               const msg = messages[idx];
@@ -5060,7 +5981,7 @@ export function renderWindfaceDashboardHtml(): string {
               const cleanReply = rawVal.split('\\n[Browser Auto-Pivot')[0].trim();
               if (
                 cleanReply &&
-                !cleanReply.startsWith('[Vault Auto-Lookup') &&
+                !cleanReply.startsWith('[Memory Auto-Lookup') &&
                 !cleanReply.startsWith('[Skipped stale action') &&
                 !cleanReply.startsWith('User responded:')
               ) {
@@ -5553,19 +6474,14 @@ export function renderWindfaceDashboardHtml(): string {
         !isRunning &&
         !optimisticUserPrompt
       ) {
-        const emptyBlock = {
-          key: 'empty-chat-placeholder',
-          html: \`
-            <div class="h-full flex flex-col items-center justify-center text-center p-6 text-zinc-500">
-              <div class="text-sm font-medium text-zinc-500">No messages yet. Start a task below!</div>
-            </div>
-          \`,
-        };
-        emptyBlock.sig = fastStringHash(emptyBlock.html);
-        patchChatContainerDom(container, [emptyBlock], activeChatId);
+        askPromptsRegistry.clear();
+        syncActiveAskModalTarget('', null, '', false);
+        setChatEmptyStateLayout(true);
+        patchChatContainerDom(container, [], activeChatId);
         return;
       }
 
+      setChatEmptyStateLayout(false);
       stepGroupsRegistry.clear();
 
       function renderCollapsibleStepsPill(groupId, stepsList, turnMeta = {}) {
@@ -5618,7 +6534,7 @@ export function renderWindfaceDashboardHtml(): string {
                       const title = typeof st === 'string' ? st : st.title;
                       return \`
                         <div class="relative flex items-start gap-2.5 min-w-0">
-                          <span class="w-2.5 h-2.5 rounded-full \${sIdx === stepsList.length - 1 ? 'bg-zinc-700' : 'bg-zinc-400'} ring-4 ring-[#F4F4F5] shrink-0 mt-1 -ml-[19px] z-10"></span>
+                          <span class="w-2.5 h-2.5 rounded-full \${sIdx === stepsList.length - 1 ? 'bg-zinc-700' : 'bg-zinc-400'} ring-4 ring-white shrink-0 mt-1 -ml-[19px] z-10"></span>
                           <span class="text-xs text-zinc-700 leading-relaxed break-words min-w-0">\${escapeHtml(title)}</span>
                         </div>
                       \`;
@@ -5903,7 +6819,7 @@ export function renderWindfaceDashboardHtml(): string {
         if (turn.type === 'user') {
           blockHtml = \`
             <div class="max-w-4xl w-full mx-auto flex flex-col items-end min-w-0 my-1.5">
-              <div class="max-w-[78%] sm:max-w-md px-4 py-2.5 rounded-2xl rounded-tr-xs bg-white text-zinc-900 border border-zinc-200/90 shadow-2xs space-y-2 relative">
+              <div class="max-w-[78%] sm:max-w-md px-4 py-2.5 rounded-2xl rounded-tr-xs bg-[#F9C2DE] text-zinc-900 space-y-2 relative">
                 \${
                   turn.reaction
                     ? \`<div class="absolute -top-2.5 -left-1.5 z-10"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white text-zinc-900 border border-zinc-200 text-xs shadow-xs font-semibold select-none" title="Queued for execution">\${escapeHtml(turn.reaction)}</span></div>\`
@@ -6376,6 +7292,7 @@ export function renderWindfaceDashboardHtml(): string {
           ? 'w-7 h-7 rounded-lg bg-pink-50 text-[#ff477e] border border-pink-200/80 flex items-center justify-center shrink-0 transition-colors'
           : 'w-7 h-7 rounded-lg bg-zinc-100 text-zinc-500 border border-zinc-200/60 flex items-center justify-center shrink-0 transition-colors';
       }
+      if (typeof syncProfileModalPreferencesUI === 'function') syncProfileModalPreferencesUI();
     }
 
     function toggleStealthMode(event) {
@@ -6425,6 +7342,7 @@ export function renderWindfaceDashboardHtml(): string {
         localStorage.setItem('windface_voice_mode', enabled ? 'true' : 'false');
       } catch {}
       updateVoiceUI();
+      if (typeof syncProfileModalPreferencesUI === 'function') syncProfileModalPreferencesUI();
     }
 
     function toggleVoiceModeAudioResponse(event) {
@@ -6470,14 +7388,14 @@ export function renderWindfaceDashboardHtml(): string {
 
       if (voiceBtn) {
         if (isVoiceRecording) {
-          voiceBtn.className = 'w-8 h-8 rounded-full bg-red-500 hover:bg-red-600 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer shadow-md shrink-0 select-none animate-pulse';
+          voiceBtn.className = 'w-9 h-9 rounded-full bg-red-500 hover:bg-red-600 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer shadow-md shrink-0 select-none animate-pulse';
           if (voiceIcon) voiceIcon.className = 'w-4 h-4 text-white pointer-events-none';
         } else if (active) {
-          voiceBtn.className = 'w-8 h-8 rounded-full bg-pink-100 hover:bg-pink-200 active:scale-95 text-[#ff477e] flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0 select-none border border-pink-200/80';
+          voiceBtn.className = 'w-9 h-9 rounded-full bg-pink-100 hover:bg-pink-200 active:scale-95 text-[#ff477e] flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0 select-none border border-pink-200/80';
           if (voiceIcon) voiceIcon.className = 'w-4 h-4 text-[#ff477e] pointer-events-none';
         } else {
-          voiceBtn.className = 'w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 active:bg-zinc-300 text-zinc-700 hover:text-zinc-950 flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0 select-none';
-          if (voiceIcon) voiceIcon.className = 'w-4 h-4 text-zinc-600 transition-colors pointer-events-none';
+          voiceBtn.className = 'w-9 h-9 rounded-full bg-transparent hover:bg-zinc-100 active:bg-zinc-200 text-zinc-700 hover:text-zinc-950 flex items-center justify-center transition-all cursor-pointer shrink-0 select-none';
+          if (voiceIcon) voiceIcon.className = 'w-4 h-4 text-zinc-700 transition-colors pointer-events-none';
         }
       }
     }
@@ -6996,7 +7914,7 @@ export function renderWindfaceDashboardHtml(): string {
           e.stopPropagation();
           sendStopCommand();
         };
-        btn.className = 'w-8 h-8 rounded-full bg-zinc-900 hover:bg-black active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs shrink-0';
+        btn.className = 'w-9 h-9 rounded-full bg-[#E60076] hover:bg-[#CC0069] active:bg-[#B8005E] active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs shrink-0';
         btn.innerHTML = \`
           <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
             <rect x="6" y="6" width="12" height="12" rx="2" />
@@ -7007,7 +7925,7 @@ export function renderWindfaceDashboardHtml(): string {
         btn.setAttribute('title', 'Send message');
         btn.setAttribute('aria-label', 'Send message');
         btn.onclick = null;
-        btn.className = 'w-8 h-8 rounded-full bg-zinc-900 hover:bg-black active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs shrink-0';
+        btn.className = 'w-9 h-9 rounded-full bg-[#E60076] hover:bg-[#CC0069] active:bg-[#B8005E] active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs shrink-0';
         btn.innerHTML = \`
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 19V5M5 12l7-7 7 7"/>
@@ -7066,7 +7984,7 @@ export function renderWindfaceDashboardHtml(): string {
 
       const displayPromptText =
         text ||
-        'Please inspect this image I shared. Read all visible details, and if it is a document, ID card, address proof, or official record, save the details to my Vault.';
+        'Please inspect this image I shared. Read all visible details, and if it contains my personal profile or residential/delivery address, save those details to my Agent Memory.';
 
       const isBotSystemCommand = /^[/](?:stop|reset)\\b/i.test(text);
       if (!isBotSystemCommand) {
@@ -7117,7 +8035,7 @@ export function renderWindfaceDashboardHtml(): string {
         }
         await pollChatState(activeChatId, false);
         if (attachedImage) {
-          setTimeout(() => loadVaultDocuments(false), 3500);
+          setTimeout(() => loadMemoryContext(false), 3500);
         }
       } catch (err) {
         showToast('Failed to send message.');
@@ -7153,19 +8071,1391 @@ export function renderWindfaceDashboardHtml(): string {
     let loginStateGeneration = 0;
     const revokingDomainStates = {};
     const recentlyRevokedDomains = {};
+    let currentControlFilter = 'all';
+    const expandedControlDomains = new Set();
+    let hasAutoExpandedFirstControlDomain = false;
+    let revokeAllConfirmTimer = null;
+    let isRevokeAllArmed = false;
+    let isRevokingAll = false;
+
+    const DEFAULT_CONTROL_GLOBAL_PERMS = {
+      autoSignIn: true,
+      saveNewLogins: true,
+      askBeforePaying: true,
+    };
+
+    function getControlGlobalPerms() {
+      try {
+        const raw = localStorage.getItem('wf_control_global_perms');
+        if (raw) {
+          return Object.assign({}, DEFAULT_CONTROL_GLOBAL_PERMS, JSON.parse(raw));
+        }
+      } catch {}
+      return Object.assign({}, DEFAULT_CONTROL_GLOBAL_PERMS);
+    }
+
+    function saveControlGlobalPerms(perms) {
+      try {
+        localStorage.setItem('wf_control_global_perms', JSON.stringify(perms));
+      } catch {}
+    }
+
+    function getControlSitePermsMap() {
+      try {
+        const raw = localStorage.getItem('wf_control_site_perms');
+        if (raw) return JSON.parse(raw) || {};
+      } catch {}
+      return {};
+    }
+
+    function getControlSitePerms(domain, item) {
+      const map = getControlSitePermsMap();
+      const stored = map[domain] || {};
+      const defaultAuto = item ? item.autoRelogin !== false : true;
+      return {
+        autoSignIn: typeof stored.autoSignIn === 'boolean' ? stored.autoSignIn : defaultAuto,
+      };
+    }
+
+    function setControlSitePerm(domain, key, value) {
+      const map = getControlSitePermsMap();
+      const current = map[domain] || {};
+      current[key] = value;
+      map[domain] = current;
+      try {
+        localStorage.setItem('wf_control_site_perms', JSON.stringify(map));
+      } catch {}
+    }
+
+    // 2B. CONNECTIONS APP STORE: INDIAN & GLOBAL DAILY-LIFE CONSUMER APPS
+    let connectionsViewMode = 'discover';
+    let currentConsumerAppCategory = 'all';
+    let connectingConsumerAppId = '';
+
+    const CONSUMER_APP_CATEGORIES = [
+      'Food & Quick Commerce',
+      'Travel & Transit',
+      'Govt & Identity',
+      'Payments & Finance',
+      'Shopping & Lifestyle',
+      'Entertainment & OTT',
+      'Health & Wellness',
+      'Mobility & Telecom',
+      'Global Daily',
+    ];
+
+    const CONSUMER_APPS_CATALOG = [
+      // Food & Quick Commerce
+      {
+        id: 'swiggy',
+        name: 'Swiggy',
+        domain: 'swiggy.com',
+        aliasDomains: ['www.swiggy.com'],
+        loginUrl: 'https://www.swiggy.com/',
+        category: 'Food & Quick Commerce',
+        featured: true,
+        authType: 'Phone OTP',
+        brandBg: '#FFF4ED',
+        brandText: '#EA580C',
+        description: 'Order meals, track Instamart deliveries, and reorder past food baskets.',
+        tasks: 'food delivery instamart groceries dinner lunch restaurant order',
+      },
+      {
+        id: 'zomato',
+        name: 'Zomato',
+        domain: 'zomato.com',
+        aliasDomains: ['www.zomato.com'],
+        loginUrl: 'https://www.zomato.com/',
+        category: 'Food & Quick Commerce',
+        featured: true,
+        authType: 'Phone OTP',
+        brandBg: '#FEF2F2',
+        brandText: '#DC2626',
+        description: 'Order food, book dining tables, and track live restaurant deliveries.',
+        tasks: 'food delivery dining restaurant table gold lunch dinner',
+      },
+      {
+        id: 'blinkit',
+        name: 'Blinkit',
+        domain: 'blinkit.com',
+        aliasDomains: ['www.blinkit.com'],
+        loginUrl: 'https://blinkit.com/',
+        category: 'Food & Quick Commerce',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FEFCE8',
+        brandText: '#A16207',
+        description: '10-minute groceries, fresh produce, and daily household essentials.',
+        tasks: 'groceries quick commerce milk vegetables snacks delivery',
+      },
+      {
+        id: 'zepto',
+        name: 'Zepto',
+        domain: 'zeptonow.com',
+        aliasDomains: ['www.zeptonow.com', 'zepto.com'],
+        loginUrl: 'https://www.zeptonow.com/',
+        category: 'Food & Quick Commerce',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FAF5FF',
+        brandText: '#7E22CE',
+        description: 'Quick-commerce groceries, Zepto Cafe snacks, and everyday staples.',
+        tasks: 'groceries quick commerce cafe snacks fruits vegetables',
+      },
+      {
+        id: 'bigbasket',
+        name: 'BigBasket',
+        domain: 'bigbasket.com',
+        aliasDomains: ['www.bigbasket.com'],
+        loginUrl: 'https://www.bigbasket.com/',
+        category: 'Food & Quick Commerce',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#F0FDF4',
+        brandText: '#15803D',
+        description: 'Full-basket monthly groceries, BBNow rapid delivery, and staples.',
+        tasks: 'groceries supermarket bbnow monthly ration vegetables',
+      },
+      {
+        id: 'dominos-india',
+        name: "Domino's India",
+        domain: 'pizzaonline.dominos.co.in',
+        iconDomain: 'dominos.co.in',
+        aliasDomains: ['dominos.co.in', 'www.dominos.co.in'],
+        loginUrl: 'https://pizzaonline.dominos.co.in/',
+        category: 'Food & Quick Commerce',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#EFF6FF',
+        brandText: '#1D4ED8',
+        description: 'Order pizzas, apply coupons, and track live kitchen status.',
+        tasks: 'pizza food delivery fast food order',
+      },
+      {
+        id: 'eatsure',
+        name: 'EatSure',
+        domain: 'eatsure.com',
+        aliasDomains: ['www.eatsure.com'],
+        loginUrl: 'https://www.eatsure.com/',
+        category: 'Food & Quick Commerce',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#EEF2FF',
+        brandText: '#4338CA',
+        description: 'Multi-brand food court ordering from Faasos, Behrouz, and Oven Story.',
+        tasks: 'food court biryani wraps pizza meal order',
+      },
+
+      // Travel & Transit
+      {
+        id: 'irctc',
+        name: 'IRCTC',
+        domain: 'irctc.co.in',
+        aliasDomains: ['www.irctc.co.in'],
+        loginUrl: 'https://www.irctc.co.in/nget/train-search',
+        category: 'Travel & Transit',
+        featured: true,
+        authType: 'Password · Captcha',
+        brandBg: '#EFF6FF',
+        brandText: '#1E40AF',
+        description: 'Book Indian Railways tickets, check Tatkal availability, and PNR status.',
+        tasks: 'train railway ticket pnr tatkal booking indian railways travel',
+      },
+      {
+        id: 'makemytrip',
+        name: 'MakeMyTrip',
+        domain: 'makemytrip.com',
+        aliasDomains: ['www.makemytrip.com'],
+        loginUrl: 'https://www.makemytrip.com/',
+        category: 'Travel & Transit',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FEF2F2',
+        brandText: '#B91C1C',
+        description: 'Compare flights, book hotels, homestays, and airport transfers.',
+        tasks: 'flights hotels holiday booking mmt travel trips',
+      },
+      {
+        id: 'goibibo',
+        name: 'Goibibo',
+        domain: 'goibibo.com',
+        aliasDomains: ['www.goibibo.com'],
+        loginUrl: 'https://www.goibibo.com/',
+        category: 'Travel & Transit',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FFF7ED',
+        brandText: '#C2410C',
+        description: 'Flights, hotel stays, bus tickets, and goCash travel bookings.',
+        tasks: 'flights hotels buses train tickets travel',
+      },
+      {
+        id: 'confirmtkt',
+        name: 'ConfirmTkt',
+        domain: 'confirmtkt.com',
+        aliasDomains: ['www.confirmtkt.com'],
+        loginUrl: 'https://www.confirmtkt.com/',
+        category: 'Travel & Transit',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#F0FDF4',
+        brandText: '#15803D',
+        description: 'Train seat availability, alternate routes, and PNR confirmation odds.',
+        tasks: 'train pnr railway waitlist seat availability',
+      },
+      {
+        id: 'redbus',
+        name: 'redBus',
+        domain: 'redbus.in',
+        aliasDomains: ['www.redbus.in'],
+        loginUrl: 'https://www.redbus.in/',
+        category: 'Travel & Transit',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FEF2F2',
+        brandText: '#DC2626',
+        description: 'Intercity sleeper and AC bus bookings with live seat maps.',
+        tasks: 'bus tickets intercity sleeper volvo travel',
+      },
+      {
+        id: 'indigo',
+        name: 'IndiGo',
+        domain: 'goindigo.in',
+        aliasDomains: ['www.goindigo.in'],
+        loginUrl: 'https://www.goindigo.in/',
+        category: 'Travel & Transit',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#EEF2FF',
+        brandText: '#1E3A8A',
+        description: 'Flight web check-in, boarding passes, seat selection, and PNR lookup.',
+        tasks: 'flight airline web checkin boarding pass pnr indigo',
+      },
+      {
+        id: 'ixigo',
+        name: 'ixigo',
+        domain: 'ixigo.com',
+        aliasDomains: ['www.ixigo.com'],
+        loginUrl: 'https://www.ixigo.com/',
+        category: 'Travel & Transit',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FFF7ED',
+        brandText: '#EA580C',
+        description: 'Live train running status, flight deals, and instant refund bookings.',
+        tasks: 'train running status flight deals pnr travel',
+      },
+      {
+        id: 'airindia',
+        name: 'Air India',
+        domain: 'airindia.com',
+        aliasDomains: ['www.airindia.com'],
+        loginUrl: 'https://www.airindia.com/',
+        category: 'Travel & Transit',
+        featured: false,
+        authType: 'Email / OTP',
+        brandBg: '#FEF2F2',
+        brandText: '#991B1B',
+        description: 'Manage domestic and international flights, check-in, and Maharaja Club.',
+        tasks: 'flight airline domestic international checkin boarding',
+      },
+
+      // Govt & Identity
+      {
+        id: 'digilocker',
+        name: 'DigiLocker',
+        domain: 'digilocker.gov.in',
+        aliasDomains: ['www.digilocker.gov.in', 'accounts.digilocker.gov.in'],
+        loginUrl: 'https://www.digilocker.gov.in/',
+        category: 'Govt & Identity',
+        featured: true,
+        authType: 'Aadhaar · PIN',
+        brandBg: '#EEF2FF',
+        brandText: '#4338CA',
+        description: 'Access verified Aadhaar, PAN, driving license, and marksheets securely.',
+        tasks: 'government id aadhaar pan driving license rc marksheet documents',
+      },
+      {
+        id: 'incometax',
+        name: 'Income Tax Portal',
+        domain: 'eportal.incometax.gov.in',
+        aliasDomains: ['incometax.gov.in', 'www.incometax.gov.in'],
+        loginUrl: 'https://eportal.incometax.gov.in/iec/foservices/#/login',
+        category: 'Govt & Identity',
+        featured: false,
+        authType: 'PAN · Password',
+        brandBg: '#EFF6FF',
+        brandText: '#1D4ED8',
+        description: 'Check ITR status, download AIS / Form 26AS, and track tax refunds.',
+        tasks: 'tax itr pan form 26as ais refund filing government',
+      },
+      {
+        id: 'parivahan',
+        name: 'Parivahan Sewa',
+        domain: 'parivahan.gov.in',
+        aliasDomains: ['echallan.parivahan.gov.in', 'sarathi.parivahan.gov.in'],
+        loginUrl: 'https://parivahan.gov.in/parivahan/',
+        category: 'Govt & Identity',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#F0FDF4',
+        brandText: '#166534',
+        description: 'Check e-Challans, vehicle RC details, and driving license status.',
+        tasks: 'driving license rc vehicle echallan traffic rto government',
+      },
+      {
+        id: 'epfo',
+        name: 'EPFO Member Portal',
+        domain: 'unifiedportal-mem.epfindia.gov.in',
+        iconDomain: 'epfindia.gov.in',
+        aliasDomains: ['epfindia.gov.in', 'passbook.epfindia.gov.in'],
+        loginUrl: 'https://unifiedportal-mem.epfindia.gov.in/memberinterface/',
+        category: 'Govt & Identity',
+        featured: false,
+        authType: 'UAN · Password',
+        brandBg: '#EFF6FF',
+        brandText: '#1E3A8A',
+        description: 'View PF passbook balance, UAN details, and claim status.',
+        tasks: 'pf epf uan passbook provident fund claim salary government',
+      },
+      {
+        id: 'umang',
+        name: 'UMANG',
+        domain: 'web.umang.gov.in',
+        aliasDomains: ['umang.gov.in'],
+        loginUrl: 'https://web.umang.gov.in/landing/',
+        category: 'Govt & Identity',
+        featured: false,
+        authType: 'Phone OTP · MPIN',
+        brandBg: '#FFF7ED',
+        brandText: '#C2410C',
+        description: 'Central and state government services, EPFO, gas booking, and certificates.',
+        tasks: 'government citizen services epfo passport certificates ration',
+      },
+      {
+        id: 'myaadhaar',
+        name: 'myAadhaar (UIDAI)',
+        domain: 'myaadhaar.uidai.gov.in',
+        iconDomain: 'uidai.gov.in',
+        aliasDomains: ['uidai.gov.in'],
+        loginUrl: 'https://myaadhaar.uidai.gov.in/',
+        category: 'Govt & Identity',
+        featured: false,
+        authType: 'Aadhaar · OTP',
+        brandBg: '#FEF2F2',
+        brandText: '#B91C1C',
+        description: 'Download e-Aadhaar, check update history, and track PVC card orders.',
+        tasks: 'aadhaar uidai identity address update pvc card government',
+      },
+
+      // Payments & Finance
+      {
+        id: 'paytm',
+        name: 'Paytm',
+        domain: 'paytm.com',
+        aliasDomains: ['www.paytm.com'],
+        loginUrl: 'https://paytm.com/',
+        category: 'Payments & Finance',
+        featured: true,
+        authType: 'Phone OTP',
+        brandBg: '#F0F9FF',
+        brandText: '#0369A1',
+        description: 'Pay electricity and broadband bills, FASTag recharges, and book tickets.',
+        tasks: 'upi bills electricity fastag recharge wallet payments finance',
+      },
+      {
+        id: 'phonepe',
+        name: 'PhonePe',
+        domain: 'phonepe.com',
+        aliasDomains: ['www.phonepe.com'],
+        loginUrl: 'https://www.phonepe.com/',
+        category: 'Payments & Finance',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FAF5FF',
+        brandText: '#6B21A8',
+        description: 'Manage UPI payments, utility billers, and insurance renewals.',
+        tasks: 'upi payments bills recharge insurance finance',
+      },
+      {
+        id: 'cred',
+        name: 'CRED',
+        domain: 'cred.club',
+        aliasDomains: ['www.cred.club'],
+        loginUrl: 'https://cred.club/',
+        category: 'Payments & Finance',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#F4F4F5',
+        brandText: '#18181B',
+        description: 'Track credit card due dates, statements, and reward offers.',
+        tasks: 'credit card bills rewards rent cibil score finance',
+      },
+      {
+        id: 'zerodha',
+        name: 'Zerodha Kite',
+        domain: 'kite.zerodha.com',
+        aliasDomains: ['zerodha.com', 'console.zerodha.com'],
+        loginUrl: 'https://kite.zerodha.com/',
+        category: 'Payments & Finance',
+        featured: false,
+        authType: 'ID · TOTP',
+        brandBg: '#FFF7ED',
+        brandText: '#EA580C',
+        description: 'Inspect stock holdings, Console tax P&L reports, and portfolio updates.',
+        tasks: 'stocks investing demat portfolio kite zerodha trading finance',
+      },
+      {
+        id: 'groww',
+        name: 'Groww',
+        domain: 'groww.in',
+        aliasDomains: ['www.groww.in'],
+        loginUrl: 'https://groww.in/',
+        category: 'Payments & Finance',
+        featured: false,
+        authType: 'Email · PIN',
+        brandBg: '#ECFDF5',
+        brandText: '#047857',
+        description: 'Monitor mutual fund SIPs, equity holdings, and IPO allotments.',
+        tasks: 'mutual funds sip stocks ipo investing finance',
+      },
+      {
+        id: 'policybazaar',
+        name: 'Policybazaar',
+        domain: 'policybazaar.com',
+        aliasDomains: ['www.policybazaar.com'],
+        loginUrl: 'https://www.policybazaar.com/',
+        category: 'Payments & Finance',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#EFF6FF',
+        brandText: '#1D4ED8',
+        description: 'Compare and renew term life, health, car, and two-wheeler insurance.',
+        tasks: 'insurance health car bike term life policy renewal',
+      },
+      {
+        id: 'hdfc',
+        name: 'HDFC NetBanking',
+        domain: 'netbanking.hdfcbank.com',
+        aliasDomains: ['hdfcbank.com', 'www.hdfcbank.com'],
+        loginUrl: 'https://netbanking.hdfcbank.com/netbanking/',
+        category: 'Payments & Finance',
+        featured: false,
+        authType: 'Customer ID · OTP',
+        brandBg: '#EFF6FF',
+        brandText: '#1E3A8A',
+        description: 'Check bank statements, credit card bills, and account balances.',
+        tasks: 'bank netbanking statement credit card balance hdfc finance',
+      },
+
+      // Shopping & Lifestyle
+      {
+        id: 'amazon-in',
+        name: 'Amazon India',
+        domain: 'amazon.in',
+        aliasDomains: ['www.amazon.in'],
+        loginUrl: 'https://www.amazon.in/',
+        category: 'Shopping & Lifestyle',
+        featured: true,
+        authType: 'Password · OTP',
+        brandBg: '#FFFBEB',
+        brandText: '#B45309',
+        description: 'Track Prime orders, compare prices, reorder essentials, and manage returns.',
+        tasks: 'shopping ecommerce prime orders delivery electronics household',
+      },
+      {
+        id: 'flipkart',
+        name: 'Flipkart',
+        domain: 'flipkart.com',
+        aliasDomains: ['www.flipkart.com'],
+        loginUrl: 'https://www.flipkart.com/',
+        category: 'Shopping & Lifestyle',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#EFF6FF',
+        brandText: '#1D4ED8',
+        description: 'Shop electronics, appliances, groceries, and track order deliveries.',
+        tasks: 'shopping ecommerce phones electronics appliances delivery',
+      },
+      {
+        id: 'myntra',
+        name: 'Myntra',
+        domain: 'myntra.com',
+        aliasDomains: ['www.myntra.com'],
+        loginUrl: 'https://www.myntra.com/',
+        category: 'Shopping & Lifestyle',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FDF2F8',
+        brandText: '#BE185D',
+        description: 'Browse fashion, footwear, wishlist alerts, and handle size exchanges.',
+        tasks: 'fashion clothing shoes apparel wardrobe shopping',
+      },
+      {
+        id: 'nykaa',
+        name: 'Nykaa',
+        domain: 'nykaa.com',
+        aliasDomains: ['www.nykaa.com'],
+        loginUrl: 'https://www.nykaa.com/',
+        category: 'Shopping & Lifestyle',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FDF2F8',
+        brandText: '#DB2777',
+        description: 'Order skincare, beauty essentials, and track personal care restocks.',
+        tasks: 'beauty skincare cosmetics personal care shopping',
+      },
+      {
+        id: 'meesho',
+        name: 'Meesho',
+        domain: 'meesho.com',
+        aliasDomains: ['www.meesho.com'],
+        loginUrl: 'https://www.meesho.com/',
+        category: 'Shopping & Lifestyle',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FAF5FF',
+        brandText: '#9333EA',
+        description: 'Value fashion, home decor, kitchenware, and budget everyday finds.',
+        tasks: 'shopping budget fashion home kitchen decor',
+      },
+      {
+        id: 'ajio',
+        name: 'AJIO',
+        domain: 'ajio.com',
+        aliasDomains: ['www.ajio.com'],
+        loginUrl: 'https://www.ajio.com/',
+        category: 'Shopping & Lifestyle',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#F4F4F5',
+        brandText: '#27272A',
+        description: 'Curated apparel, sneakers, and Reliance Trends wardrobe deliveries.',
+        tasks: 'fashion sneakers apparel clothing shopping',
+      },
+      {
+        id: 'urbancompany',
+        name: 'Urban Company',
+        domain: 'urbancompany.com',
+        aliasDomains: ['www.urbancompany.com'],
+        loginUrl: 'https://www.urbancompany.com/',
+        category: 'Shopping & Lifestyle',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#F4F4F5',
+        brandText: '#18181B',
+        description: 'Book home cleaning, AC servicing, electrician, and salon at home.',
+        tasks: 'home services cleaning ac repair plumber electrician salon',
+      },
+
+      // Entertainment & OTT
+      {
+        id: 'jiohotstar',
+        name: 'JioHotstar',
+        domain: 'hotstar.com',
+        aliasDomains: ['www.hotstar.com', 'jiohotstar.com', 'www.jiohotstar.com'],
+        loginUrl: 'https://www.hotstar.com/in',
+        category: 'Entertainment & OTT',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#EEF2FF',
+        brandText: '#1D4ED8',
+        description: 'Live cricket, IPL matches, Indian originals, and watchlist management.',
+        tasks: 'ott streaming cricket ipl movies tv shows hotstar',
+      },
+      {
+        id: 'bookmyshow',
+        name: 'BookMyShow',
+        domain: 'in.bookmyshow.com',
+        aliasDomains: ['bookmyshow.com', 'www.bookmyshow.com'],
+        loginUrl: 'https://in.bookmyshow.com/',
+        category: 'Entertainment & OTT',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FEF2F2',
+        brandText: '#DC2626',
+        description: 'Book cinema tickets, concerts, stand-up comedy, and live match passes.',
+        tasks: 'movies cinema tickets concerts events comedy shows',
+      },
+      {
+        id: 'netflix',
+        name: 'Netflix',
+        domain: 'netflix.com',
+        aliasDomains: ['www.netflix.com'],
+        loginUrl: 'https://www.netflix.com/in/login',
+        category: 'Entertainment & OTT',
+        featured: false,
+        authType: 'Email · Password',
+        brandBg: '#FEF2F2',
+        brandText: '#B91C1C',
+        description: 'Manage watchlists, check new releases, and review billing settings.',
+        tasks: 'ott movies series streaming entertainment',
+      },
+      {
+        id: 'spotify',
+        name: 'Spotify',
+        domain: 'open.spotify.com',
+        aliasDomains: ['spotify.com', 'accounts.spotify.com'],
+        loginUrl: 'https://open.spotify.com/',
+        category: 'Entertainment & OTT',
+        featured: false,
+        authType: 'Email / OAuth',
+        brandBg: '#F0FDF4',
+        brandText: '#15803D',
+        description: 'Curate playlists, check podcasts, and organize your music library.',
+        tasks: 'music songs playlists podcasts audio streaming',
+      },
+      {
+        id: 'sonyliv',
+        name: 'SonyLIV',
+        domain: 'sonyliv.com',
+        aliasDomains: ['www.sonyliv.com'],
+        loginUrl: 'https://www.sonyliv.com/',
+        category: 'Entertainment & OTT',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#F4F4F5',
+        brandText: '#18181B',
+        description: 'Live sports, Shark Tank India, originals, and Sony TV shows.',
+        tasks: 'ott streaming sports shows originals entertainment',
+      },
+      {
+        id: 'zee5',
+        name: 'ZEE5',
+        domain: 'zee5.com',
+        aliasDomains: ['www.zee5.com'],
+        loginUrl: 'https://www.zee5.com/',
+        category: 'Entertainment & OTT',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FAF5FF',
+        brandText: '#7E22CE',
+        description: 'Regional cinema, Hindi originals, news, and live TV channels.',
+        tasks: 'ott movies regional tv shows streaming',
+      },
+
+      // Health & Wellness
+      {
+        id: 'apollo247',
+        name: 'Apollo 24|7',
+        domain: 'apollo247.com',
+        aliasDomains: ['www.apollo247.com'],
+        loginUrl: 'https://www.apollo247.com/',
+        category: 'Health & Wellness',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#ECFEFF',
+        brandText: '#0E7490',
+        description: 'Order pharmacy medicines, book diagnostic tests, and access lab reports.',
+        tasks: 'medicine pharmacy doctor lab test health reports apollo',
+      },
+      {
+        id: 'tata1mg',
+        name: 'Tata 1mg',
+        domain: '1mg.com',
+        aliasDomains: ['www.1mg.com'],
+        loginUrl: 'https://www.1mg.com/',
+        category: 'Health & Wellness',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FFF1F2',
+        brandText: '#E11D48',
+        description: 'Prescription refills, home blood tests, and medicine price checks.',
+        tasks: 'medicines pharmacy prescription lab blood test health tata',
+      },
+      {
+        id: 'pharmeasy',
+        name: 'PharmEasy',
+        domain: 'pharmeasy.in',
+        aliasDomains: ['www.pharmeasy.in'],
+        loginUrl: 'https://pharmeasy.in/',
+        category: 'Health & Wellness',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#F0FDFA',
+        brandText: '#0F766E',
+        description: 'Medicine delivery, healthcare products, and full-body checkups.',
+        tasks: 'medicine pharmacy checkup lab diagnostics health',
+      },
+      {
+        id: 'practo',
+        name: 'Practo',
+        domain: 'practo.com',
+        aliasDomains: ['www.practo.com'],
+        loginUrl: 'https://www.practo.com/',
+        category: 'Health & Wellness',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#EFF6FF',
+        brandText: '#1D4ED8',
+        description: 'Book specialist doctor appointments, video consults, and records.',
+        tasks: 'doctor clinic appointment consultation prescription health',
+      },
+
+      // Mobility & Telecom
+      {
+        id: 'uber',
+        name: 'Uber',
+        domain: 'm.uber.com',
+        aliasDomains: ['uber.com', 'www.uber.com', 'riders.uber.com'],
+        loginUrl: 'https://m.uber.com/',
+        category: 'Mobility & Telecom',
+        featured: false,
+        authType: 'Phone / Email OTP',
+        brandBg: '#F4F4F5',
+        brandText: '#18181B',
+        description: 'Book cabs, autos, airport rides, and download trip receipts.',
+        tasks: 'cab taxi auto ride airport commute receipts uber',
+      },
+      {
+        id: 'ola',
+        name: 'Ola Cabs',
+        domain: 'book.olacabs.com',
+        aliasDomains: ['olacabs.com', 'www.olacabs.com'],
+        loginUrl: 'https://book.olacabs.com/',
+        category: 'Mobility & Telecom',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#F7FEE7',
+        brandText: '#4D7C0F',
+        description: 'Book city cabs, autos, outstation rentals, and download invoices.',
+        tasks: 'cab taxi auto outstation ride commute ola',
+      },
+      {
+        id: 'rapido',
+        name: 'Rapido',
+        domain: 'rapido.bike',
+        aliasDomains: ['www.rapido.bike'],
+        loginUrl: 'https://www.rapido.bike/',
+        category: 'Mobility & Telecom',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FEFCE8',
+        brandText: '#A16207',
+        description: 'Quick bike taxis, autos, and local parcel pickups across Indian cities.',
+        tasks: 'bike taxi auto commute parcel ride rapido',
+      },
+      {
+        id: 'airtel',
+        name: 'Airtel Thanks',
+        domain: 'airtel.in',
+        aliasDomains: ['www.airtel.in'],
+        loginUrl: 'https://www.airtel.in/manage-account/login',
+        category: 'Mobility & Telecom',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#FEF2F2',
+        brandText: '#DC2626',
+        description: 'Mobile prepaid/postpaid bills, Xstream Fiber broadband, and DTH.',
+        tasks: 'mobile recharge broadband wifi postpaid bill dth telecom airtel',
+      },
+      {
+        id: 'myjio',
+        name: 'MyJio',
+        domain: 'jio.com',
+        aliasDomains: ['www.jio.com'],
+        loginUrl: 'https://www.jio.com/selfcare/login/',
+        category: 'Mobility & Telecom',
+        featured: false,
+        authType: 'Phone OTP',
+        brandBg: '#EFF6FF',
+        brandText: '#1D4ED8',
+        description: 'Jio mobile recharges, JioFiber bills, data usage, and plan upgrades.',
+        tasks: 'mobile recharge jiofiber wifi broadband bill telecom jio',
+      },
+
+      // Global Daily
+      {
+        id: 'whatsapp-web',
+        name: 'WhatsApp Web',
+        domain: 'web.whatsapp.com',
+        iconDomain: 'whatsapp.com',
+        aliasDomains: ['whatsapp.com'],
+        loginUrl: 'https://web.whatsapp.com/',
+        category: 'Global Daily',
+        featured: false,
+        authType: 'QR / Phone Link',
+        brandBg: '#F0FDF4',
+        brandText: '#15803D',
+        description: 'Link your WhatsApp session to read updates, groups, and reply live.',
+        tasks: 'chat messaging whatsapp groups calls daily communication',
+      },
+      {
+        id: 'youtube',
+        name: 'YouTube',
+        domain: 'youtube.com',
+        aliasDomains: ['www.youtube.com', 'm.youtube.com'],
+        loginUrl: 'https://www.youtube.com/',
+        category: 'Global Daily',
+        featured: false,
+        authType: 'Google Sign-in',
+        brandBg: '#FEF2F2',
+        brandText: '#DC2626',
+        description: 'Check subscriptions, Watch Later queue, and summarize long videos.',
+        tasks: 'videos streaming music podcasts tutorials youtube',
+      },
+      {
+        id: 'linkedin',
+        name: 'LinkedIn',
+        domain: 'linkedin.com',
+        aliasDomains: ['www.linkedin.com'],
+        loginUrl: 'https://www.linkedin.com/login',
+        category: 'Global Daily',
+        featured: false,
+        authType: 'Email · Password',
+        brandBg: '#EFF6FF',
+        brandText: '#1D4ED8',
+        description: 'Track job applications, recruiter messages, and career updates.',
+        tasks: 'jobs career networking messages resume linkedin',
+      },
+      {
+        id: 'x-twitter',
+        name: 'X (Twitter)',
+        domain: 'x.com',
+        aliasDomains: ['twitter.com', 'www.x.com'],
+        loginUrl: 'https://x.com/i/flow/login',
+        category: 'Global Daily',
+        featured: false,
+        authType: 'Email · Password',
+        brandBg: '#F4F4F5',
+        brandText: '#18181B',
+        description: 'Follow breaking news, bookmarks, and India trending updates.',
+        tasks: 'social news bookmarks updates twitter x',
+      },
+    ];
+
+    function normalizeHostForMatch(raw) {
+      return String(raw || '')
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\\/\\//, '')
+        .replace(/^www\\./, '')
+        .split('/')[0];
+    }
+
+    function findLoginRecordForApp(app) {
+      if (!app || !Array.isArray(websiteLogins) || websiteLogins.length === 0) return null;
+      const targets = [app.domain]
+        .concat(Array.isArray(app.aliasDomains) ? app.aliasDomains : [])
+        .map(normalizeHostForMatch)
+        .filter(Boolean);
+      for (const login of websiteLogins) {
+        if (!login || !login.domain || revokingDomainStates[login.domain]) continue;
+        const loginHost = normalizeHostForMatch(login.domain);
+        for (const t of targets) {
+          if (loginHost === t || loginHost.endsWith('.' + t) || t.endsWith('.' + loginHost)) {
+            return login;
+          }
+        }
+      }
+      return null;
+    }
+
+    function setConnectionsViewMode(mode) {
+      connectionsViewMode = mode === 'active' ? 'active' : 'discover';
+      const modes = ['discover', 'active'];
+      for (const m of modes) {
+        const btn = document.getElementById('connections-view-' + m);
+        if (!btn) continue;
+        btn.className =
+          m === connectionsViewMode
+            ? 'px-3.5 h-8 rounded-full bg-white text-zinc-950 text-xs font-semibold shadow-2xs whitespace-nowrap transition-all cursor-pointer'
+            : 'px-3.5 h-8 rounded-full bg-transparent text-zinc-500 hover:text-zinc-900 text-xs font-medium whitespace-nowrap transition-all cursor-pointer';
+      }
+      const discoverSec = document.getElementById('connections-discover-section');
+      const activeSec = document.getElementById('connections-active-section');
+      if (discoverSec) {
+        discoverSec.classList.toggle('hidden', connectionsViewMode === 'active');
+      }
+      if (activeSec) {
+        activeSec.classList.toggle('hidden', connectionsViewMode !== 'active');
+      }
+    }
+
+    function setConsumerAppCategory(cat) {
+      currentConsumerAppCategory = cat || 'all';
+      renderConsumerAppsDirectory();
+    }
+
+    function clearConsumerAppSearch() {
+      const input = document.getElementById('connections-app-search');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      renderConsumerAppsDirectory();
+    }
+
+    function manageConnectedConsumerApp(domain) {
+      if (!domain) return;
+      setConnectionsViewMode('active');
+      const searchEl = document.getElementById('control-search-input');
+      if (searchEl && searchEl.value) {
+        searchEl.value = '';
+      }
+      if (currentControlFilter !== 'all') {
+        setControlFilter('all');
+      }
+      expandedControlDomains.add(domain);
+      renderWebsiteLogins();
+      const target = document.getElementById('connections-active-section');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    async function connectConsumerAppInChat(appId, isReconnect = false) {
+      const app = CONSUMER_APPS_CATALOG.find((a) => a.id === appId);
+      if (!app) return;
+      if (connectingConsumerAppId) return;
+      connectingConsumerAppId = appId;
+      renderConsumerAppsDirectory();
+
+      const promptText = isReconnect
+        ? 'Please open ' +
+          app.name +
+          ' (' +
+          app.loginUrl +
+          ') in the live browser and refresh or sign in to my account right now. This site typically uses ' +
+          app.authType +
+          '. Reuse any saved credentials or phone/email if available, and ask me right here in chat whenever you need my phone number, password, OTP, PIN, QR scan, or captcha. Confirm once the session is active and saved.'
+        : 'Please sign in to ' +
+          app.name +
+          ' (' +
+          app.loginUrl +
+          ') in the live browser right now. First check if I am already logged in; if not, go to the login screen (' +
+          app.authType +
+          '), reuse any saved credentials or phone/email if available, and ask me right here in chat whenever you need my phone number, password, OTP, PIN, QR scan, or captcha. Let me know once the session is active and saved.';
+
+      try {
+        await startNewChatSession();
+        updateSendOrStopButton(true);
+        optimisticUserPrompt = {
+          text: promptText,
+          imageUrl: '',
+          imageName: '',
+          created_at: new Date().toISOString(),
+        };
+        renderChatMessages(
+          lastChatDataSnapshot ? lastChatDataSnapshot.messages : [],
+          lastChatDataSnapshot ? lastChatDataSnapshot.richEvents : [],
+          null,
+          [],
+          true,
+          true
+        );
+
+        const res = await fetch('/api/dashboard/chat/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: promptText,
+            chatId: activeChatId > 0 ? activeChatId : undefined,
+            stealthMode: isStealthModeEnabled(),
+          }),
+        });
+        const data = await res.json();
+        if (data && data.chatId) {
+          activeChatId = Number(data.chatId);
+        }
+        showToast('Starting live ' + app.name + ' sign-in in Chat...');
+        await pollChatState(activeChatId, false);
+      } catch (err) {
+        showToast('Could not start ' + app.name + ' sign-in in Chat.');
+      } finally {
+        connectingConsumerAppId = '';
+        renderConsumerAppsDirectory();
+      }
+    }
+
+    async function launchLiveLoginForDomain(domain, siteName, loginUrl) {
+      if (!domain) return;
+      const matchedApp = CONSUMER_APPS_CATALOG.find(
+        (a) =>
+          normalizeHostForMatch(a.domain) === normalizeHostForMatch(domain) ||
+          (a.aliasDomains || []).some((al) => normalizeHostForMatch(al) === normalizeHostForMatch(domain))
+      );
+      if (matchedApp) {
+        await connectConsumerAppInChat(matchedApp.id, true);
+        return;
+      }
+      const targetUrl = loginUrl || 'https://' + domain;
+      const displayName = siteName || domain;
+      const promptText =
+        'Please sign in to ' +
+        displayName +
+        ' (' +
+        targetUrl +
+        ') in the live browser right now. Reuse any saved credentials if available, and ask me right here in chat for my phone number, password, OTP, or captcha as needed. Let me know once I am signed in.';
+      try {
+        await startNewChatSession();
+        updateSendOrStopButton(true);
+        optimisticUserPrompt = {
+          text: promptText,
+          imageUrl: '',
+          imageName: '',
+          created_at: new Date().toISOString(),
+        };
+        renderChatMessages([], [], null, [], true, true);
+        const res = await fetch('/api/dashboard/chat/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: promptText,
+            chatId: activeChatId > 0 ? activeChatId : undefined,
+            stealthMode: isStealthModeEnabled(),
+          }),
+        });
+        const data = await res.json();
+        if (data && data.chatId) activeChatId = Number(data.chatId);
+        showToast('Starting live sign-in for ' + displayName + ' in Chat...');
+        await pollChatState(activeChatId, false);
+      } catch {
+        showToast('Could not start live sign-in in Chat.');
+      }
+    }
+
+    function renderConsumerCategoryTabs(connectedAppsCount) {
+      const tabsEl = document.getElementById('connections-category-tabs');
+      if (!tabsEl) return;
+
+      const tabs = [
+        { id: 'all', label: 'All Apps', count: CONSUMER_APPS_CATALOG.length },
+        { id: 'connected', label: 'Connected', count: connectedAppsCount },
+      ].concat(
+        CONSUMER_APP_CATEGORIES.map((cat) => ({
+          id: cat,
+          label: cat,
+          count: CONSUMER_APPS_CATALOG.filter((a) => a.category === cat).length,
+        }))
+      );
+
+      tabsEl.innerHTML = tabs
+        .map((t) => {
+          const isActive = currentConsumerAppCategory === t.id;
+          const jsId = t.id.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, "\\\\'");
+          return \`
+            <button
+              type="button"
+              onclick="setConsumerAppCategory('\${jsId}')"
+              class="px-3.5 h-8 rounded-full text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer \${
+                isActive
+                  ? 'bg-zinc-950 text-white font-semibold shadow-2xs'
+                  : 'bg-[#F4F4F5] text-zinc-600 hover:bg-zinc-200/80 hover:text-zinc-950 font-medium'
+              }"
+            >
+              \${escapeHtml(t.label)} <span class="\${isActive ? 'text-zinc-300' : 'text-zinc-400'} ml-0.5 [font-variant-numeric:tabular-nums]">\${t.count}</span>
+            </button>
+          \`;
+        })
+        .join('');
+    }
+
+    function renderConsumerAppsDirectory() {
+      const catalogGrid = document.getElementById('connections-catalog-grid');
+      const summaryEl = document.getElementById('connections-directory-summary');
+      const searchInput = document.getElementById('connections-app-search');
+      const clearBtn = document.getElementById('connections-app-search-clear');
+      if (!catalogGrid) return;
+
+      const query = (searchInput?.value || '').trim().toLowerCase();
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !query);
+      }
+
+      const enriched = CONSUMER_APPS_CATALOG.map((app) => {
+        const loginRecord = findLoginRecordForApp(app);
+        const isSignedIn = Boolean(loginRecord && loginRecord.loginStatus === 'logged_in');
+        const isSavedOnly = Boolean(
+          loginRecord &&
+            !isSignedIn &&
+            loginRecord.loginStatus !== 'revoked' &&
+            (loginRecord.hasPassword || loginRecord.username || loginRecord.email || loginRecord.phone)
+        );
+        return { app, loginRecord, isSignedIn, isSavedOnly };
+      });
+
+      const connectedAppsCount = enriched.filter((e) => e.isSignedIn).length;
+      if (summaryEl) {
+        summaryEl.textContent =
+          CONSUMER_APPS_CATALOG.length +
+          ' apps · ' +
+          CONSUMER_APP_CATEGORIES.length +
+          ' categories' +
+          (connectedAppsCount > 0 ? ' · ' + connectedAppsCount + ' signed in' : '');
+      }
+
+      renderConsumerCategoryTabs(connectedAppsCount);
+
+      const filtered = enriched
+        .filter(({ app, isSignedIn }) => {
+          if (currentConsumerAppCategory === 'connected' && !isSignedIn) return false;
+          if (
+            currentConsumerAppCategory !== 'all' &&
+            currentConsumerAppCategory !== 'connected' &&
+            app.category !== currentConsumerAppCategory
+          ) {
+            return false;
+          }
+          if (query) {
+            const hay = (
+              app.name +
+              ' ' +
+              app.domain +
+              ' ' +
+              (app.aliasDomains || []).join(' ') +
+              ' ' +
+              app.category +
+              ' ' +
+              app.authType +
+              ' ' +
+              app.description +
+              ' ' +
+              (app.tasks || '')
+            ).toLowerCase();
+            return hay.includes(query);
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          if (a.isSignedIn && !b.isSignedIn) return -1;
+          if (!a.isSignedIn && b.isSignedIn) return 1;
+          return 0;
+        });
+
+      if (filtered.length === 0) {
+        const isConnEmpty = currentConsumerAppCategory === 'connected' && !query;
+        catalogGrid.innerHTML = \`
+          <div class="col-span-full rounded-[20px] border border-zinc-200/80 bg-[#FAFAFA] py-12 px-6 text-center space-y-2.5">
+            <div class="text-sm font-semibold text-zinc-900">\${isConnEmpty ? 'No catalog apps signed in yet' : 'No matching apps found'}</div>
+            <p class="text-xs text-zinc-500 max-w-md mx-auto">
+              \${
+                isConnEmpty
+                  ? 'Click Connect on any Indian or global consumer app to sign in with Windface in real time.'
+                  : 'Try another keyword, or use Add login above to connect any custom website.'
+              }
+            </p>
+            <div class="pt-1 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onclick="clearConsumerAppSearch(); setConsumerAppCategory('all');"
+                class="px-3.5 h-8 rounded-full bg-white hover:bg-zinc-50 border border-zinc-200/90 text-xs font-semibold text-zinc-800 cursor-pointer transition-colors"
+              >
+                Show all apps
+              </button>
+              \${
+                !isConnEmpty
+                  ? \`<button
+                      type="button"
+                      onclick="openWebsiteLoginModal()"
+                      class="px-3.5 h-8 rounded-full bg-zinc-950 hover:bg-zinc-800 text-xs font-semibold text-white cursor-pointer transition-colors"
+                    >
+                      + Add custom site
+                    </button>\`
+                  : ''
+              }
+            </div>
+          </div>
+        \`;
+        return;
+      }
+
+      catalogGrid.innerHTML = filtered
+        .map(({ app, loginRecord, isSignedIn, isSavedOnly }) => {
+          const jsId = app.id.replace(/'/g, "\\\\'");
+          const jsDomain = (loginRecord?.domain || app.domain).replace(/'/g, "\\\\'");
+          const faviconUrl =
+            'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(app.iconDomain || app.domain) + '&sz=128';
+          const initials = app.name.slice(0, 2).toUpperCase();
+          const isLaunching = connectingConsumerAppId === app.id;
+
+          return \`
+            <div class="bg-white rounded-[18px] border \${
+              isSignedIn ? 'border-emerald-200/90' : 'border-zinc-200/80 hover:border-zinc-300'
+            } p-4 flex flex-col justify-between gap-3 transition-all duration-150">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                  <div
+                    class="w-11 h-11 rounded-[12px] border border-zinc-200/75 flex items-center justify-center shrink-0 overflow-hidden p-2"
+                    style="background-color: \${app.brandBg};"
+                  >
+                    <img
+                      src="\${escapeHtml(faviconUrl)}"
+                      alt="\${escapeHtml(app.name)}"
+                      referrerpolicy="no-referrer"
+                      loading="lazy"
+                      class="w-6 h-6 object-contain rounded-xs"
+                      onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');"
+                    />
+                    <span class="hidden text-xs font-bold" style="color: \${app.brandText};">\${escapeHtml(initials)}</span>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                      <h3 class="text-[14px] font-semibold text-zinc-950 leading-snug truncate">\${escapeHtml(app.name)}</h3>
+                      \${
+                        isSignedIn
+                          ? \`<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" title="Signed in"></span>\`
+                          : ''
+                      }
+                    </div>
+                    <div class="text-[11.5px] text-zinc-500 truncate mt-0.5">
+                      \${escapeHtml(app.category)} · \${escapeHtml(app.authType)}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="shrink-0">
+                  \${
+                    isSignedIn
+                      ? \`<button
+                          type="button"
+                          onclick="manageConnectedConsumerApp('\${jsDomain}')"
+                          class="px-3 h-8 rounded-full bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200/80 text-xs font-semibold text-emerald-700 whitespace-nowrap transition-colors cursor-pointer"
+                        >
+                          Connected
+                        </button>\`
+                      : \`<button
+                          type="button"
+                          onclick="connectConsumerAppInChat('\${jsId}', false)"
+                          \${isLaunching ? 'disabled' : ''}
+                          class="px-3.5 h-8 rounded-full bg-zinc-950 hover:bg-zinc-800 active:scale-[0.98] text-xs font-semibold text-white whitespace-nowrap transition-all cursor-pointer disabled:opacity-60"
+                        >
+                          \${isLaunching ? 'Opening...' : isSavedOnly ? 'Sign in' : 'Connect'}
+                        </button>\`
+                  }
+                </div>
+              </div>
+              <p class="text-xs text-zinc-500 leading-relaxed line-clamp-2">\${escapeHtml(app.description)}</p>
+            </div>
+          \`;
+        })
+        .join('');
+    }
+
+    function renderControlToggleSwitch(isOn, onclickExpr, ariaLabel) {
+      return \`
+        <button
+          type="button"
+          role="switch"
+          aria-checked="\${isOn ? 'true' : 'false'}"
+          aria-label="\${escapeHtml(ariaLabel)}"
+          onclick="\${onclickExpr}"
+          class="w-9 h-5 rounded-full p-0.5 flex items-center \${isOn ? 'bg-zinc-950 justify-end' : 'bg-zinc-200 justify-start'} transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+        >
+          <span class="w-4 h-4 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.18)] block transition-transform"></span>
+        </button>
+      \`;
+    }
+
+    function renderControlGlobalPermissions() {
+      const container = document.getElementById('control-global-permissions');
+      if (!container) return;
+      const perms = getControlGlobalPerms();
+      const rows = [
+        { key: 'autoSignIn', title: 'Auto sign-in', desc: 'When a session expires' },
+        { key: 'saveNewLogins', title: 'Save new logins', desc: 'After you sign in once' },
+        { key: 'askBeforePaying', title: 'Ask before paying', desc: 'Every UPI or card payment' },
+      ];
+      container.innerHTML = rows
+        .map(
+          (row) => \`
+            <div class="py-3.5 first:pt-2 last:pb-1 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-[13px] font-medium text-zinc-900 leading-snug">\${row.title}</div>
+                <div class="text-[11.5px] text-zinc-400 mt-0.5 leading-snug">\${row.desc}</div>
+              </div>
+              \${renderControlToggleSwitch(
+                Boolean(perms[row.key]),
+                "toggleControlGlobalPerm('" + row.key + "')",
+                row.title
+              )}
+            </div>
+          \`
+        )
+        .join('');
+    }
+
+    function toggleControlGlobalPerm(key) {
+      const perms = getControlGlobalPerms();
+      perms[key] = !perms[key];
+      saveControlGlobalPerms(perms);
+      renderControlGlobalPermissions();
+      const labels = {
+        autoSignIn: 'Auto sign-in',
+        saveNewLogins: 'Save new logins',
+        askBeforePaying: 'Ask before paying',
+      };
+      showToast((labels[key] || 'Permission') + (perms[key] ? ' enabled' : ' turned off'));
+    }
+
+    function setControlFilter(filter) {
+      currentControlFilter = filter;
+      const tabs = ['all', 'signed_in', 'signed_out'];
+      for (const t of tabs) {
+        const btn = document.getElementById('control-filter-' + t);
+        if (!btn) continue;
+        btn.className =
+          t === filter
+            ? 'px-3.5 h-9 rounded-full bg-white border border-zinc-200/90 text-zinc-950 text-xs font-semibold shadow-2xs whitespace-nowrap transition-all cursor-pointer'
+            : 'px-3 h-9 rounded-full bg-transparent border border-transparent text-zinc-500 hover:text-zinc-900 text-xs font-medium whitespace-nowrap transition-all cursor-pointer';
+      }
+      renderWebsiteLogins();
+    }
+
+    function toggleWebsiteAccordion(domain) {
+      if (!domain) return;
+      if (expandedControlDomains.has(domain)) {
+        expandedControlDomains.delete(domain);
+      } else {
+        expandedControlDomains.add(domain);
+      }
+      renderWebsiteLogins();
+    }
+
+    async function toggleSitePermission(domain, permKey, ev) {
+      if (ev) ev.stopPropagation();
+      if (!domain) return;
+      const item = websiteLogins.find((l) => l.domain === domain);
+      const perms = getControlSitePerms(domain, item);
+      const nextVal = !perms[permKey];
+      setControlSitePerm(domain, permKey, nextVal);
+      if (permKey === 'autoSignIn' && item) {
+        item.autoRelogin = nextVal;
+        if (item.username || item.email || item.phone) {
+          fetch('/api/dashboard/logins/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              domain: item.domain,
+              siteName: item.siteName,
+              category: item.category,
+              authMethod: item.authMethod === 'otp_only' ? 'otp_only' : 'password',
+              username: item.username || item.userId || '',
+              email: item.email || '',
+              phone: item.phone || '',
+              password: item.authMethod === 'otp_only' ? '' : item.password || '',
+              loginUrl: item.loginUrl || undefined,
+              notes: item.notes || undefined,
+              autoRelogin: nextVal,
+            }),
+          }).catch(() => {});
+        }
+      }
+      renderWebsiteLogins();
+    }
 
     async function loadWebsiteLogins(forceInspect, showFeedback = false) {
+      renderControlGlobalPermissions();
       if (Object.keys(revokingDomainStates).length > 0 && !showFeedback) {
         return;
       }
       const myGeneration = loginStateGeneration;
       const iconEl = document.getElementById('icon-refresh-logins');
-      const textEl = document.getElementById('text-refresh-logins');
       const syncStatusEl = document.getElementById('control-sync-status');
 
       if (showFeedback) {
         if (iconEl) iconEl.classList.add('animate-spin');
-        if (textEl) textEl.textContent = 'Syncing...';
+        if (syncStatusEl) syncStatusEl.textContent = 'Syncing...';
       }
 
       try {
@@ -7197,12 +9487,12 @@ export function renderWindfaceDashboardHtml(): string {
         renderWebsiteLogins();
 
         if (syncStatusEl) {
-          const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
           syncStatusEl.textContent = 'Synced ' + timeStr;
         }
         if (showFeedback) {
           const activeCount = websiteLogins.filter((l) => l.loginStatus === 'logged_in').length;
-          showToast('Synced browser sessions (' + activeCount + ' active website login' + (activeCount === 1 ? '' : 's') + ').');
+          showToast('Synced browser sessions (' + activeCount + ' signed in).');
         }
       } catch (err) {
         console.warn('Error loading logins:', err);
@@ -7210,14 +9500,14 @@ export function renderWindfaceDashboardHtml(): string {
         if (forceInspect) isSyncingLogins = false;
         if (showFeedback) {
           if (iconEl) iconEl.classList.remove('animate-spin');
-          if (textEl) textEl.textContent = 'Refresh Logins';
         }
       }
     }
 
     const unmaskedLoginPasswords = new Set();
 
-    function toggleRevealLoginPassword(domain) {
+    function toggleRevealLoginPassword(domain, ev) {
+      if (ev) ev.stopPropagation();
       if (!domain) return;
       if (unmaskedLoginPasswords.has(domain)) {
         unmaskedLoginPasswords.delete(domain);
@@ -7266,9 +9556,13 @@ export function renderWindfaceDashboardHtml(): string {
       }
     }
 
+    let isEditingWebsiteLogin = false;
+
     function openWebsiteLoginModal(domain) {
       const modal = document.getElementById('website-login-modal');
       const titleEl = document.getElementById('website-login-modal-title');
+      const subtitleEl = document.getElementById('website-login-modal-subtitle');
+      const saveBtnTextEl = document.getElementById('wl-save-btn-text');
       const domainInput = document.getElementById('wl-domain');
       const siteNameInput = document.getElementById('wl-site-name');
       const authMethodInput = document.getElementById('wl-auth-method');
@@ -7284,12 +9578,15 @@ export function renderWindfaceDashboardHtml(): string {
 
       if (!modal) return;
       const existing = domain ? websiteLogins.find((l) => l.domain === domain) : null;
+      isEditingWebsiteLogin = Boolean(existing);
 
       if (passwordInput) passwordInput.type = 'password';
       if (toggleBtn) toggleBtn.textContent = 'Show';
 
       if (existing) {
-        if (titleEl) titleEl.textContent = 'Edit Website Login — ' + (existing.siteName || existing.domain);
+        if (titleEl) titleEl.textContent = 'Edit website login';
+        if (subtitleEl) subtitleEl.textContent = 'Update saved details for ' + (existing.siteName || existing.domain) + '.';
+        if (saveBtnTextEl) saveBtnTextEl.textContent = 'Save changes';
         if (domainInput) domainInput.value = existing.domain || '';
         if (siteNameInput) siteNameInput.value = existing.siteName || '';
         if (authMethodInput) {
@@ -7304,7 +9601,9 @@ export function renderWindfaceDashboardHtml(): string {
         if (notesInput) notesInput.value = existing.notes || '';
         if (autoReloginInput) autoReloginInput.checked = existing.autoRelogin !== false;
       } else {
-        if (titleEl) titleEl.textContent = 'Add Website Login Credentials';
+        if (titleEl) titleEl.textContent = 'Add website login';
+        if (subtitleEl) subtitleEl.textContent = 'Saved securely for automatic sign-in when sessions expire.';
+        if (saveBtnTextEl) saveBtnTextEl.textContent = 'Save login';
         if (domainInput) domainInput.value = '';
         if (siteNameInput) siteNameInput.value = '';
         if (authMethodInput) authMethodInput.value = 'password';
@@ -7350,15 +9649,14 @@ export function renderWindfaceDashboardHtml(): string {
         return;
       }
       if (authMethod === 'password' && password && /^\\d{4,8}$/.test(password.trim())) {
-        showToast('4–8 digit numeric OTP codes are not allowed in the password field. Switch to OTP Login if this site uses OTPs.');
+        showToast('4–8 digit numeric OTP codes are not allowed in the password field. Switch to OTP / verification code if this site uses OTPs.');
         return;
       }
 
       const saveBtn = document.getElementById('wl-save-btn');
-      if (saveBtn) {
-        saveBtn.disabled = true;
-        saveBtn.textContent = 'Saving...';
-      }
+      const saveBtnTextEl = document.getElementById('wl-save-btn-text');
+      if (saveBtn) saveBtn.disabled = true;
+      if (saveBtnTextEl) saveBtnTextEl.textContent = 'Saving...';
 
       try {
         const res = await fetch('/api/dashboard/logins/save', {
@@ -7385,21 +9683,23 @@ export function renderWindfaceDashboardHtml(): string {
         if (Array.isArray(data.logins)) {
           websiteLogins = data.logins;
         }
+        setControlSitePerm(domain, 'autoSignIn', autoRelogin);
+        expandedControlDomains.add(domain);
         renderWebsiteLogins();
         closeWebsiteLoginModal();
-        showToast(data.message || 'Saved website credentials to Supabase');
+        showToast(isEditingWebsiteLogin ? 'Updated website login' : 'Saved website login');
       } catch (err) {
         showToast(err.message || 'Could not save website credentials');
       } finally {
-        if (saveBtn) {
-          saveBtn.disabled = false;
-          saveBtn.textContent = 'Save to Supabase';
-        }
+        if (saveBtn) saveBtn.disabled = false;
+        if (saveBtnTextEl) saveBtnTextEl.textContent = isEditingWebsiteLogin ? 'Save changes' : 'Save login';
       }
     }
 
     function renderWebsiteLogins() {
-      const tbody = document.getElementById('logins-table-body');
+      renderControlGlobalPermissions();
+      renderConsumerAppsDirectory();
+      const listEl = document.getElementById('logins-accordion-list');
       const activeCount = websiteLogins.filter((l) => l.loginStatus === 'logged_in' && !revokingDomainStates[l.domain]).length;
       const savedCredsCount = websiteLogins.filter(
         (l) => l.loginStatus !== 'revoked' && !revokingDomainStates[l.domain] && (l.hasPassword || l.username || l.email || l.phone || l.storedInSupabase)
@@ -7418,210 +9718,303 @@ export function renderWindfaceDashboardHtml(): string {
       const mCookies = document.getElementById('metric-total-cookies');
       if (mCookies) mCookies.textContent = String(totalCookies);
 
-      if (!tbody) return;
+      if (!listEl) return;
+
+      if (!hasAutoExpandedFirstControlDomain && websiteLogins.length > 0) {
+        const firstPreferred = websiteLogins.find((l) => l.loginStatus === 'logged_in') || websiteLogins[0];
+        if (firstPreferred && firstPreferred.domain) {
+          expandedControlDomains.add(firstPreferred.domain);
+        }
+        hasAutoExpandedFirstControlDomain = true;
+      }
+
+      const searchInput = document.getElementById('control-search-input');
+      const query = (searchInput?.value || '').trim().toLowerCase();
+
+      const filtered = websiteLogins.filter((item) => {
+        const isLoggedIn = item.loginStatus === 'logged_in' && !revokingDomainStates[item.domain];
+        if (currentControlFilter === 'signed_in' && !isLoggedIn) return false;
+        if (currentControlFilter === 'signed_out' && isLoggedIn) return false;
+        if (query) {
+          const hay = [
+            item.siteName,
+            item.domain,
+            item.email,
+            item.username,
+            item.phone,
+            item.category,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
       if (websiteLogins.length === 0) {
-        tbody.innerHTML = \`
-          <tr>
-            <td colspan="6" class="py-10 text-center text-sm text-zinc-500">
-              No website logins or saved auto-login credentials yet. Log in via Windface or click <strong>Add Website Login</strong> above.
-            </td>
-          </tr>
+        listEl.innerHTML = \`
+          <div class="py-14 px-6 text-center space-y-3">
+            <div class="w-11 h-11 rounded-full bg-zinc-100 text-zinc-500 flex items-center justify-center mx-auto">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M3.6 9h16.8M3.6 15h16.8"/>
+                <path d="M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/>
+              </svg>
+            </div>
+            <div class="text-sm font-semibold text-zinc-900">No websites connected yet</div>
+            <p class="text-xs text-zinc-500 max-w-sm mx-auto leading-relaxed">
+              Sign in to any website during a Windface chat task, or click <strong>Add login</strong> to store credentials for automatic sign-in.
+            </p>
+            <div class="pt-1">
+              <button type="button" onclick="openWebsiteLoginModal()" class="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer transition-colors">
+                <span>+ Add login</span>
+              </button>
+            </div>
+          </div>
         \`;
         return;
       }
 
-      tbody.innerHTML = websiteLogins
+      if (filtered.length === 0) {
+        listEl.innerHTML = \`
+          <div class="py-12 px-6 text-center space-y-2">
+            <div class="text-sm font-medium text-zinc-700">No matching websites</div>
+            <p class="text-xs text-zinc-400">Try clearing your search or switching back to All.</p>
+          </div>
+        \`;
+        return;
+      }
+
+      listEl.innerHTML = filtered
         .map((item) => {
-          const revokingState = revokingDomainStates[item.domain];
-          const recentRevoke = recentlyRevokedDomains[item.domain];
+          const domain = item.domain || '';
+          const escapedDomain = escapeHtml(domain);
+          const jsDomain = domain.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, "\\\\'");
+          const revokingState = revokingDomainStates[domain];
+          const recentRevoke = recentlyRevokedDomains[domain];
           const isJustRevoked = Boolean(recentRevoke && Date.now() - recentRevoke.at < 20000);
           const isLoggedIn = item.loginStatus === 'logged_in' && !revokingState;
-          const isLoggedOutWithSavedCreds = item.loginStatus === 'logged_out' && !revokingState;
-          const hasStoredDetails = Boolean(item.username || item.email || item.phone || item.hasPassword || item.password);
+          const isExpanded = expandedControlDomains.has(domain);
+          const sitePerms = getControlSitePerms(domain, item);
+          const cookieCount = revokingState ? 0 : Number(item.cookieCount) || 0;
+          const authLabel =
+            item.authMethod === 'otp_only'
+              ? 'Phone OTP'
+              : item.hasPassword || item.password
+              ? 'Password'
+              : item.phone && !item.email && !item.username
+              ? 'Phone OTP'
+              : 'Session';
 
-          let statusCellHtml = '';
+          const metaParts = [domain, authLabel];
+          if (cookieCount > 0) {
+            metaParts.push(cookieCount + (cookieCount === 1 ? ' cookie' : ' cookies'));
+          }
+
+          const signedInIdentity =
+            item.email ||
+            item.username ||
+            item.userId ||
+            item.phone ||
+            (isLoggedIn ? item.accountHint || 'Active browser session' : 'No saved account');
+
+          const faviconUrl =
+            'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(domain) + '&sz=128';
+          const initial = String(item.siteName || domain || 'W').trim().charAt(0).toUpperCase();
+
+          let statusHtml = '';
           if (revokingState) {
-            statusCellHtml = \`
-              <div class="inline-flex items-center gap-1.5 text-amber-600 font-semibold">
-                <svg class="w-3.5 h-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none">
+            statusHtml = \`
+              <span class="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
+                <svg class="w-3 h-3 animate-spin shrink-0" viewBox="0 0 24 24" fill="none">
                   <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="2.5"></circle>
-                  <path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
+                  <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
                 </svg>
-                <span>\${escapeHtml(revokingState.stageText)}</span>
-              </div>
+                <span>Revoking...</span>
+              </span>
             \`;
           } else if (isLoggedIn) {
-            statusCellHtml = \`
-              <div class="inline-flex items-center gap-1.5 text-emerald-600 font-semibold">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span>Active Login Session</span>
-              </div>
-              \${
-                item.hasPassword
-                  ? '<div class="text-[11px] text-emerald-700 font-medium mt-0.5">Auto-Login Password Saved in Supabase</div>'
-                  : hasStoredDetails
-                  ? '<div class="text-[11px] text-zinc-500 font-medium mt-0.5">OTP Pre-Fill Identifier Saved (No OTP Stored)</div>'
-                  : ''
-              }
-            \`;
-          } else if (isLoggedOutWithSavedCreds) {
-            statusCellHtml = \`
-              <div class="inline-flex items-center gap-1.5 text-indigo-600 font-semibold">
-                <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
-                <span>Session Expired · Auto-Login Ready</span>
-              </div>
-              <div class="text-[11px] text-zinc-500 mt-0.5">
-                \${item.hasPassword ? 'Agent will auto-fill saved password on next visit' : 'Agent will pre-fill identifier before asking OTP'}
-              </div>
-            \`;
-          } else if (isJustRevoked) {
-            statusCellHtml = \`
-              <div class="inline-flex items-center gap-1.5 text-emerald-600 font-semibold">
-                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor">
-                  <path fill-rule="evenodd" d="M16.704 5.29a1 1 0 010 1.42l-7.25 7.25a1 1 0 01-1.42 0l-3.25-3.25a1 1 0 011.42-1.42l2.54 2.54 6.54-6.54a1 1 0 011.42 0z" clip-rule="evenodd" />
-                </svg>
-                <span>Revoked · Session &amp; Supabase Wiped</span>
-              </div>
+            statusHtml = \`
+              <span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                <span>Signed in</span>
+              </span>
             \`;
           } else {
-            statusCellHtml = \`<span class="text-zinc-400 font-semibold">Revoked · Logged Out</span>\`;
+            statusHtml = \`
+              <span class="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400">
+                <span class="w-1.5 h-1.5 rounded-full bg-zinc-300 shrink-0"></span>
+                <span>\${isJustRevoked ? 'Revoked' : 'Signed out'}</span>
+              </span>
+            \`;
           }
 
-          let accountDetailsHtml = '';
-          if (revokingState) {
-            accountDetailsHtml = \`
-              <div class="font-semibold text-amber-700 tabular-nums">\${escapeHtml(revokingState.detailText)}</div>
-              <div class="text-[11px] text-zinc-400 mt-0.5">Wiping browser cookies &amp; stored Supabase credentials...</div>
-            \`;
-          } else if (!isLoggedIn && !isLoggedOutWithSavedCreds && isJustRevoked) {
-            accountDetailsHtml = \`
-              <div class="font-semibold text-zinc-900 tabular-nums">Logged out · Cookies &amp; saved credentials deleted</div>
-              <div class="text-[11px] text-emerald-600 mt-0.5">Verified clean at \${new Date(recentRevoke.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</div>
-            \`;
-          } else {
-            const credBadges = [];
-            if (item.username) {
-              credBadges.push(\`
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-800 text-[11px] font-medium border border-zinc-200/80">
-                  <span class="text-zinc-500">User/ID:</span>
-                  <span class="font-semibold tabular-nums">\${escapeHtml(item.username)}</span>
-                </span>
-              \`);
-            }
-            if (item.email) {
-              credBadges.push(\`
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-800 text-[11px] font-medium border border-zinc-200/80">
-                  <span class="text-zinc-500">Email:</span>
-                  <span class="font-semibold tabular-nums">\${escapeHtml(item.email)}</span>
-                </span>
-              \`);
-            }
-            if (item.phone) {
-              credBadges.push(\`
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-800 text-[11px] font-medium border border-zinc-200/80">
-                  <span class="text-zinc-500">Phone:</span>
-                  <span class="font-semibold tabular-nums">\${escapeHtml(item.phone)}</span>
-                </span>
-              \`);
-            }
-            if (item.hasPassword && item.password) {
-              const isRevealed = unmaskedLoginPasswords.has(item.domain);
-              const maskedPass = '••••••••' + (item.password.length > 2 ? item.password.slice(-2) : '');
-              credBadges.push(\`
-                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-50/90 text-zinc-900 text-[11px] font-medium border border-rose-200/80">
-                  <span class="text-rose-600 font-semibold">Password:</span>
-                  <span class="font-mono font-semibold tabular-nums">\${isRevealed ? escapeHtml(item.password) : escapeHtml(maskedPass)}</span>
-                  <button type="button" onclick="toggleRevealLoginPassword('\${escapeHtml(item.domain)}')" class="text-[10px] font-bold text-[#ff477e] hover:underline ml-0.5 cursor-pointer">
-                    \${isRevealed ? 'Hide' : 'Show'}
+          const isPasswordRevealed = unmaskedLoginPasswords.has(domain);
+          const maskedPass =
+            item.hasPassword && item.password
+              ? '••••••••' + (item.password.length > 2 ? item.password.slice(-2) : '')
+              : '';
+
+          const jsSiteName = String(item.siteName || domain).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, "\\\\'");
+          const jsLoginUrl = String(item.loginUrl || '').replace(/\\\\/g, '\\\\\\\\').replace(/'/g, "\\\\'");
+
+          const expandedHtml = isExpanded
+            ? \`
+              <div class="mt-3.5 sm:ml-[52px] rounded-[18px] bg-[#F4F4F5]/90 p-4 sm:p-5 space-y-3.5">
+                <!-- Signed in as row -->
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span class="text-zinc-500">Signed in as</span>
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="font-semibold text-zinc-950 truncate">\${escapeHtml(signedInIdentity)}</span>
+                    \${
+                      item.hasPassword && item.password
+                        ? \`<span class="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 border-l border-zinc-300 pl-2.5">
+                            <span class="font-mono text-zinc-700">\${isPasswordRevealed ? escapeHtml(item.password) : escapeHtml(maskedPass)}</span>
+                            <button type="button" onclick="toggleRevealLoginPassword('\${jsDomain}', event)" class="text-zinc-500 hover:text-zinc-900 font-medium cursor-pointer">\${isPasswordRevealed ? 'Hide' : 'Show'}</button>
+                          </span>\`
+                        : ''
+                    }
+                  </div>
+                </div>
+
+                <!-- Drawer Action Footer -->
+                <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1 border-t border-zinc-200/70">
+                  \${
+                    !isLoggedIn
+                      ? \`<button
+                          type="button"
+                          onclick="event.stopPropagation(); launchLiveLoginForDomain('\${jsDomain}', '\${jsSiteName}', '\${jsLoginUrl}')"
+                          class="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full bg-zinc-950 hover:bg-zinc-800 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <span>Sign in in chat</span>
+                        </button>\`
+                      : ''
+                  }
+                  <button
+                    type="button"
+                    onclick="event.stopPropagation(); openWebsiteLoginModal('\${jsDomain}')"
+                    class="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full bg-white hover:bg-zinc-50 border border-zinc-200/80 text-xs font-semibold text-zinc-800 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <svg class="w-3 h-3 text-zinc-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                    </svg>
+                    <span>Edit login</span>
                   </button>
-                </span>
-              \`);
-            } else if (item.authMethod === 'otp_only' && hasStoredDetails) {
-              credBadges.push(\`
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10px] font-semibold border border-amber-200/80">
-                  OTP Login (OTPs Never Stored)
-                </span>
-              \`);
-            }
-
-            accountDetailsHtml = \`
-              <div class="font-semibold text-zinc-900 tabular-nums">\${escapeHtml(item.accountHint)}</div>
-              \${
-                credBadges.length > 0
-                  ? \`<div class="flex flex-wrap items-center gap-1.5 mt-1.5">\${credBadges.join('')}</div>\`
-                  : ''
-              }
-              \${
-                item.notes
-                  ? \`<div class="text-[11px] text-zinc-500 mt-1">Note: \${escapeHtml(item.notes)}</div>\`
-                  : ''
-              }
-              \${
-                item.authCookies && item.authCookies.length > 0
-                  ? \`<div class="text-[11px] text-zinc-400 mt-0.5 tabular-nums">Auth keys: \${escapeHtml(item.authCookies.join(', '))}</div>\`
-                  : ''
-              }
-            \`;
-          }
-
-          let actionCellHtml = '';
-          if (revokingState) {
-            actionCellHtml = \`
-              <button disabled class="px-3.5 py-1.5 text-xs font-semibold glass-btn text-zinc-600 rounded-xl whitespace-nowrap inline-flex items-center gap-1.5 opacity-80 cursor-wait">
-                <svg class="w-3.5 h-3.5 animate-spin text-[#ff477e]" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="2.5"></circle>
-                  <path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
-                </svg>
-                Revoking...
-              </button>
-            \`;
-          } else if (isLoggedIn || isLoggedOutWithSavedCreds) {
-            actionCellHtml = \`
-              <div class="inline-flex items-center justify-end gap-2">
-                <button type="button" onclick="openWebsiteLoginModal('\${escapeHtml(item.domain)}')" class="glass-btn px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 rounded-xl whitespace-nowrap cursor-pointer">
-                  \${hasStoredDetails ? 'View / Edit' : 'Save Login'}
-                </button>
-                <button type="button" onclick="revokeLoginAccess('\${escapeHtml(item.domain)}')" class="px-3.5 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 active:bg-red-800 border border-red-700/80 rounded-xl shadow-xs hover:shadow-sm whitespace-nowrap cursor-pointer transition-all">
-                  Revoke Access
-                </button>
+                  \${
+                    item.loginStatus === 'revoked' && !isLoggedIn
+                      ? \`<button
+                          type="button"
+                          onclick="event.stopPropagation(); dismissRevokedLogin('\${jsDomain}')"
+                          class="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full bg-white hover:bg-zinc-50 border border-zinc-200/80 text-xs font-semibold text-zinc-600 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <span>Remove</span>
+                        </button>\`
+                      : \`<button
+                          type="button"
+                          onclick="event.stopPropagation(); revokeLoginAccess('\${jsDomain}')"
+                          \${revokingState ? 'disabled' : ''}
+                          class="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full bg-[#FEE2E2]/80 hover:bg-[#FECACA]/90 text-xs font-semibold text-[#DC2626] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+                        >
+                          <span>\${revokingState ? 'Revoking...' : 'Revoke access'}</span>
+                        </button>\`
+                  }
+                </div>
               </div>
-            \`;
-          } else {
-            actionCellHtml = \`
-              <div class="inline-flex items-center justify-end gap-2">
-                <button type="button" onclick="openWebsiteLoginModal('\${escapeHtml(item.domain)}')" class="glass-btn px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:text-zinc-900 rounded-lg whitespace-nowrap cursor-pointer">
-                  Re-Add Login
-                </button>
-                <button type="button" onclick="dismissRevokedLogin('\${escapeHtml(item.domain)}')" class="glass-btn px-2.5 py-1 text-[11px] font-semibold text-zinc-600 hover:text-zinc-900 rounded-lg whitespace-nowrap cursor-pointer">
-                  Dismiss
-                </button>
-              </div>
-            \`;
-          }
+            \`
+            : '';
 
           return \`
-            <tr class="hover:bg-zinc-50/80 transition-colors">
-              <td class="py-3.5 px-4 font-semibold text-zinc-900 align-top">
-                \${escapeHtml(item.siteName)}
-                <div class="text-xs font-normal text-zinc-500">\${escapeHtml(item.category)}</div>
-              </td>
-              <td class="py-3.5 px-4 tabular-nums text-xs text-zinc-700 align-top">\${escapeHtml(item.domain)}</td>
-              <td class="py-3.5 px-4 text-xs align-top">
-                \${statusCellHtml}
-              </td>
-              <td class="py-3.5 px-4 text-xs text-zinc-700 align-top">
-                \${accountDetailsHtml}
-              </td>
-              <td class="py-3.5 px-4 text-right tabular-nums text-xs font-medium text-zinc-700 align-top">
-                \${revokingState ? 'Clearing...' : isLoggedIn ? \`\${item.cookieCount} cookies \${item.hasLocalStorage ? '· LocalStorage' : ''}\` : '0 cookies · Session Idle'}
-              </td>
-              <td class="py-3.5 px-4 text-right align-top">
-                \${actionCellHtml}
-              </td>
-            </tr>
+            <div class="px-5 py-4 transition-colors">
+              <div
+                onclick="toggleWebsiteAccordion('\${jsDomain}')"
+                role="button"
+                tabindex="0"
+                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleWebsiteAccordion('\${jsDomain}');}"
+                class="flex items-center justify-between gap-3 cursor-pointer select-none"
+              >
+                <div class="flex items-center gap-3.5 min-w-0 flex-1">
+                  <div class="w-10 h-10 rounded-full bg-white border border-zinc-200/80 flex items-center justify-center shrink-0 overflow-hidden p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                    <img
+                      src="\${escapeHtml(faviconUrl)}"
+                      alt="\${escapeHtml(item.siteName || domain)}"
+                      referrerpolicy="no-referrer"
+                      loading="lazy"
+                      class="w-6 h-6 object-contain rounded-sm"
+                      onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');"
+                    />
+                    <span class="hidden text-xs font-bold text-zinc-700">\${escapeHtml(initial)}</span>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-[14.5px] font-semibold text-zinc-950 leading-snug truncate">\${escapeHtml(item.siteName || domain)}</span>
+                      \${statusHtml}
+                    </div>
+                    <div class="text-xs text-zinc-500 mt-0.5 truncate">
+                      \${escapeHtml(metaParts.join(' · '))}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-3 shrink-0">
+                  <div class="flex items-center gap-2.5" onclick="event.stopPropagation()">
+                    <span class="text-xs text-zinc-400 hidden sm:inline whitespace-nowrap">Auto sign-in</span>
+                    \${renderControlToggleSwitch(
+                      sitePerms.autoSignIn,
+                      "toggleSitePermission('" + jsDomain + "', 'autoSignIn', event)",
+                      'Auto sign-in for ' + (item.siteName || domain)
+                    )}
+                  </div>
+                  <span class="w-7 h-7 rounded-full hover:bg-zinc-100 flex items-center justify-center text-zinc-400 hover:text-zinc-700 transition-colors shrink-0">
+                    <svg class="w-4 h-4 transition-transform duration-200 \${isExpanded ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m6 9 6 6 6-6"/>
+                    </svg>
+                  </span>
+                </div>
+              </div>
+              \${expandedHtml}
+            </div>
           \`;
         })
         .join('');
+    }
+
+    async function handleRevokeAllAccess() {
+      if (isRevokingAll) return;
+      const targets = websiteLogins.filter(
+        (l) => l.domain && (l.loginStatus === 'logged_in' || l.loginStatus === 'logged_out' || l.hasPassword || l.username || l.email || l.phone)
+      );
+      if (targets.length === 0) {
+        showToast('No active website sessions or saved logins to revoke.');
+        return;
+      }
+
+      const labelEl = document.getElementById('text-revoke-all-access');
+      if (!isRevokeAllArmed) {
+        isRevokeAllArmed = true;
+        if (labelEl) labelEl.textContent = 'Click again to confirm (' + targets.length + ')';
+        if (revokeAllConfirmTimer) clearTimeout(revokeAllConfirmTimer);
+        revokeAllConfirmTimer = setTimeout(() => {
+          isRevokeAllArmed = false;
+          if (labelEl) labelEl.textContent = 'Revoke all access';
+        }, 4500);
+        return;
+      }
+
+      if (revokeAllConfirmTimer) clearTimeout(revokeAllConfirmTimer);
+      isRevokeAllArmed = false;
+      isRevokingAll = true;
+      if (labelEl) labelEl.textContent = 'Revoking all...';
+
+      try {
+        for (const item of targets) {
+          await revokeLoginAccess(item.domain);
+        }
+        showToast('Signed out everywhere and cleared saved logins.');
+      } finally {
+        isRevokingAll = false;
+        if (labelEl) labelEl.textContent = 'Revoke all access';
+      }
     }
 
     async function revokeLoginAccess(domain) {
@@ -7637,15 +10030,15 @@ export function renderWindfaceDashboardHtml(): string {
         detailText:
           initialCookies > 0
             ? 'Revoking ' + initialCookies + ' cookies & deleting saved credentials for ' + domain + '...'
-            : 'Deleting saved Supabase credentials & session tokens for ' + domain + '...',
+            : 'Deleting saved credentials & session tokens for ' + domain + '...',
       };
       renderWebsiteLogins();
 
       const stageTimer = setTimeout(() => {
         if (revokingDomainStates[domain]) {
           revokingDomainStates[domain] = {
-            stageText: 'Wiping Browser & Supabase...',
-            detailText: 'Clearing LocalStorage, IndexedDB & saved auto-login record...',
+            stageText: 'Wiping Browser & Saved Login...',
+            detailText: 'Clearing cookies, storage & saved auto-login record...',
           };
           renderWebsiteLogins();
         }
@@ -7687,14 +10080,14 @@ export function renderWindfaceDashboardHtml(): string {
             existingItem.username = undefined;
             existingItem.email = undefined;
             existingItem.phone = undefined;
-            existingItem.accountHint = 'Logged out · Session & saved credentials revoked';
+            existingItem.accountHint = 'Signed out · Session & saved login revoked';
           }
           renderWebsiteLogins();
           if (syncStatusEl) {
-            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
             syncStatusEl.textContent = 'Synced ' + timeStr;
           }
-          showToast(data.message || 'Revoked access & wiped saved credentials for ' + domain);
+          showToast(data.message || 'Revoked access for ' + domain);
           return;
         } catch (err) {
           lastErr = err;
@@ -7715,6 +10108,7 @@ export function renderWindfaceDashboardHtml(): string {
       if (!domain) return;
       loginStateGeneration++;
       delete recentlyRevokedDomains[domain];
+      expandedControlDomains.delete(domain);
       try {
         const res = await fetch('/api/dashboard/logins/dismiss', {
           method: 'POST',
@@ -7743,680 +10137,7 @@ export function renderWindfaceDashboardHtml(): string {
       await revokeLoginAccess(domain);
     }
 
-    // 3. VAULT (AGENT-DRIVEN CARDS STORED IN SUPABASE)
-    let activeVaultDetailId = null;
-
-    const VAULT_CATEGORY_LABELS = {
-      government_id: 'Government ID',
-      address: 'Address',
-      personal_info: 'Personal Info',
-      financial: 'Financial & Tax',
-      official_record: 'Official Record',
-      important: 'Important Record',
-    };
-
-    async function loadVaultDocuments(syncRemote = false) {
-      try {
-        const res = await fetch('/api/dashboard/vault' + (syncRemote ? '?sync=true' : ''));
-        if (!res.ok) return;
-        const data = await res.json();
-        vaultDocuments = Array.isArray(data.vault) ? data.vault : [];
-        const badgeEl = document.getElementById('badge-vault-count');
-        if (badgeEl) badgeEl.textContent = String(vaultDocuments.length);
-        renderVaultDocuments();
-        if (activeVaultDetailId) {
-          const stillExists = vaultDocuments.find((d) => d.id === activeVaultDetailId);
-          if (stillExists) {
-            renderVaultDetailModalContent(stillExists);
-          } else {
-            closeVaultDetailModal();
-          }
-        }
-        if (syncRemote) {
-          showToast('Synced Vault cards with Database (' + vaultDocuments.length + ' stored).');
-        }
-      } catch (err) {
-        console.warn('Error loading vault:', err);
-      }
-    }
-
-    function setVaultFilter(category) {
-      currentVaultFilter = category;
-      const cats = ['all', 'government_id', 'address', 'personal_info', 'official_record'];
-      for (const c of cats) {
-        const btn = document.getElementById('vault-filter-' + c);
-        if (btn) {
-          btn.className =
-            c === category
-              ? 'h-9 px-4 sm:px-5 flex items-center justify-center text-xs sm:text-sm font-semibold rounded-xl bg-white text-zinc-950 shadow-xs border border-zinc-200/90 whitespace-nowrap transition-all cursor-pointer'
-              : 'h-9 px-4 sm:px-5 flex items-center justify-center text-xs sm:text-sm font-medium rounded-xl text-zinc-600 hover:text-zinc-900 hover:bg-white/70 active:bg-white/90 whitespace-nowrap transition-all cursor-pointer';
-        }
-      }
-      renderVaultDocuments();
-    }
-
-    function maskIdentifier(val, id) {
-      if (unmaskedVaultIds.has(id)) return val;
-      const str = String(val || '');
-      if (str.length <= 4) return str;
-      return '•••• •••• ' + str.slice(-4);
-    }
-
-    function toggleRevealVaultDoc(id, ev) {
-      if (ev) ev.stopPropagation();
-      if (unmaskedVaultIds.has(id)) unmaskedVaultIds.delete(id);
-      else unmaskedVaultIds.add(id);
-      renderVaultDocuments();
-      if (activeVaultDetailId === id) {
-        const doc = vaultDocuments.find((d) => d.id === id);
-        if (doc) renderVaultDetailModalContent(doc);
-      }
-    }
-
-    function copyVaultFieldValue(val, label, ev) {
-      if (ev) ev.stopPropagation();
-      try {
-        navigator.clipboard.writeText(String(val || ''));
-        showToast('Copied ' + (label || 'value') + ' to clipboard.');
-      } catch {
-        showToast('Could not copy to clipboard.');
-      }
-    }
-
-    function countVaultCardDetails(doc) {
-      let count = 0;
-      if (doc.holderName) count++;
-      if (doc.identifierNumber) count++;
-      if (doc.issuedBy) count++;
-      if (doc.fields && typeof doc.fields === 'object') {
-        count += Object.keys(doc.fields).length;
-      }
-      return Math.max(1, count);
-    }
-
-    function getVaultCategoryIconSvg(category) {
-      if (category === 'government_id') {
-        return '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>';
-      }
-      if (category === 'address') {
-        return '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
-      }
-      if (category === 'personal_info') {
-        return '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>';
-      }
-      return '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>';
-    }
-
-    function renderVaultDocuments() {
-      const grid = document.getElementById('vault-cards-grid');
-      if (!grid) return;
-
-      const filtered =
-        currentVaultFilter === 'all'
-          ? vaultDocuments
-          : vaultDocuments.filter((d) => d.category === currentVaultFilter);
-
-      if (filtered.length === 0) {
-        grid.innerHTML = \`
-          <div class="col-span-full p-8 sm:p-10 rounded-2xl glass-card text-center max-w-2xl mx-auto space-y-3">
-            <div class="w-11 h-11 rounded-2xl bg-[#ff477e]/10 border border-[#ff477e]/25 text-[#ff477e] flex items-center justify-center mx-auto">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none">
-                <rect x="4" y="6" width="16" height="14" rx="3" stroke="currentColor" stroke-width="1.8"/>
-                <path d="M8 6V5C8 3.89543 8.89543 3 10 3H14C15.1046 3 16 3.89543 16 5V6" stroke="currentColor" stroke-width="1.8"/>
-                <circle cx="12" cy="13" r="2" stroke="currentColor" stroke-width="1.8"/>
-              </svg>
-            </div>
-            <div class="text-base font-bold text-zinc-900">
-              \${currentVaultFilter === 'all' ? 'Your Vault is empty' : 'No Vault cards in this category'}
-            </div>
-            <p class="text-xs sm:text-sm text-zinc-500 leading-relaxed max-w-lg mx-auto">
-              Whenever you share official or important personal details in Chat — such as a government ID (Aadhaar, PAN, Passport, Driving Licence), delivery address, or billing profile — Windface automatically creates a card here and stores it in Database.
-            </p>
-            <div class="pt-1 flex items-center justify-center gap-2.5">
-              <button onclick="switchTab('chat')" class="px-4 py-2 text-xs font-semibold glass-btn text-zinc-800 rounded-xl">
-                Tell Windface in Chat
-              </button>
-              <button onclick="openVaultModal()" class="px-4 py-2 text-xs font-semibold glass-btn-primary text-white rounded-xl">
-                Create Vault Card
-              </button>
-            </div>
-          </div>
-        \`;
-        return;
-      }
-
-      grid.innerHTML = filtered
-        .map((doc) => {
-          const heading = doc.heading || doc.title || 'Vault Card';
-          const description =
-            doc.description ||
-            doc.notes ||
-            (doc.docType + (doc.holderName ? ' · ' + doc.holderName : ''));
-          const catLabel = VAULT_CATEGORY_LABELS[doc.category] || 'Personal Info';
-          const perm = doc.agentPermission || 'allowed';
-          const permLabel =
-            perm === 'allowed'
-              ? 'Auto-Fill Allowed'
-              : perm === 'ask_first'
-              ? 'Ask First'
-              : 'Blocked';
-          const detailsCount = countVaultCardDetails(doc);
-          const dateLabel = doc.updatedAt
-            ? new Date(doc.updatedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })
-            : 'Saved';
-          const iconSvg = getVaultCategoryIconSvg(doc.category);
-          const hasIdentifier = Boolean(doc.identifierNumber);
-
-          return \`
-            <div
-              onclick="openVaultDetailModal('\${escapeHtml(doc.id)}')"
-              role="button"
-              tabindex="0"
-              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openVaultDetailModal('\${escapeHtml(doc.id)}');}"
-              class="group relative p-5 sm:p-6 rounded-2xl bg-white border border-zinc-200/90 hover:border-zinc-300 hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between space-y-4 text-left"
-            >
-              <div class="space-y-3">
-                <!-- Top Badge & Status Row -->
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span class="w-8 h-8 rounded-xl bg-zinc-100 flex items-center justify-center shrink-0 text-zinc-600 group-hover:bg-zinc-200/80 transition-colors">
-                      \${iconSvg}
-                    </span>
-                    <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider truncate">
-                      \${escapeHtml(doc.docType || catLabel)}
-                    </span>
-                  </div>
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 \${
-                    perm === 'allowed'
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
-                      : perm === 'ask_first'
-                      ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
-                      : 'bg-zinc-100 text-zinc-600 border border-zinc-200'
-                  }">
-                    <span class="w-1.5 h-1.5 rounded-full \${
-                      perm === 'allowed' ? 'bg-emerald-500' : perm === 'ask_first' ? 'bg-amber-500' : 'bg-zinc-400'
-                    }"></span>
-                    \${permLabel}
-                  </span>
-                </div>
-
-                <!-- Title & Description -->
-                <div>
-                  <h3 class="text-base font-bold text-zinc-900 group-hover:text-black tracking-tight leading-snug">
-                    \${escapeHtml(heading)}
-                  </h3>
-                  <p class="text-xs text-zinc-500 leading-relaxed line-clamp-2 mt-1">
-                    \${escapeHtml(description)}
-                  </p>
-                </div>
-
-                <!-- Structured Value Preview (if present) -->
-                \${
-                  hasIdentifier
-                    ? \`
-                      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-zinc-50/80 border border-zinc-100/90 text-xs">
-                        <span class="text-[10px] font-medium text-zinc-400 uppercase tracking-wider">Number / Ref</span>
-                        <span class="font-mono font-semibold text-zinc-800 tabular-nums">
-                          \${escapeHtml(maskIdentifier(doc.identifierNumber, doc.id))}
-                        </span>
-                      </div>
-                    \`
-                    : ''
-                }
-              </div>
-
-              <!-- Footer Row -->
-              <div class="pt-3 border-t border-zinc-100 flex items-center justify-between gap-2 text-xs">
-                <span class="text-zinc-400 tabular-nums truncate">
-                  \${detailsCount} \${detailsCount === 1 ? 'detail' : 'details'} · Updated \${escapeHtml(dateLabel)}
-                </span>
-                <span class="inline-flex items-center gap-1 font-semibold text-xs text-zinc-700 group-hover:text-zinc-950 transition-colors shrink-0">
-                  <span>View Details</span>
-                  <svg class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M5 12h14M12 5l7 7-7 7"/>
-                  </svg>
-                </span>
-              </div>
-            </div>
-          \`;
-        })
-        .join('');
-    }
-
-    function openVaultDetailModal(id) {
-      const doc = vaultDocuments.find((d) => d.id === id);
-      if (!doc) return;
-      activeVaultDetailId = id;
-      renderVaultDetailModalContent(doc);
-      const modal = document.getElementById('vault-detail-modal');
-      if (modal) modal.classList.remove('hidden');
-    }
-
-    function closeVaultDetailModal() {
-      activeVaultDetailId = null;
-      const modal = document.getElementById('vault-detail-modal');
-      if (modal) modal.classList.add('hidden');
-    }
-
-    function renderVaultDetailModalContent(doc) {
-      const container = document.getElementById('vault-detail-modal-body');
-      if (!container) return;
-
-      const heading = doc.heading || doc.title || 'Vault Card';
-      const description =
-        doc.description ||
-        doc.notes ||
-        (doc.docType + (doc.holderName ? ' · ' + doc.holderName : ''));
-      const catLabel = VAULT_CATEGORY_LABELS[doc.category] || 'Personal Info';
-      const isRevealed = unmaskedVaultIds.has(doc.id);
-      const perm = doc.agentPermission || 'allowed';
-      const fieldsEntries = doc.fields ? Object.entries(doc.fields) : [];
-      const hasPrimarySummary = Boolean(
-        doc.holderName || doc.identifierNumber || doc.issuedBy || doc.validUntil
-      );
-      const updatedStr = doc.updatedAt
-        ? new Date(doc.updatedAt).toLocaleString([], {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-          })
-        : 'Synced';
-      const iconSvg = getVaultCategoryIconSvg(doc.category);
-
-      container.innerHTML = \`
-        <!-- Header -->
-        <div class="flex items-start justify-between gap-4 border-b border-zinc-100 pb-5">
-          <div class="flex items-start gap-3.5 min-w-0">
-            <span class="w-11 h-11 rounded-2xl bg-zinc-100 border border-zinc-200/80 flex items-center justify-center shrink-0 text-zinc-700 shadow-2xs">
-              \${iconSvg}
-            </span>
-            <div class="min-w-0 space-y-1">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
-                  \${escapeHtml(doc.docType || catLabel)}
-                </span>
-                <span class="text-zinc-300">·</span>
-                <span class="text-xs text-zinc-500">
-                  Stored in Database
-                </span>
-                <span class="text-zinc-300">·</span>
-                <span class="text-xs text-zinc-400 tabular-nums">
-                  \${escapeHtml(updatedStr)}
-                </span>
-              </div>
-              <h2 class="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight break-words">
-                \${escapeHtml(heading)}
-              </h2>
-            </div>
-          </div>
-          <button
-            type="button"
-            onclick="closeVaultDetailModal()"
-            title="Close modal"
-            class="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-500 hover:text-zinc-900 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-          >
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"/>
-              <line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
-        </div>
-
-        <!-- Overview / Summary -->
-        <div class="p-4 sm:p-5 rounded-2xl bg-zinc-50 border border-zinc-200/70 space-y-1">
-          <div class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Overview</div>
-          <p class="text-xs sm:text-sm text-zinc-800 leading-relaxed break-words font-medium">
-            \${escapeHtml(description)}
-          </p>
-        </div>
-
-        \${
-          doc.sourceImageDataUrl
-            ? \`
-          <div class="space-y-2">
-            <div class="text-xs font-semibold text-zinc-700">Source Document Image</div>
-            <div class="rounded-2xl overflow-hidden border border-zinc-200/80 bg-zinc-50 p-2 flex justify-center">
-              <img src="\${escapeHtml(doc.sourceImageDataUrl)}" alt="\${escapeHtml(heading)}" class="max-h-64 w-auto object-contain rounded-xl shadow-2xs" />
-            </div>
-          </div>
-        \`
-            : ''
-        }
-
-        \${
-          hasPrimarySummary
-            ? \`
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Primary Record Attributes</h3>
-              \${
-                doc.identifierNumber
-                  ? \`<button onclick="toggleRevealVaultDoc('\${escapeHtml(doc.id)}', event)" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 transition-colors cursor-pointer flex items-center gap-1.5">
-                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                      <span>\${isRevealed ? 'Hide Number' : 'Show Full Number'}</span>
-                    </button>\`
-                  : ''
-              }
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              \${
-                doc.holderName
-                  ? \`<div class="p-3.5 rounded-2xl bg-white border border-zinc-200/90 flex items-center justify-between gap-2 shadow-2xs">
-                      <div class="min-w-0">
-                        <div class="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">Holder / Person</div>
-                        <div class="text-xs sm:text-sm font-bold text-zinc-900 truncate mt-0.5">\${escapeHtml(doc.holderName)}</div>
-                      </div>
-                      <button onclick="copyVaultFieldValue('\${escapeHtml(doc.holderName)}', 'Holder Name', event)" title="Copy name" class="w-7 h-7 flex items-center justify-center rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-600 transition-colors shrink-0 cursor-pointer">
-                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                      </button>
-                    </div>\`
-                  : ''
-              }
-              \${
-                doc.identifierNumber
-                  ? \`<div class="p-3.5 rounded-2xl bg-white border border-zinc-200/90 flex items-center justify-between gap-2 shadow-2xs">
-                      <div class="min-w-0">
-                        <div class="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">Primary ID / Ref</div>
-                        <div class="text-xs sm:text-sm font-bold text-zinc-900 font-mono tabular-nums truncate mt-0.5">\${escapeHtml(maskIdentifier(doc.identifierNumber, doc.id))}</div>
-                      </div>
-                      <button onclick="copyVaultFieldValue('\${escapeHtml(doc.identifierNumber)}', 'ID Number', event)" title="Copy number" class="w-7 h-7 flex items-center justify-center rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-600 transition-colors shrink-0 cursor-pointer">
-                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                      </button>
-                    </div>\`
-                  : ''
-              }
-              \${
-                doc.issuedBy
-                  ? \`<div class="p-3.5 rounded-2xl bg-white border border-zinc-200/90 shadow-2xs">
-                      <div class="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">Issued By / Authority</div>
-                      <div class="text-xs sm:text-sm font-semibold text-zinc-900 mt-0.5">\${escapeHtml(doc.issuedBy)}</div>
-                    </div>\`
-                  : ''
-              }
-              \${
-                doc.validUntil
-                  ? \`<div class="p-3.5 rounded-2xl bg-white border border-zinc-200/90 shadow-2xs">
-                      <div class="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">Validity / Status</div>
-                      <div class="text-xs sm:text-sm font-semibold text-zinc-900 tabular-nums mt-0.5">\${escapeHtml(doc.validUntil)}</div>
-                    </div>\`
-                  : ''
-              }
-            </div>
-          </div>
-        \`
-            : ''
-        }
-
-        <!-- Structured Card Details -->
-        <div class="space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Structured Card Details</h3>
-            <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 tabular-nums">
-              \${fieldsEntries.length} \${fieldsEntries.length === 1 ? 'field' : 'fields'}
-            </span>
-          </div>
-          \${
-            fieldsEntries.length > 0
-              ? \`
-            <div class="rounded-2xl border border-zinc-200/90 bg-white divide-y divide-zinc-100 overflow-hidden shadow-2xs">
-              \${fieldsEntries
-                .map(
-                  ([k, v]) => \`
-                <div class="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-zinc-50/70 transition-colors">
-                  <span class="text-xs font-medium text-zinc-500 shrink-0">\${escapeHtml(k)}</span>
-                  <div class="flex items-center justify-between sm:justify-end gap-2.5 min-w-0">
-                    <span class="text-xs font-semibold text-zinc-900 tabular-nums break-all text-right font-mono">\${escapeHtml(v)}</span>
-                    <button
-                      type="button"
-                      onclick="copyVaultFieldValue('\${escapeHtml(v)}', '\${escapeHtml(k)}', event)"
-                      title="Copy value"
-                      class="w-7 h-7 flex items-center justify-center rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-600 transition-colors shrink-0 cursor-pointer"
-                    >
-                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                    </button>
-                  </div>
-                </div>
-              \`
-                )
-                .join('')}
-            </div>
-          \`
-              : \`
-            <div class="p-4 rounded-2xl border border-zinc-200/80 bg-zinc-50 text-xs text-zinc-500 text-center">
-              No additional key-value fields recorded for this card. Click "Edit Card" below to add structured fields.
-            </div>
-          \`
-          }
-        </div>
-
-        \${
-          doc.notes && doc.notes !== description
-            ? \`
-          <div class="space-y-1.5">
-            <h3 class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Notes &amp; Usage Guidance</h3>
-            <div class="p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80 text-xs text-zinc-700 leading-relaxed whitespace-pre-wrap break-words">\${escapeHtml(doc.notes)}</div>
-          </div>
-        \`
-            : ''
-        }
-
-        <!-- Footer: Agent Autofill Access & Edit / Delete Actions -->
-        <div class="pt-5 border-t border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div class="flex items-center gap-2.5 flex-wrap">
-            <span class="text-xs font-semibold text-zinc-700">Agent Autofill:</span>
-            <div class="flex items-center gap-1 p-1 bg-zinc-100/90 border border-zinc-200/80 rounded-xl">
-              <button
-                type="button"
-                onclick="changeVaultPermission('\${escapeHtml(doc.id)}', 'allowed')"
-                class="px-3 py-1.5 text-xs rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer \${
-                  perm === 'allowed' ? 'bg-emerald-600 text-white shadow-xs' : 'text-zinc-600 hover:text-zinc-900 hover:bg-white'
-                }"
-              >
-                Allow
-              </button>
-              <button
-                type="button"
-                onclick="changeVaultPermission('\${escapeHtml(doc.id)}', 'ask_first')"
-                class="px-3 py-1.5 text-xs rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer \${
-                  perm === 'ask_first' ? 'bg-amber-600 text-white shadow-xs' : 'text-zinc-600 hover:text-zinc-900 hover:bg-white'
-                }"
-              >
-                Ask First
-              </button>
-              <button
-                type="button"
-                onclick="changeVaultPermission('\${escapeHtml(doc.id)}', 'blocked')"
-                class="px-3 py-1.5 text-xs rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer \${
-                  perm === 'blocked' ? 'bg-zinc-800 text-white shadow-xs' : 'text-zinc-600 hover:text-zinc-900 hover:bg-white'
-                }"
-              >
-                Blocked
-              </button>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2 self-end sm:self-auto">
-            <button
-              type="button"
-              onclick="openEditVaultModal('\${escapeHtml(doc.id)}')"
-              class="px-4 py-2 text-xs font-semibold rounded-xl bg-zinc-900 hover:bg-black text-white shadow-2xs transition-colors cursor-pointer"
-            >
-              Edit Card
-            </button>
-            <button
-              type="button"
-              onclick="deleteVaultDoc('\${escapeHtml(doc.id)}')"
-              class="px-4 py-2 text-xs font-semibold rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200/80 transition-colors cursor-pointer"
-            >
-              Delete Card
-            </button>
-          </div>
-        </div>
-      \`;
-    }
-
-    async function changeVaultPermission(id, permission) {
-      try {
-        const res = await fetch('/api/dashboard/vault/permission', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id, permission }),
-        });
-        const data = await res.json();
-        if (data.vault) {
-          vaultDocuments = data.vault;
-          renderVaultDocuments();
-          if (activeVaultDetailId === id) {
-            const updated = vaultDocuments.find((d) => d.id === id);
-            if (updated) renderVaultDetailModalContent(updated);
-          }
-          showToast('Updated Agent Autofill permission in Database Vault.');
-        }
-      } catch (err) {
-        showToast('Failed to update permission.');
-      }
-    }
-
-    async function deleteVaultDoc(id) {
-      try {
-        const res = await fetch('/api/dashboard/vault/delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id }),
-        });
-        const data = await res.json();
-        if (data.vault) {
-          vaultDocuments = data.vault;
-          const badgeEl = document.getElementById('badge-vault-count');
-          if (badgeEl) badgeEl.textContent = String(vaultDocuments.length);
-          if (activeVaultDetailId === id) {
-            closeVaultDetailModal();
-          }
-          renderVaultDocuments();
-          showToast('Removed card from Vault.');
-        }
-      } catch (err) {
-        showToast('Failed to delete card.');
-      }
-    }
-
-    function openVaultModal() {
-      document.getElementById('vault-modal-title').textContent = 'Create Vault Card';
-      document.getElementById('vault-doc-id').value = '';
-      document.getElementById('vault-doc-title').value = '';
-      document.getElementById('vault-doc-description').value = '';
-      document.getElementById('vault-doc-category').value = 'personal_info';
-      document.getElementById('vault-doc-type').value = '';
-      document.getElementById('vault-doc-holder').value = '';
-      document.getElementById('vault-doc-number').value = '';
-      document.getElementById('vault-doc-issuer').value = '';
-      document.getElementById('vault-doc-valid').value = 'Active';
-      document.getElementById('vault-doc-fields').value = '';
-      document.getElementById('vault-doc-notes').value = '';
-      document.getElementById('vault-doc-permission').value = 'allowed';
-      const modal = document.getElementById('vault-modal');
-      if (modal) modal.classList.remove('hidden');
-    }
-
-    function openEditVaultModal(id) {
-      const doc = vaultDocuments.find((d) => d.id === id);
-      if (!doc) return;
-      closeVaultDetailModal();
-      document.getElementById('vault-modal-title').textContent = 'Edit Vault Card';
-      document.getElementById('vault-doc-id').value = doc.id;
-      document.getElementById('vault-doc-title').value = doc.heading || doc.title || '';
-      document.getElementById('vault-doc-description').value = doc.description || '';
-      document.getElementById('vault-doc-category').value = doc.category || 'personal_info';
-      document.getElementById('vault-doc-type').value = doc.docType || 'Official Record';
-      document.getElementById('vault-doc-holder').value = doc.holderName || '';
-      document.getElementById('vault-doc-number').value = doc.identifierNumber || '';
-      document.getElementById('vault-doc-issuer').value = doc.issuedBy || '';
-      document.getElementById('vault-doc-valid').value = doc.validUntil || 'Active';
-      const fieldsLines = doc.fields
-        ? Object.entries(doc.fields)
-            .map(([k, v]) => k + ': ' + v)
-            .join('\\n')
-        : '';
-      document.getElementById('vault-doc-fields').value = fieldsLines;
-      document.getElementById('vault-doc-notes').value = doc.notes || '';
-      document.getElementById('vault-doc-permission').value = doc.agentPermission || 'allowed';
-      const modal = document.getElementById('vault-modal');
-      if (modal) modal.classList.remove('hidden');
-    }
-
-    function closeVaultModal() {
-      const modal = document.getElementById('vault-modal');
-      if (modal) modal.classList.add('hidden');
-    }
-
-    function parseVaultFieldsInput(rawText) {
-      const trimmed = String(rawText || '').trim();
-      if (!trimmed) return {};
-      if (trimmed.startsWith('{')) {
-        try {
-          const parsed = JSON.parse(trimmed);
-          if (parsed && typeof parsed === 'object') return parsed;
-        } catch {}
-      }
-      const out = {};
-      const lines = trimmed.split(/\\r?\\n/);
-      for (const line of lines) {
-        const clean = line.trim();
-        if (!clean) continue;
-        const colonIdx = clean.indexOf(':');
-        if (colonIdx > 0) {
-          const k = clean.slice(0, colonIdx).trim();
-          const v = clean.slice(colonIdx + 1).trim();
-          if (k && v) out[k] = v;
-        }
-      }
-      return out;
-    }
-
-    async function handleSaveVaultDoc(e) {
-      e.preventDefault();
-      const existingId = document.getElementById('vault-doc-id').value.trim();
-      const heading = document.getElementById('vault-doc-title').value.trim();
-      const description = document.getElementById('vault-doc-description').value.trim();
-      const fields = parseVaultFieldsInput(document.getElementById('vault-doc-fields').value);
-      const payload = {
-        id: existingId || undefined,
-        heading,
-        title: heading,
-        description,
-        category: document.getElementById('vault-doc-category').value,
-        docType: document.getElementById('vault-doc-type').value.trim() || 'Official Record',
-        holderName: document.getElementById('vault-doc-holder').value.trim(),
-        identifierNumber: document.getElementById('vault-doc-number').value.trim(),
-        issuedBy: document.getElementById('vault-doc-issuer').value.trim(),
-        validUntil: document.getElementById('vault-doc-valid').value.trim() || 'Active',
-        fields,
-        agentPermission: document.getElementById('vault-doc-permission').value,
-        notes: document.getElementById('vault-doc-notes').value.trim(),
-      };
-      try {
-        const res = await fetch('/api/dashboard/vault', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        if (data.vault) {
-          vaultDocuments = data.vault;
-          const badgeEl = document.getElementById('badge-vault-count');
-          if (badgeEl) badgeEl.textContent = String(vaultDocuments.length);
-          renderVaultDocuments();
-          closeVaultModal();
-          showToast('Saved card to Database Vault.');
-        }
-      } catch (err) {
-        showToast('Failed to save Vault card.');
-      }
-    }
-
-    // 4. INTEGRATIONS (COMPOSIO 50-APP INTEGRATION HUB)
+    // 3. INTEGRATIONS (COMPOSIO 50-APP INTEGRATION HUB)
     let currentIntegrationCategory = 'all';
     let currentDrawerActions = [];
     let activeOAuthPollTimer = null;
@@ -8457,8 +10178,8 @@ export function renderWindfaceDashboardHtml(): string {
 
         btn.className =
           c === currentIntegrationCategory
-            ? 'px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-zinc-800 text-white border border-zinc-700 shadow-xs whitespace-nowrap shrink-0'
-            : 'px-3.5 py-1.5 text-xs font-medium rounded-xl glass-btn text-zinc-700 whitespace-nowrap shrink-0';
+            ? 'px-3.5 py-1.5 text-xs font-semibold rounded-full bg-[#1E75A6] text-white shadow-2xs whitespace-nowrap shrink-0 cursor-pointer'
+            : 'px-3.5 py-1.5 text-xs font-medium rounded-full bg-zinc-100/90 text-zinc-700 hover:bg-[#89CFF0]/25 hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer';
 
         if (c === 'all') {
           btn.textContent = 'All (' + totalCount + ')';
@@ -8511,6 +10232,12 @@ export function renderWindfaceDashboardHtml(): string {
 
         updateIntegrationCategoryTabsUI();
         renderIntegrations();
+        if (typeof renderNudgesPage === 'function' && Array.isArray(agentNudgesList) && agentNudgesList.length > 0) {
+          renderNudgesPage();
+        }
+        if (typeof updateNudgeModalIconPreview === 'function') {
+          updateNudgeModalIconPreview();
+        }
 
         if (syncRemote && !silent) {
           showToast(
@@ -8605,8 +10332,17 @@ export function renderWindfaceDashboardHtml(): string {
           const primaryIcon = item.iconUrl || ('https://www.google.com/s2/favicons?domain=' + encodeURIComponent(item.id + '.com') + '&sz=128');
           const fallbackIcon = item.fallbackIconUrl || primaryIcon;
 
+          const catChipClass =
+            item.category === 'Google Workspace' || item.category === 'Productivity'
+              ? 'bg-[#E6E6FA] text-[#5B3FA3]'
+              : item.category === 'Developer' || item.category === 'Project Mgmt'
+              ? 'bg-[#89CFF0]/45 text-[#145B84]'
+              : item.category === 'Communication' || item.category === 'Media & Social'
+              ? 'bg-[#FFE5B4]/80 text-[#9A5314]'
+              : 'bg-[#AAF0D1]/70 text-[#146C50]';
+
           return \`
-            <div class="bg-white rounded-2xl border transition-all duration-200 p-5 flex flex-col justify-between space-y-4 relative group \${isConnected ? 'border-emerald-300 bg-gradient-to-b from-emerald-50/20 to-white shadow-xs ring-1 ring-emerald-500/15' : 'border-zinc-200/90 shadow-2xs hover:shadow-md hover:border-zinc-300'}">
+            <div class="bg-white rounded-2xl border transition-all duration-200 p-5 flex flex-col justify-between space-y-4 relative group \${isConnected ? 'border-emerald-200/90 shadow-2xs ring-1 ring-emerald-500/10' : 'border-zinc-200/90 shadow-2xs hover:shadow-md hover:border-zinc-300'}">
               <div class="space-y-3">
                 <div class="flex items-start justify-between gap-3">
                   <div class="flex items-start gap-3 min-w-0 flex-1">
@@ -8623,14 +10359,14 @@ export function renderWindfaceDashboardHtml(): string {
                     <div class="min-w-0 flex-1 pt-0.5">
                       <h3 class="text-sm sm:text-base font-bold text-zinc-900 truncate leading-snug group-hover:text-zinc-950 transition-colors">\${escapeHtml(item.name)}</h3>
                       <div class="mt-1 flex items-center">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-zinc-100 text-zinc-600 border border-zinc-200/80">\${escapeHtml(item.category)}</span>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold \${catChipClass}">\${escapeHtml(item.category)}</span>
                       </div>
                     </div>
                   </div>
                   \${
                     isConnected
-                      ? \`<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs whitespace-nowrap shrink-0">
-                          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                      ? \`<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0">
+                          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                           <span>Connected</span>
                         </span>\`
                       : \`<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100/80 text-zinc-500 border border-zinc-200/60 whitespace-nowrap shrink-0">
@@ -9363,20 +11099,21 @@ export function renderWindfaceDashboardHtml(): string {
       enabled: true,
       dailyCheckCount: 3,
       slots: [
-        { id: 'morning', label: 'Morning Briefing & Check-In', time: '09:30', description: 'Scans your Vault, Memory, Connected Apps, and Daily Nudges to spot morning priorities or pending tasks.' },
+        { id: 'morning', label: 'Morning Briefing & Check-In', time: '09:30', description: 'Scans your Memory, Connected Apps, and Daily Nudges to spot morning priorities or pending tasks.' },
         { id: 'afternoon', label: 'Afternoon Progress & Follow-Up', time: '14:30', description: 'Reviews recent threads, active logins, and mid-day routines when you are idle to suggest helpful actions.' },
         { id: 'evening', label: 'Evening Wrap-Up & Next-Day Prep', time: '20:00', description: 'Checks upcoming travel, reorders, or unfinished tasks and asks if you want Windface to handle anything tonight.' },
       ],
       recentLogs: [],
     };
     let nudgesContextStats = {
-      vaultCount: 0,
       memoryFactsCount: 0,
       connectedAppsCount: 0,
       savedLoginsCount: 0,
       activeNudgesCount: 0,
     };
+    let currentNudgesViewMode = 'routines';
     let currentNudgesFilter = 'all';
+    let openNudgeActionMenuId = null;
 
     async function loadNudgesData(syncRemote = false) {
       try {
@@ -9398,19 +11135,578 @@ export function renderWindfaceDashboardHtml(): string {
       }
     }
 
+    function setNudgesViewMode(mode) {
+      currentNudgesViewMode = mode || 'routines';
+      openNudgeActionMenuId = null;
+      const modes = ['routines', 'scheduled', 'completed'];
+      for (const m of modes) {
+        const tabBtn = document.getElementById('nudges-tab-' + m);
+        if (tabBtn) {
+          tabBtn.className =
+            m === currentNudgesViewMode
+              ? 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap'
+              : 'px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap';
+        }
+      }
+      const freqWrap = document.getElementById('nudges-frequency-filters');
+      if (freqWrap) {
+        freqWrap.classList.toggle('hidden', currentNudgesViewMode !== 'routines');
+      }
+      renderNudgesPage();
+    }
+
     function setNudgesFilter(filter) {
       currentNudgesFilter = filter || 'all';
-      const filters = ['all', 'daily', 'weekly', 'active', 'paused'];
+      openNudgeActionMenuId = null;
+      const filters = ['all', 'daily', 'weekly', 'paused'];
       for (const f of filters) {
         const btn = document.getElementById('nudge-filter-' + f);
         if (btn) {
           btn.className =
             f === currentNudgesFilter
-              ? 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/80 backdrop-blur-md text-zinc-900 shadow-sm transition-all cursor-pointer'
-              : 'px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer';
+              ? 'px-3 py-1 rounded-full text-xs font-semibold bg-white text-zinc-900 border border-zinc-200/90 shadow-2xs transition-all cursor-pointer'
+              : 'px-2.5 py-1 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all cursor-pointer';
         }
       }
       renderNudgesPage();
+    }
+
+    function toggleNudgeActionMenu(id, ev) {
+      if (ev) ev.stopPropagation();
+      openNudgeActionMenuId = openNudgeActionMenuId === id ? null : id;
+      renderNudgesPage();
+    }
+
+    const NUDGE_EXTRA_SITES = [
+      { keywords: ['youtube', 'yt'], domain: 'youtube.com', name: 'YouTube' },
+      { keywords: ['gmail'], domain: 'mail.google.com', name: 'Gmail' },
+      { keywords: ['google calendar', 'gcal'], domain: 'calendar.google.com', name: 'Calendar' },
+      { keywords: ['google drive', 'gdrive'], domain: 'drive.google.com', name: 'Drive' },
+      { keywords: ['github'], domain: 'github.com', name: 'GitHub' },
+      { keywords: ['linkedin'], domain: 'linkedin.com', name: 'LinkedIn' },
+      { keywords: ['reddit'], domain: 'reddit.com', name: 'Reddit' },
+      { keywords: ['twitter', 'x.com'], domain: 'x.com', name: 'X' },
+      { keywords: ['instagram', 'insta'], domain: 'instagram.com', name: 'Instagram' },
+      { keywords: ['whatsapp'], domain: 'whatsapp.com', name: 'WhatsApp' },
+      { keywords: ['telegram'], domain: 'telegram.org', name: 'Telegram' },
+      { keywords: ['slack'], domain: 'slack.com', name: 'Slack' },
+      { keywords: ['discord'], domain: 'discord.com', name: 'Discord' },
+      { keywords: ['notion'], domain: 'notion.so', name: 'Notion' },
+      { keywords: ['spotify'], domain: 'spotify.com', name: 'Spotify' },
+      { keywords: ['netflix'], domain: 'netflix.com', name: 'Netflix' },
+      { keywords: ['hotstar', 'jiohotstar'], domain: 'hotstar.com', name: 'Hotstar' },
+      { keywords: ['jiocinema'], domain: 'jiocinema.com', name: 'JioCinema' },
+      { keywords: ['instamart'], domain: 'swiggy.com', name: 'Swiggy Instamart' },
+      { keywords: ['moneycontrol'], domain: 'moneycontrol.com', name: 'Moneycontrol' },
+      { keywords: ['cricbuzz'], domain: 'cricbuzz.com', name: 'Cricbuzz' },
+      { keywords: ['duolingo'], domain: 'duolingo.com', name: 'Duolingo' },
+      { keywords: ['strava'], domain: 'strava.com', name: 'Strava' },
+      { keywords: ['leetcode'], domain: 'leetcode.com', name: 'LeetCode' },
+      { keywords: ['chatgpt', 'openai'], domain: 'chatgpt.com', name: 'ChatGPT' },
+      { keywords: ['hacker news', 'hackernews', 'ycombinator'], domain: 'news.ycombinator.com', name: 'Hacker News' },
+      { keywords: ['product hunt', 'producthunt'], domain: 'producthunt.com', name: 'Product Hunt' },
+      { keywords: ['wikipedia'], domain: 'wikipedia.org', name: 'Wikipedia' },
+      { keywords: ['stackoverflow', 'stack overflow'], domain: 'stackoverflow.com', name: 'Stack Overflow' },
+      { keywords: ['confirmtkt'], domain: 'confirmtkt.com', name: 'ConfirmTkt' },
+      { keywords: ['ixigo'], domain: 'ixigo.com', name: 'Ixigo' },
+      { keywords: ['cleartrip'], domain: 'cleartrip.com', name: 'Cleartrip' },
+      { keywords: ['jiomart'], domain: 'jiomart.com', name: 'JioMart' },
+      { keywords: ['croma'], domain: 'croma.com', name: 'Croma' },
+      { keywords: ['ajio'], domain: 'ajio.com', name: 'Ajio' },
+      { keywords: ['urban company', 'urbancompany'], domain: 'urbancompany.com', name: 'Urban Company' },
+      { keywords: ['lenskart'], domain: 'lenskart.com', name: 'Lenskart' },
+      { keywords: ['tata cliq', 'tatacliq'], domain: 'tatacliq.com', name: 'Tata CLiQ' },
+      { keywords: ['icici'], domain: 'icicibank.com', name: 'ICICI' },
+      { keywords: ['hdfc'], domain: 'hdfcbank.com', name: 'HDFC' },
+      { keywords: ['sbi'], domain: 'onlinesbi.sbi', name: 'SBI' },
+    ];
+
+    function detectNudgeSiteMatch(titleText, fullText) {
+      const checkSources = [String(titleText || '').toLowerCase(), String(fullText || '').toLowerCase()];
+
+      // 1. Explicit URL or domain anywhere in title or instructions
+      for (const src of checkSources) {
+        const urlMatch = src.match(/\\b(?:https?:\\/\\/)?(?:www\\.)?([a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.(?:com|in|co\\.in|org|net|io|ai|app|gov\\.in|edu|dev|me|tv|co))\\b/i);
+        if (urlMatch && urlMatch[1]) {
+          const dom = urlMatch[1].toLowerCase().replace(/^www\\./, '');
+          return { domain: dom, name: dom.split('.')[0].toUpperCase() };
+        }
+      }
+
+      function matchesWholeKeyword(text, kw) {
+        if (!text || !kw) return false;
+        const escaped = kw.replace(/[.*+?^$()|[\\]\\\\]/g, '\\\\$&');
+        return new RegExp('(^|[^a-z0-9])' + escaped + '($|[^a-z0-9])', 'i').test(text);
+      }
+
+      // 2. Build sorted Integrations catalog (longest name first so e.g. "Google Sheets" beats "Google")
+      const integrationsList = Array.isArray(oauthIntegrations)
+        ? oauthIntegrations.slice().sort((a, b) => String(b?.name || '').length - String(a?.name || '').length)
+        : [];
+      const catalog = Array.isArray(CONSUMER_APPS_CATALOG) ? CONSUMER_APPS_CATALOG : [];
+
+      const integrationShortAliasMap = {
+        googlesheets: ['sheets', 'gsheets', 'spreadsheet'],
+        googledocs: ['gdocs'],
+        googleslides: ['gslides'],
+        googleforms: ['gforms'],
+        googlecalendar: ['gcal'],
+        googledrive: ['gdrive'],
+        googlemeet: ['gmeet'],
+        googletasks: ['gtasks'],
+        microsoft_teams: ['ms teams', 'msteams'],
+      };
+
+      // Title priority first, then full text across Integrations, Connections catalog, and Extra sites
+      for (const src of checkSources) {
+        if (!src) continue;
+
+        // 2a. Match against Integrations page (100+ apps with official iconUrl + fallbackIconUrl)
+        for (const app of integrationsList) {
+          const rawName = String(app?.name || '').trim();
+          const rawId = String(app?.id || '').trim();
+          if (!rawName && !rawId) continue;
+          const cleanName = rawName.toLowerCase();
+          const cleanId = rawId.toLowerCase();
+          const spacedId = cleanId.replace(/[_-]+/g, ' ').trim();
+          const extraAliases = integrationShortAliasMap[cleanId] || [];
+          const candidates = [cleanName, cleanId, spacedId, ...extraAliases].filter(
+            (c) => c && c.length >= 2 && c !== 'x' && c !== 'vi' && c !== 'ai'
+          );
+          if (candidates.some((kw) => matchesWholeKeyword(src, kw))) {
+            const primaryIcon =
+              app.iconUrl ||
+              ('https://www.google.com/s2/favicons?domain=' + encodeURIComponent(cleanId + '.com') + '&sz=128');
+            const fallbackIcon = app.fallbackIconUrl || primaryIcon;
+            return {
+              iconUrl: primaryIcon,
+              fallbackIconUrl: fallbackIcon,
+              domain: cleanId + '.com',
+              name: rawName || rawId,
+              source: 'integration',
+            };
+          }
+        }
+
+        // 2b. Match against Connections Consumer App Catalog
+        for (const app of catalog) {
+          const cleanName = String(app.name || '').toLowerCase();
+          const cleanId = String(app.id || '').toLowerCase().replace(/-/g, ' ');
+          const baseDom = String(app.domain || '').toLowerCase().replace(/^www\\./, '').split('.')[0];
+          const candidates = [cleanName, cleanId, baseDom].filter((c) => c && c.length >= 2 && c !== 'vi' && c !== 'x');
+          if (candidates.some((kw) => matchesWholeKeyword(src, kw))) {
+            return {
+              domain: app.iconDomain || app.domain,
+              name: app.name,
+              brandBg: app.brandBg || '',
+              brandText: app.brandText || '',
+            };
+          }
+        }
+
+        // 2c. Match against popular sites fallback list
+        for (const extra of NUDGE_EXTRA_SITES) {
+          if (extra.keywords.some((kw) => matchesWholeKeyword(src, kw))) {
+            return { domain: extra.domain, name: extra.name };
+          }
+        }
+      }
+      return null;
+    }
+
+    function getNudgeVisualIcon(item, sizeMode) {
+      const isLarge = sizeMode === 'lg';
+      const imgSizeClass = isLarge ? 'w-9 h-9' : 'w-7 h-7';
+      const svgSizeClass = isLarge ? 'w-7 h-7' : 'w-5 h-5';
+      const titleRaw = String(item?.title || '').trim();
+      const titleLower = titleRaw.toLowerCase();
+      const hay = (titleRaw + ' ' + (item?.category || '') + ' ' + (item?.instruction || '')).toLowerCase();
+
+      // 1. Automatic Integration / Website / App Logo Detection
+      const siteMatch = detectNudgeSiteMatch(titleLower, hay);
+      if (siteMatch && (siteMatch.iconUrl || siteMatch.domain)) {
+        const primaryUrl =
+          siteMatch.iconUrl ||
+          ('https://www.google.com/s2/favicons?domain=' + encodeURIComponent(siteMatch.domain) + '&sz=128');
+        const secondaryUrl = siteMatch.fallbackIconUrl || primaryUrl;
+        const fallbackLetter = escapeHtml((siteMatch.name || siteMatch.domain || 'W').charAt(0).toUpperCase());
+        const onErrorAttr =
+          secondaryUrl && secondaryUrl !== primaryUrl
+            ? 'if(this.dataset.fb!==\\x271\\x27){this.dataset.fb=\\x271\\x27;this.src=\\x27' +
+              escapeHtml(secondaryUrl) +
+              '\\x27;}else{this.style.display=\\x27none\\x27;this.nextElementSibling.style.display=\\x27flex\\x27;}'
+            : 'this.style.display=\\x27none\\x27;this.nextElementSibling.style.display=\\x27flex\\x27;';
+        return {
+          bgClass: 'bg-white border border-zinc-200/80 shadow-2xs overflow-hidden',
+          svgHtml:
+            '<img src="' +
+            escapeHtml(primaryUrl) +
+            '" alt="' +
+            escapeHtml(siteMatch.name || siteMatch.domain || 'App') +
+            '" class="' +
+            imgSizeClass +
+            ' object-contain rounded-md" onerror="' +
+            onErrorAttr +
+            '" />' +
+            '<span style="display:none" class="w-full h-full items-center justify-center ' +
+            (isLarge ? 'text-base' : 'text-xs') +
+            ' font-bold text-zinc-700 bg-zinc-50">' +
+            fallbackLetter +
+            '</span>',
+        };
+      }
+
+      const activityIcon = getNudgeActivityIcon(titleRaw, hay);
+      return {
+        bgClass: activityIcon.bgClass,
+        svgHtml: String(activityIcon.svgHtml || '').replace('class="w-4 h-4"', 'class="' + svgSizeClass + '"'),
+      };
+    }
+
+    function getNudgeActivityIcon(titleRaw, hay) {
+      // 2. Smart Activity, Habit & Daily Routine SVG Library (30+ categories)
+      // Jogging / Running / Walking / Cardio
+      if (/\\b(jog|jogging|run|running|sprint|marathon|treadmill|cardio|walk|walking|steps|brisk|stroll)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#ECFDF5] text-[#059669]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="4" r="2"/><path d="M10.5 8.5 13 7l3 2.5 2.5-.5"/><path d="M13 7l-2.5 5.5L15 15l-1 6"/><path d="M10.5 12.5 7 15.5l-2 3.5"/></svg>',
+        };
+      }
+      // Gym / Workout / Exercise / Fitness
+      if (/\\b(gym|workout|work out|exercise|fitness|weights|dumbbell|lift|pushup|push-up|squat|abs|crossfit|strength)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#EEF2FF] text-[#4F46E5]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>',
+        };
+      }
+      // Yoga / Meditation / Mindfulness / Prayer
+      if (/\\b(yoga|meditat|mindful|breath|stretch|pray|prayer|puja|pooja|mantra|gratitude|pranayama)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#F5F3FF] text-[#7C3AED]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 3v4"/><path d="M21 5h-4"/></svg>',
+        };
+      }
+      // Cycling / Bicycle
+      if (/\\b(cycl|bicycle|biking|bike ride)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#ECFEFF] text-[#0891B2]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>',
+        };
+      }
+      // Swimming / Water Hydration
+      if (/\\b(swim|swimming|pool)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#F0F9FF] text-[#0284C7]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg>',
+        };
+      }
+      if (/\\b(water|hydrat|drink|paani|glasses)\\b/.test(hay) && !/plant|garden|bill/.test(hay)) {
+        return {
+          bgClass: 'bg-[#F0F9FF] text-[#0284C7]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>',
+        };
+      }
+      // Milk / Dairy (strictly dairy only — no longer catches generic apps/orders!)
+      if (/\\b(milk|dairy|doodh|curd|paneer|amul|mother dairy)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#EFF6FF] text-[#2563EB]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2h8"/><path d="M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2"/></svg>',
+        };
+      }
+      // Vegetables / Fruits / Groceries
+      if (/\\b(vegetable|vegetables|veggie|sabzi|fruit|fruits|grocer|grocery|groceries|ration|supermarket|produce)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#F0FDF4] text-[#16A34A]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/></svg>',
+        };
+      }
+      // Medicine / Vitamins / Health / Doctor
+      if (/\\b(medicine|meds|pill|pills|tablet|vitamin|supplement|dose|doctor|clinic|health|checkup|insulin|bp|pharmacy)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#FFF1F2] text-[#E11D48]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>',
+        };
+      }
+      // Coffee / Tea / Chai
+      if (/\\b(coffee|chai|tea|espresso|latte|cappuccino)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#FEF3C7] text-[#B45309]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></svg>',
+        };
+      }
+      // Food / Meal / Cooking / Lunch / Dinner / Breakfast
+      if (/\\b(food|meal|lunch|dinner|breakfast|cook|cooking|recipe|kitchen|restaurant|tiffin|snack|biryani|pizza)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#FFF7ED] text-[#EA580C]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>',
+        };
+      }
+      // Air Quality / AQI / Weather / Wind / Rain
+      if (/air quality|\\b(aqi|weather|wind|rain|pollut|forecast|temperature|umbrella|humidity|monsoon)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#ECFDF5] text-[#0D9488]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>',
+        };
+      }
+      // Train / Railway / Tatkal / PNR
+      if (/\\b(train|railway|tatkal|pnr|metro|rail)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#FFFBEB] text-[#D97706]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="16" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/><path d="M8 15h.01"/><path d="M16 15h.01"/></svg>',
+        };
+      }
+      // Flight / Airport / Travel / Hotel
+      if (/\\b(flight|airport|plane|fly|trip|travel|hotel|vacation|boarding|passport|cab|taxi|bus)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#F0F9FF] text-[#0284C7]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>',
+        };
+      }
+      // Stocks / Market / Crypto / Portfolio / SIP / Gold
+      if (/\\b(stock|stocks|share|nifty|sensex|crypto|bitcoin|portfolio|mutual fund|sip|gold|market|nasdaq|trading|invest)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#ECFDF5] text-[#059669]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>',
+        };
+      }
+      // Bills / Electricity / Rent / EMI / Recharge / Finance
+      if (/\\b(bill|bills|electricity|rent|emi|finance|invoice|pay|payment|bank|credit|recharge|broadband|wifi|gas|tax|salary|expense|budget|upi)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#F5F3FF] text-[#7C3AED]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h4"/></svg>',
+        };
+      }
+      // Shopping / Order / Package / Price / Deals
+      if (/\\b(shop|shopping|package|parcel|delivery|order|price|deal|discount|cart|buy|wishlist)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#FFF7ED] text-[#EA580C]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
+        };
+      }
+      // Email / Inbox / Newsletter
+      if (/\\b(email|mail|inbox|newsletter|unread)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#EFF6FF] text-[#2563EB]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
+        };
+      }
+      // Calendar / Meeting / Standup / Appointment
+      if (/\\b(calendar|meeting|standup|sync|zoom|meet|appointment|event|deadline|interview|schedule)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#EEF2FF] text-[#4F46E5]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>',
+        };
+      }
+      // Study / Book / Reading / Exam / Course
+      if (/\\b(read|reading|book|books|study|studying|exam|learn|homework|revis|course|lecture|class|flashcard|upsc|jee|neet|practice)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#FFFBEB] text-[#D97706]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
+        };
+      }
+      // Coding / Programming / Dev / Deploy / Server
+      if (/\\b(code|coding|program|deploy|server|backup|repo|commit|pr|bug|dsa|api|script|build)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#F4F4F5] text-[#27272A]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>',
+        };
+      }
+      // Music / Video / Podcast / Movie / Cricket / Sports
+      if (/\\b(music|song|podcast|video|movie|watch|stream|cricket|match|score|ipl|football|game|play)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#FFF1F2] text-[#E11D48]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+        };
+      }
+      // Plants / Garden
+      if (/\\b(plant|plants|garden|flower|succulent|balcony)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#F0FDF4] text-[#15803D]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg>',
+        };
+      }
+      // Pet / Dog / Cat
+      if (/\\b(pet|dog|cat|puppy|kitten|vet)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#FFF7ED] text-[#C2410C]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></svg>',
+        };
+      }
+      // Cleaning / Laundry / Chores
+      if (/\\b(clean|cleaning|laundry|wash|trash|garbage|chore|chores|room|desk|tidy|iron)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#F0FDFA] text-[#0D9488]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>',
+        };
+      }
+      // Call / Family / Birthday / Gift
+      if (/\\b(call|mom|dad|parent|family|friend|birthday|anniversary|gift|wish)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#FDF2F8] text-[#DB2777]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>',
+        };
+      }
+      // Car / Fuel / Petrol / Vehicle
+      if (/\\b(car|petrol|diesel|fuel|servicing|tyre|puc|vehicle|parking|bike)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#F4F4F5] text-[#3F3F46]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>',
+        };
+      }
+      // News / Headlines / Briefing / Summary
+      if (/\\b(news|headline|headlines|brief|briefing|digest|summary|recap|pulse|current affairs|update)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#F1F5F9] text-[#334155]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>',
+        };
+      }
+      // Sleep / Bedtime / Night / Skincare
+      if (/\\b(sleep|bedtime|night|wind down|nap|rest|skincare|brush)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#EEF2FF] text-[#4338CA]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+        };
+      }
+      // Wake / Morning / Alarm / Sunrise
+      if (/\\b(wake|alarm|sunrise|morning)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#FFFBEB] text-[#D97706]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
+        };
+      }
+      // Journal / Notes / Diary / Write / Goal
+      if (/\\b(journal|diary|note|notes|write|reflect|goal|todo|review|log)\\b/.test(hay)) {
+        return {
+          bgClass: 'bg-[#FFFBEB] text-[#B45309]',
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+        };
+      }
+
+      // 3. Deterministic clean fallback: distinct tinted badge + crisp bell/clock icon or monogram
+      if (titleRaw) {
+        const palettes = [
+          'bg-[#FDF2F8] text-[#DB2777]',
+          'bg-[#EEF2FF] text-[#4F46E5]',
+          'bg-[#ECFDF5] text-[#059669]',
+          'bg-[#FFF7ED] text-[#EA580C]',
+          'bg-[#F5F3FF] text-[#7C3AED]',
+          'bg-[#F0F9FF] text-[#0284C7]',
+        ];
+        let hash = 0;
+        for (let i = 0; i < titleRaw.length; i++) hash = (hash * 31 + titleRaw.charCodeAt(i)) >>> 0;
+        return {
+          bgClass: palettes[hash % palettes.length],
+          svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+        };
+      }
+      return {
+        bgClass: 'bg-[#FDF2F8] text-[#ff477e]',
+        svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+      };
+    }
+
+    function updateNudgeModalIconPreview() {
+      const previewEl = document.getElementById('nudge-form-icon-preview');
+      if (!previewEl) return;
+      const title = document.getElementById('nudge-form-title')?.value || '';
+      const instruction = document.getElementById('nudge-form-instruction')?.value || '';
+      const category = document.getElementById('nudge-form-category')?.value || '';
+      const icon = getNudgeVisualIcon({ title, instruction, category }, 'lg');
+      previewEl.className = 'w-14 h-14 rounded-2xl ' + icon.bgClass + ' flex items-center justify-center shrink-0 transition-all';
+      previewEl.innerHTML = icon.svgHtml;
+    }
+
+    async function handleQuickRoutineInputSubmit(event) {
+      event.preventDefault();
+      const inputEl = document.getElementById('nudges-quick-routine-input');
+      const submitBtn = document.getElementById('nudges-quick-routine-submit');
+      const rawText = (inputEl && inputEl.value ? inputEl.value : '').trim();
+      if (!rawText) return;
+
+      const lower = rawText.toLowerCase();
+      let time24 = '09:00';
+      const ampmMatch = lower.match(/\\b(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)\\b/i);
+      if (ampmMatch) {
+        let hr = parseInt(ampmMatch[1], 10);
+        const mn = parseInt(ampmMatch[2] || '0', 10);
+        const mer = ampmMatch[3].toLowerCase();
+        if (mer === 'pm' && hr < 12) hr += 12;
+        if (mer === 'am' && hr === 12) hr = 0;
+        time24 = String(Math.min(23, Math.max(0, hr))).padStart(2, '0') + ':' + String(Math.min(59, Math.max(0, mn))).padStart(2, '0');
+      } else {
+        const hhmmMatch = lower.match(/\\b([01]?\\d|2[0-3]):([0-5]\\d)\\b/);
+        if (hhmmMatch) {
+          time24 = String(hhmmMatch[1]).padStart(2, '0') + ':' + hhmmMatch[2];
+        } else if (/evening|tonight/.test(lower)) {
+          time24 = '20:00';
+        } else if (/afternoon/.test(lower)) {
+          time24 = '14:30';
+        } else if (/morning/.test(lower)) {
+          time24 = '08:30';
+        }
+      }
+
+      const dayTokens = [
+        { idx: 0, rx: /\\b(sun|sunday)\\b/ },
+        { idx: 1, rx: /\\b(mon|monday)\\b/ },
+        { idx: 2, rx: /\\b(tue|tues|tuesday)\\b/ },
+        { idx: 3, rx: /\\b(wed|wednesday)\\b/ },
+        { idx: 4, rx: /\\b(thu|thur|thurs|thursday)\\b/ },
+        { idx: 5, rx: /\\b(fri|friday)\\b/ },
+        { idx: 6, rx: /\\b(sat|saturday)\\b/ },
+      ];
+      const matchedDays = dayTokens.filter((d) => d.rx.test(lower)).map((d) => d.idx);
+
+      const isExplicitOneTime =
+        /\\b(once|one-time|tomorrow|tonight|today)\\b/.test(lower) ||
+        /\\b\\d{1,2}\\s+(jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)\\b/.test(lower);
+      const isWeekly = !isExplicitOneTime && (/\\bweekly\\b/.test(lower) || matchedDays.length > 0);
+      const isWeekdays = !isExplicitOneTime && !isWeekly && /\\bweekdays\\b/.test(lower);
+
+      let cleanedTitle = rawText
+        .replace(/^(every\\s+(day|morning|evening|afternoon|weekday|weekdays|week|sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat)[,\\s]*)/i, '')
+        .replace(/^(daily|weekly)[,\\s]*/i, '')
+        .replace(/\\b(at\\s+)?\\d{1,2}(:\\d{2})?\\s*(am|pm)\\b[,\\s]*/gi, '')
+        .replace(/^[,\\-:\\s]+/, '')
+        .trim();
+      if (!cleanedTitle) cleanedTitle = rawText;
+      const finalTitle = cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1, 56);
+
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const res = await fetch('/api/dashboard/nudges', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: finalTitle,
+            instruction: rawText,
+            nudgeType: isExplicitOneTime ? 'one_time' : 'recurring',
+            frequency: isExplicitOneTime ? 'once' : isWeekly ? 'weekly' : isWeekdays ? 'weekdays' : 'daily',
+            daysOfWeek: isWeekly ? (matchedDays.length ? matchedDays : [5]) : undefined,
+            scheduledAt: isExplicitOneTime ? rawText : undefined,
+            naturalScheduleText: isExplicitOneTime ? rawText : undefined,
+            timesOfDay: [time24],
+            category: isExplicitOneTime ? 'Nudge Schedule' : isWeekly ? 'Weekly Routine' : 'Daily Routine',
+          }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          if (inputEl) inputEl.value = '';
+          agentNudgesList = Array.isArray(data.nudges) ? data.nudges : agentNudgesList;
+          if (isExplicitOneTime) {
+            setNudgesViewMode('scheduled');
+          } else {
+            setNudgesViewMode('routines');
+          }
+          showToast('Created "' + finalTitle + '"');
+        } else {
+          showToast('Could not create nudge.');
+        }
+      } catch (err) {
+        showToast('Failed to create nudge.');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     }
 
     function formatClientWeeklyDays(days) {
@@ -9932,6 +12228,22 @@ export function renderWindfaceDashboardHtml(): string {
       if (schedAtEl && dateIso && timeStr) schedAtEl.value = dateIso + 'T' + timeStr;
     }
 
+    function formatTimelineSlotTitle(slot) {
+      const id = String(slot?.id || '').toLowerCase();
+      if (id === 'morning') return 'Morning briefing';
+      if (id === 'afternoon') return 'Afternoon pulse';
+      if (id === 'evening') return 'Evening wrap-up';
+      return slot?.label || 'Proactive check-in';
+    }
+
+    function getShortRoutineLabel(title) {
+      const clean = String(title || '').trim();
+      if (!clean) return 'Routine';
+      if (/air quality|aqi/i.test(clean)) return 'AQI check';
+      if (/youtube/i.test(clean)) return 'YouTube brief';
+      return clean.length > 22 ? clean.slice(0, 20) + '...' : clean;
+    }
+
     function renderNudgesPage() {
       const activeCount = agentNudgesList.filter((n) => n.status === 'active').length;
       const badgeEl = document.getElementById('badge-nudges-count');
@@ -9940,43 +12252,80 @@ export function renderWindfaceDashboardHtml(): string {
       // Keep the + menu Nudges flyout list synced
       renderChatNudgesFlyoutList();
 
-      // Proactive status pill & toggle button
-      const pill = document.getElementById('proactive-status-pill');
-      const toggleBtn = document.getElementById('proactive-toggle-btn');
+      // Separate recurring routines vs scheduled one-time vs completed
+      const recurringNudges = agentNudgesList.filter(
+        (n) => n.nudgeType !== 'one_time' && n.frequency !== 'once' && n.status !== 'completed'
+      );
+      const scheduledList = agentNudgesList.filter(
+        (n) => (n.nudgeType === 'one_time' || n.frequency === 'once') && n.status !== 'completed'
+      );
+      const completedList = agentNudgesList.filter((n) => n.status === 'completed');
+
+      const countRoutinesEl = document.getElementById('nudges-tab-count-routines');
+      const countScheduledEl = document.getElementById('nudges-tab-count-scheduled');
+      const countCompletedEl = document.getElementById('nudges-tab-count-completed');
+      if (countRoutinesEl) countRoutinesEl.textContent = String(recurringNudges.length);
+      if (countScheduledEl) countScheduledEl.textContent = String(scheduledList.length);
+      if (countCompletedEl) countCompletedEl.textContent = String(completedList.length);
+
+      // Sync Proactive toggle switch UI
+      const toggleSwitch = document.getElementById('proactive-toggle-switch');
       const isEnabled = proactiveEngineConfig && proactiveEngineConfig.enabled !== false;
-      if (pill) {
-        pill.textContent = isEnabled ? 'Active · 3× Daily' : 'Paused';
-        pill.className = isEnabled
-          ? 'px-2 py-0.5 text-[11px] font-medium rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-          : 'px-2 py-0.5 text-[11px] font-medium rounded-md bg-zinc-100 text-zinc-500 border border-zinc-200/80';
-      }
-      if (toggleBtn) {
-        toggleBtn.textContent = isEnabled ? 'Pause' : 'Enable';
+      if (toggleSwitch) {
+        toggleSwitch.setAttribute('aria-checked', isEnabled ? 'true' : 'false');
+        toggleSwitch.className = isEnabled
+          ? 'w-9 h-5 rounded-full bg-zinc-950 p-0.5 flex items-center justify-end transition-colors cursor-pointer shrink-0'
+          : 'w-9 h-5 rounded-full bg-zinc-200 p-0.5 flex items-center justify-start transition-colors cursor-pointer shrink-0';
       }
 
-      // Render 3 daily slots compactly
+      // Render 3 compact Proactive Check-In slot rows
       const slotsGrid = document.getElementById('proactive-slots-grid');
       if (slotsGrid) {
         const slots = Array.isArray(proactiveEngineConfig?.slots) ? proactiveEngineConfig.slots : [];
         slotsGrid.innerHTML = slots
-          .map(
-            (slot, idx) => \`
-          <div class="p-3 rounded-xl bg-zinc-50/90 border border-zinc-200/80 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-xs font-semibold text-zinc-900 truncate">\${escapeHtml(slot.label)}</div>
-              <div class="text-[11px] text-zinc-500">Checks context when idle</div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <input
-                type="time"
-                value="\${escapeHtml(slot.time)}"
-                onchange="updateProactiveSlotTime(\${idx}, this.value)"
-                class="px-2 py-1 text-xs font-mono bg-white/80 backdrop-blur-md border border-zinc-200 rounded-lg text-zinc-800 shadow-sm focus:outline-none focus:border-zinc-400 cursor-pointer"
-              />
-            </div>
-          </div>
-        \`
-          )
+          .map((slot, idx) => {
+            const slotId = String(slot.id || '').toLowerCase();
+            const shortName =
+              slotId === 'morning' || /morning/i.test(slot.label || '')
+                ? 'Morning'
+                : slotId === 'afternoon' || /afternoon/i.test(slot.label || '')
+                ? 'Afternoon'
+                : 'Evening';
+            const iconSvg =
+              shortName === 'Morning'
+                ? '<svg class="w-4 h-4 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>'
+                : shortName === 'Afternoon'
+                ? '<svg class="w-4 h-4 text-sky-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/></svg>'
+                : '<svg class="w-4 h-4 text-indigo-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+            const parsedTime = parse24HourTo12Parts(slot.time || '09:30');
+            return \`
+              <div
+                onclick="openNativePickerById('proactive-slot-input-\${idx}')"
+                class="px-3 py-2.5 rounded-xl bg-[#F4F4F5]/85 hover:bg-[#F4F4F5] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                title="Click to edit \${shortName} check-in time"
+              >
+                <div class="flex items-center gap-2.5 min-w-0">
+                  \${iconSvg}
+                  <span class="text-xs font-medium text-zinc-800 truncate">\${shortName}</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="text-xs font-semibold text-zinc-900 tabular-nums">\${escapeHtml(parsedTime.label12)}</span>
+                  <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/>
+                    <polyline points="12 7 12 12 15.5 14"/>
+                  </svg>
+                  <input
+                    id="proactive-slot-input-\${idx}"
+                    type="time"
+                    value="\${escapeHtml(parsedTime.time24)}"
+                    onclick="event.stopPropagation()"
+                    onchange="updateProactiveSlotTime(\${idx}, this.value)"
+                    class="sr-only"
+                  />
+                </div>
+              </div>
+            \`;
+          })
           .join('');
       }
 
@@ -9992,12 +12341,12 @@ export function renderWindfaceDashboardHtml(): string {
           logsList.innerHTML = logs
             .map(
               (log) => \`
-            <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-200/80 flex flex-col gap-1">
+            <div class="p-2.5 rounded-xl bg-zinc-50 border border-zinc-200/70 flex flex-col gap-0.5">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-semibold text-zinc-900">\${escapeHtml(log.actionSuggested || (log.slot + ' check-in'))}</span>
-                <span class="text-[11px] font-mono text-zinc-400">\${formatRelativeTimeShort(log.sentAt)}</span>
+                <span class="text-[11px] font-semibold text-zinc-900 truncate">\${escapeHtml(log.actionSuggested || (log.slot + ' check-in'))}</span>
+                <span class="text-[10px] font-mono text-zinc-400 shrink-0">\${formatRelativeTimeShort(log.sentAt)}</span>
               </div>
-              <p class="text-xs text-zinc-600 leading-relaxed">\${escapeHtml(log.message)}</p>
+              <p class="text-[11px] text-zinc-500 leading-relaxed line-clamp-2">\${escapeHtml(log.message)}</p>
             </div>
           \`
             )
@@ -10005,27 +12354,79 @@ export function renderWindfaceDashboardHtml(): string {
         }
       }
 
-      // Separate recurring nudges vs one-time Nudge Schedules vs Completed Nudge Schedules
-      const recurringNudges = agentNudgesList.filter(
-        (n) => n.nudgeType !== 'one_time' && n.frequency !== 'once' && n.status !== 'completed'
-      );
-      const activeKairosList = agentNudgesList.filter(
-        (n) => (n.nudgeType === 'one_time' || n.frequency === 'once') && n.status !== 'completed'
-      );
-      const completedKairosList = agentNudgesList.filter((n) => n.status === 'completed');
-
-      const activeKairosPill = document.getElementById('kairos-active-count-pill');
-      if (activeKairosPill) {
-        activeKairosPill.textContent = activeKairosList.length + ' active';
+      // Render Right Rail: Up next today (IST date + vertical timeline)
+      const dateLabelEl = document.getElementById('nudges-today-date-label');
+      const timelineEl = document.getElementById('nudges-up-next-timeline');
+      const nowIst = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+      const istDayIdx = nowIst.getDay();
+      if (dateLabelEl) {
+        const wdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const monNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        dateLabelEl.textContent = wdayNames[istDayIdx] + ', ' + nowIst.getDate() + ' ' + monNames[nowIst.getMonth()];
       }
-      const completedKairosPill = document.getElementById('kairos-completed-count-pill');
-      if (completedKairosPill) {
-        completedKairosPill.textContent = completedKairosList.length + ' completed';
+      if (timelineEl) {
+        const timeGroups = new Map();
+        function addTimelineEntry(time24, label) {
+          const cleanTime = parse24HourTo12Parts(time24 || '09:00').time24;
+          if (!timeGroups.has(cleanTime)) timeGroups.set(cleanTime, []);
+          const arr = timeGroups.get(cleanTime);
+          if (!arr.includes(label)) arr.push(label);
+        }
+
+        for (const item of recurringNudges) {
+          if (item.status !== 'active') continue;
+          const isToday =
+            item.frequency === 'daily' ||
+            item.frequency === '3x_daily' ||
+            (item.frequency === 'weekdays' && istDayIdx >= 1 && istDayIdx <= 5) ||
+            (item.frequency === 'weekly' && Array.isArray(item.daysOfWeek) && item.daysOfWeek.map(Number).includes(istDayIdx));
+          if (!isToday) continue;
+          const times = Array.isArray(item.timesOfDay) && item.timesOfDay.length > 0 ? item.timesOfDay : ['09:00'];
+          for (const t of times) {
+            addTimelineEntry(t, getShortRoutineLabel(item.title));
+          }
+        }
+
+        if (isEnabled && Array.isArray(proactiveEngineConfig?.slots)) {
+          for (const slot of proactiveEngineConfig.slots) {
+            addTimelineEntry(slot.time || '09:30', formatTimelineSlotTitle(slot));
+          }
+        }
+
+        const sortedEntries = Array.from(timeGroups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+        if (sortedEntries.length === 0) {
+          timelineEl.innerHTML = '<div class="text-xs text-zinc-400">No upcoming items scheduled today.</div>';
+        } else {
+          const nowHhmm = String(nowIst.getHours()).padStart(2, '0') + ':' + String(nowIst.getMinutes()).padStart(2, '0');
+          let nextIdx = sortedEntries.findIndex(([t24]) => t24 >= nowHhmm);
+          if (nextIdx === -1) nextIdx = 0;
+
+          timelineEl.innerHTML =
+            '<div class="absolute left-[4.5px] top-2 bottom-2 w-px bg-zinc-200/90"></div>' +
+            sortedEntries
+              .map(([t24, labels], idx) => {
+                const parsed = parse24HourTo12Parts(t24);
+                const isNext = idx === nextIdx;
+                const dotHtml = isNext
+                  ? '<span class="absolute -left-5 top-1 w-2.5 h-2.5 rounded-full bg-[#ff477e] ring-4 ring-[#ff477e]/20"></span>'
+                  : '<span class="absolute -left-5 top-1 w-2.5 h-2.5 rounded-full bg-[#F4F4F5] border-2 border-zinc-300"></span>';
+                return \`
+                  <div class="relative">
+                    \${dotHtml}
+                    <div class="text-[11px] font-medium text-zinc-400 tabular-nums leading-tight">\${escapeHtml(parsed.label12)}</div>
+                    <div class="text-[12.5px] font-medium text-zinc-900 leading-snug mt-0.5">\${escapeHtml(labels.join(', '))}</div>
+                  </div>
+                \`;
+              })
+              .join('');
+        }
       }
 
-      // 1. Render Recurring (Daily & Weekly) Nudges
+      // Render Unified Left List Card according to currentNudgesViewMode
       const listEl = document.getElementById('nudges-list-container');
-      if (listEl) {
+      if (!listEl) return;
+
+      if (currentNudgesViewMode === 'routines') {
         const filtered = recurringNudges.filter((n) => {
           if (currentNudgesFilter === 'all') return true;
           if (currentNudgesFilter === 'daily') return n.frequency === 'daily' || n.frequency === '3x_daily' || n.frequency === 'weekdays';
@@ -10035,216 +12436,275 @@ export function renderWindfaceDashboardHtml(): string {
 
         if (filtered.length === 0) {
           listEl.innerHTML = \`
-            <div class="py-7 px-4 rounded-xl bg-zinc-50/70 border border-dashed border-zinc-200 text-center space-y-1">
-              <div class="text-xs sm:text-sm font-semibold text-zinc-800">No \${currentNudgesFilter === 'all' ? '' : currentNudgesFilter + ' '}nudges yet</div>
-              <p class="text-xs text-zinc-500">
-                Click <strong>New nudge</strong> below or type <code class="font-mono text-[#ff477e]">/nudge</code> in Chat to create one.
+            <div class="py-10 px-6 text-center space-y-1.5">
+              <div class="text-sm font-semibold text-zinc-800">No \${currentNudgesFilter === 'all' ? '' : currentNudgesFilter + ' '}routines yet</div>
+              <p class="text-xs text-zinc-400">
+                Describe a routine above or click <strong>+ New nudge</strong> to schedule your first automation.
               </p>
             </div>
           \`;
-        } else {
-          listEl.innerHTML = filtered
-            .map((item) => {
-              const isActive = item.status === 'active';
-              const slug = '/' + toNudgeSlug(item.title);
-              const timesStr = Array.isArray(item.timesOfDay) ? item.timesOfDay.join(', ') : '09:00';
-              const cadenceBadge =
-                item.frequency === 'weekly'
-                  ? \`<span class="px-1.5 py-0.5 text-[11px] font-medium rounded-md bg-zinc-100/90 text-zinc-600 border border-zinc-200/80">Weekly · \${escapeHtml(formatClientWeeklyDays(item.daysOfWeek))}</span>\`
-                  : item.frequency === 'weekdays'
-                  ? \`<span class="px-1.5 py-0.5 text-[11px] font-medium rounded-md bg-zinc-100/90 text-zinc-600 border border-zinc-200/80">Weekdays</span>\`
-                  : item.frequency === '3x_daily'
-                  ? \`<span class="px-1.5 py-0.5 text-[11px] font-medium rounded-md bg-zinc-100/90 text-zinc-600 border border-zinc-200/80">3× Daily</span>\`
-                  : \`<span class="px-1.5 py-0.5 text-[11px] font-medium rounded-md bg-zinc-100/90 text-zinc-600 border border-zinc-200/80">Daily</span>\`;
+          return;
+        }
 
-              return \`
-                <div class="p-3.5 rounded-xl bg-zinc-50/70 hover:bg-zinc-50 border border-zinc-200/80 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div class="space-y-1 min-w-0 flex-1">
+        listEl.innerHTML = filtered
+          .map((item) => {
+            const isActive = item.status === 'active';
+            const slug = '/' + toNudgeSlug(item.title);
+            const timesStr = Array.isArray(item.timesOfDay) ? item.timesOfDay.join(', ') : '09:00';
+            const cadenceText =
+              item.frequency === 'weekly'
+                ? 'Weekly (' + formatClientWeeklyDays(item.daysOfWeek) + ') · ' + timesStr + ' IST'
+                : item.frequency === 'weekdays'
+                ? 'Weekdays · ' + timesStr + ' IST'
+                : item.frequency === '3x_daily'
+                ? '3× Daily · ' + timesStr + ' IST'
+                : 'Daily · ' + timesStr + ' IST';
+            const icon = getNudgeVisualIcon(item);
+            const isMenuOpen = openNudgeActionMenuId === item.id;
+
+            return \`
+              <div class="px-4 sm:px-5 py-4 hover:bg-zinc-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                <div class="flex items-start gap-3.5 min-w-0 flex-1">
+                  <div class="w-11 h-11 rounded-2xl \${icon.bgClass} flex items-center justify-center shrink-0 mt-0.5">
+                    \${icon.svgHtml}
+                  </div>
+                  <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
+                      <h3 class="text-[14px] font-semibold text-zinc-950 truncate">\${escapeHtml(item.title)}</h3>
+                      \${!isActive ? '<span class="px-1.5 py-0.5 text-[10px] font-semibold uppercase rounded bg-zinc-100 text-zinc-500">Paused</span>' : ''}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[12px] text-zinc-500">
+                      <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="9"/>
+                        <polyline points="12 7 12 12 15.5 14"/>
+                      </svg>
+                      <span class="tabular-nums">\${escapeHtml(cadenceText)}</span>
+                      <span class="text-zinc-300">·</span>
                       <button
                         type="button"
                         onclick="switchTab('chat'); setTimeout(() => selectExistingNudgeFromFlyout('\${escapeJsStr(item.id)}'), 40);"
-                        class="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-white/80 hover:bg-zinc-100 backdrop-blur-md text-[#ff477e] border border-zinc-200/80 transition-colors cursor-pointer"
+                        class="font-mono text-[12px] text-zinc-400 hover:text-[#ff477e] transition-colors cursor-pointer"
                         title="Use \${escapeHtml(slug)} in Chat"
                       >\${escapeHtml(slug)}</button>
-                      <h3 class="text-sm font-semibold text-zinc-900 truncate">\${escapeHtml(item.title)}</h3>
-                      \${cadenceBadge}
-                      <span class="text-xs font-mono text-zinc-500">· \${escapeHtml(timesStr)} IST</span>
-                      \${
-                        !isActive
-                          ? '<span class="px-1.5 py-0.5 text-[10px] font-semibold uppercase rounded bg-zinc-200/70 text-zinc-600">Paused</span>'
-                          : ''
-                      }
                     </div>
-                    <p class="text-xs text-zinc-500 leading-relaxed break-words">\${escapeHtml(item.instruction)}</p>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onclick="runNudgeItemNow('\${escapeJsStr(item.id)}')"
-                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/75 hover:bg-zinc-100/90 backdrop-blur-xl text-zinc-800 hover:text-zinc-950 border border-zinc-200/85 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.06)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
-                      title="Run now in Chat"
-                    >
-                      <svg class="w-3 h-3 text-[#ff477e] fill-current" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-                      <span>Run</span>
-                    </button>
-                    <button
-                      type="button"
-                      onclick="toggleNudgeItemStatus('\${escapeJsStr(item.id)}')"
-                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/65 hover:bg-zinc-100/85 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.05)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
-                    >
-                      \${isActive ? 'Pause' : 'Resume'}
-                    </button>
-                    <button
-                      type="button"
-                      onclick="openNudgeModal('\${escapeJsStr(item.id)}')"
-                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/65 hover:bg-zinc-100/85 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.05)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onclick="deleteNudgeItem('\${escapeJsStr(item.id)}')"
-                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/65 hover:bg-zinc-100/85 backdrop-blur-xl text-zinc-500 hover:text-zinc-900 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.05)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
-                    >
-                      Delete
-                    </button>
+                    <p class="text-[12.5px] text-zinc-400 leading-snug line-clamp-1">\${escapeHtml(item.instruction)}</p>
                   </div>
                 </div>
-              \`;
-            })
-            .join('');
-        }
-      }
 
-      // 2. Render Active Nudge Schedules (List only — creation in modal)
-      const kairosActiveEl = document.getElementById('kairos-active-list-container');
-      if (kairosActiveEl) {
-        if (activeKairosList.length === 0) {
-          kairosActiveEl.innerHTML = \`
-            <div class="py-5 px-4 rounded-xl bg-zinc-50/70 border border-dashed border-zinc-200 text-center space-y-2">
-              <p class="text-xs text-zinc-500">
-                No scheduled one-time tasks yet. Use <strong>Schedule Nudge</strong> above or <code class="font-mono text-[#ff477e]">/nudge</code> in Chat to fix a date &amp; time.
+                <div class="flex items-center gap-2.5 shrink-0 pl-13 sm:pl-0">
+                  <button
+                    type="button"
+                    onclick="runNudgeItemNow('\${escapeJsStr(item.id)}')"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-zinc-50 active:bg-zinc-100 text-zinc-900 border border-zinc-200/90 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+                    title="Run now in Chat"
+                  >
+                    <svg class="w-2.5 h-2.5 text-zinc-900 fill-current" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                    <span>Run</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked="\${isActive ? 'true' : 'false'}"
+                    onclick="toggleNudgeItemStatus('\${escapeJsStr(item.id)}')"
+                    title="\${isActive ? 'Pause routine' : 'Enable routine'}"
+                    class="w-9 h-5 rounded-full p-0.5 flex items-center \${isActive ? 'bg-zinc-950 justify-end' : 'bg-zinc-200 justify-start'} transition-colors cursor-pointer shrink-0"
+                  >
+                    <span class="w-4 h-4 rounded-full bg-white shadow-xs"></span>
+                  </button>
+
+                  <div class="relative" data-nudge-menu>
+                    <button
+                      type="button"
+                      onclick="toggleNudgeActionMenu('\${escapeJsStr(item.id)}', event)"
+                      title="More actions"
+                      class="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 transition-colors cursor-pointer"
+                    >
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                        <circle cx="5" cy="12" r="1.5"/>
+                        <circle cx="12" cy="12" r="1.5"/>
+                        <circle cx="19" cy="12" r="1.5"/>
+                      </svg>
+                    </button>
+                    \${
+                      isMenuOpen
+                        ? \`
+                          <div class="absolute right-0 top-full mt-1.5 z-40 w-36 rounded-xl bg-white border border-zinc-200/90 shadow-lg p-1 space-y-0.5">
+                            <button
+                              type="button"
+                              onclick="openNudgeActionMenuId = null; openNudgeModal('\${escapeJsStr(item.id)}')"
+                              class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 cursor-pointer"
+                            >Edit routine</button>
+                            <button
+                              type="button"
+                              onclick="openNudgeActionMenuId = null; switchTab('chat'); setTimeout(() => selectExistingNudgeFromFlyout('\${escapeJsStr(item.id)}'), 40);"
+                              class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 cursor-pointer"
+                            >Use in Chat</button>
+                            <button
+                              type="button"
+                              onclick="openNudgeActionMenuId = null; deleteNudgeItem('\${escapeJsStr(item.id)}')"
+                              class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+                            >Delete</button>
+                          </div>
+                        \`
+                        : ''
+                    }
+                  </div>
+                </div>
+              </div>
+            \`;
+          })
+          .join('');
+      } else if (currentNudgesViewMode === 'scheduled') {
+        if (scheduledList.length === 0) {
+          listEl.innerHTML = \`
+            <div class="py-10 px-6 text-center space-y-1.5">
+              <div class="text-sm font-semibold text-zinc-800">No one-time schedules</div>
+              <p class="text-xs text-zinc-400">
+                Click <strong>Schedule once</strong> in the top right to set a task for a specific date and time.
               </p>
             </div>
           \`;
-        } else {
-          kairosActiveEl.innerHTML = activeKairosList
-            .map((item) => {
-              const slug = '/' + toNudgeSlug(item.title);
-              const appointedLabel =
-                item.scheduledDateLabel ||
-                item.scheduledAt ||
-                (Array.isArray(item.timesOfDay) ? item.timesOfDay.join(', ') + ' IST' : 'Scheduled');
-              return \`
-                <div class="p-3.5 rounded-xl bg-zinc-50/70 hover:bg-zinc-50 border border-zinc-200/80 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div class="space-y-1 min-w-0 flex-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-white/80 text-[#ff477e] border border-zinc-200/80">\${escapeHtml(slug)}</span>
-                      <h3 class="text-sm font-semibold text-zinc-900 truncate">\${escapeHtml(item.title)}</h3>
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono font-medium rounded-md bg-zinc-100/90 text-zinc-700 border border-zinc-200/80">
-                        <svg class="w-3 h-3 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        \${escapeHtml(appointedLabel)}
-                      </span>
-                    </div>
-                    <p class="text-xs text-zinc-500 leading-relaxed break-words">\${escapeHtml(item.instruction)}</p>
+          return;
+        }
+
+        listEl.innerHTML = scheduledList
+          .map((item) => {
+            const slug = '/' + toNudgeSlug(item.title);
+            const appointedLabel =
+              item.scheduledDateLabel ||
+              item.scheduledAt ||
+              (Array.isArray(item.timesOfDay) ? item.timesOfDay.join(', ') + ' IST' : 'Scheduled');
+            const icon = getNudgeVisualIcon(item);
+            const isMenuOpen = openNudgeActionMenuId === item.id;
+
+            return \`
+              <div class="px-4 sm:px-5 py-4 hover:bg-zinc-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                <div class="flex items-start gap-3.5 min-w-0 flex-1">
+                  <div class="w-11 h-11 rounded-2xl \${icon.bgClass} flex items-center justify-center shrink-0 mt-0.5">
+                    \${icon.svgHtml}
                   </div>
-                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onclick="runNudgeItemNow('\${escapeJsStr(item.id)}')"
-                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/75 hover:bg-zinc-100/90 backdrop-blur-xl text-zinc-800 hover:text-zinc-950 border border-zinc-200/85 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.06)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
-                    >
-                      <svg class="w-3 h-3 text-[#ff477e] fill-current" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-                      <span>Run</span>
-                    </button>
-                    <button
-                      type="button"
-                      onclick="completeKairosItem('\${escapeJsStr(item.id)}')"
-                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/65 hover:bg-zinc-100/85 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.05)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
-                    >
-                      <svg class="w-3 h-3 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                      <span>Done</span>
-                    </button>
-                    <button
-                      type="button"
-                      onclick="openNudgeModal('\${escapeJsStr(item.id)}', 'one_time')"
-                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/65 hover:bg-zinc-100/85 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.05)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onclick="deleteNudgeItem('\${escapeJsStr(item.id)}')"
-                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/65 hover:bg-zinc-100/85 backdrop-blur-xl text-zinc-500 hover:text-zinc-900 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.05)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
-                    >
-                      Delete
-                    </button>
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <h3 class="text-[14px] font-semibold text-zinc-950 truncate">\${escapeHtml(item.title)}</h3>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[12px] text-zinc-500">
+                      <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="9"/>
+                        <polyline points="12 7 12 12 15.5 14"/>
+                      </svg>
+                      <span class="tabular-nums">\${escapeHtml(appointedLabel)}</span>
+                      <span class="text-zinc-300">·</span>
+                      <span class="font-mono text-[12px] text-zinc-400">\${escapeHtml(slug)}</span>
+                    </div>
+                    <p class="text-[12.5px] text-zinc-400 leading-snug line-clamp-1">\${escapeHtml(item.instruction)}</p>
                   </div>
                 </div>
-              \`;
-            })
-            .join('');
-        }
-      }
 
-      // 3. Render Completed Nudge Schedules
-      const kairosCompletedEl = document.getElementById('kairos-completed-list-container');
-      if (kairosCompletedEl) {
-        if (completedKairosList.length === 0) {
-          kairosCompletedEl.innerHTML = \`
-            <div class="py-4 px-4 rounded-xl bg-zinc-50/70 border border-dashed border-zinc-200 text-center">
-              <p class="text-xs text-zinc-500">
-                Completed fixed-time Nudge Schedules appear here once finished.
+                <div class="flex items-center gap-2 shrink-0 pl-13 sm:pl-0">
+                  <button
+                    type="button"
+                    onclick="runNudgeItemNow('\${escapeJsStr(item.id)}')"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-zinc-50 text-zinc-900 border border-zinc-200/90 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <svg class="w-2.5 h-2.5 text-zinc-900 fill-current" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                    <span>Run</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="completeKairosItem('\${escapeJsStr(item.id)}')"
+                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200/90 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+                  >Done</button>
+                  <div class="relative" data-nudge-menu>
+                    <button
+                      type="button"
+                      onclick="toggleNudgeActionMenu('\${escapeJsStr(item.id)}', event)"
+                      title="More actions"
+                      class="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 transition-colors cursor-pointer"
+                    >
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                        <circle cx="5" cy="12" r="1.5"/>
+                        <circle cx="12" cy="12" r="1.5"/>
+                        <circle cx="19" cy="12" r="1.5"/>
+                      </svg>
+                    </button>
+                    \${
+                      isMenuOpen
+                        ? \`
+                          <div class="absolute right-0 top-full mt-1.5 z-40 w-36 rounded-xl bg-white border border-zinc-200/90 shadow-lg p-1 space-y-0.5">
+                            <button
+                              type="button"
+                              onclick="openNudgeActionMenuId = null; openNudgeModal('\${escapeJsStr(item.id)}', 'one_time')"
+                              class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 cursor-pointer"
+                            >Edit schedule</button>
+                            <button
+                              type="button"
+                              onclick="openNudgeActionMenuId = null; deleteNudgeItem('\${escapeJsStr(item.id)}')"
+                              class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+                            >Delete</button>
+                          </div>
+                        \`
+                        : ''
+                    }
+                  </div>
+                </div>
+              </div>
+            \`;
+          })
+          .join('');
+      } else {
+        if (completedList.length === 0) {
+          listEl.innerHTML = \`
+            <div class="py-10 px-6 text-center space-y-1.5">
+              <div class="text-sm font-semibold text-zinc-800">No completed nudges yet</div>
+              <p class="text-xs text-zinc-400">
+                Completed one-time schedules will appear here once finished.
               </p>
             </div>
           \`;
-        } else {
-          kairosCompletedEl.innerHTML = completedKairosList
-            .map((item) => {
-              const appointedLabel =
-                item.scheduledDateLabel ||
-                item.scheduledAt ||
-                (Array.isArray(item.timesOfDay) ? item.timesOfDay.join(', ') + ' IST' : '');
-              const completedTimeStr = item.completedAt || item.lastRunAt
-                ? formatRelativeTimeShort(item.completedAt || item.lastRunAt)
-                : 'Completed';
-              return \`
-                <div class="p-3 rounded-xl bg-zinc-50/70 border border-zinc-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div class="space-y-1 min-w-0 flex-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="px-2 py-0.5 text-[11px] font-medium rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">Completed</span>
-                      <h3 class="text-sm font-semibold text-zinc-700 line-through truncate">\${escapeHtml(item.title)}</h3>
-                      \${
-                        appointedLabel
-                          ? \`<span class="text-xs font-mono text-zinc-400">· \${escapeHtml(appointedLabel)}</span>\`
-                          : ''
-                      }
-                      <span class="text-[11px] font-mono text-emerald-600/80">· \${escapeHtml(completedTimeStr)}</span>
-                    </div>
-                    <p class="text-xs text-zinc-500 leading-relaxed break-words">\${escapeHtml(item.instruction)}</p>
+          return;
+        }
+
+        listEl.innerHTML = completedList
+          .map((item) => {
+            const appointedLabel =
+              item.scheduledDateLabel ||
+              item.scheduledAt ||
+              (Array.isArray(item.timesOfDay) ? item.timesOfDay.join(', ') + ' IST' : '');
+            const completedTimeStr = item.completedAt || item.lastRunAt
+              ? formatRelativeTimeShort(item.completedAt || item.lastRunAt)
+              : 'Completed';
+            const icon = getNudgeVisualIcon(item);
+
+            return \`
+              <div class="px-4 sm:px-5 py-4 hover:bg-zinc-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                <div class="flex items-start gap-3.5 min-w-0 flex-1">
+                  <div class="w-11 h-11 rounded-2xl \${icon.bgClass} opacity-60 flex items-center justify-center shrink-0 mt-0.5">
+                    \${icon.svgHtml}
                   </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onclick="reopenCompletedNudgeItem('\${escapeJsStr(item.id)}')"
-                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/65 hover:bg-zinc-100/85 backdrop-blur-xl text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.05)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
-                    >
-                      Re-open
-                    </button>
-                    <button
-                      type="button"
-                      onclick="deleteNudgeItem('\${escapeJsStr(item.id)}')"
-                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/65 hover:bg-zinc-100/85 backdrop-blur-xl text-zinc-500 hover:text-zinc-900 border border-zinc-200/80 ring-1 ring-inset ring-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(24,24,27,0.05)] transition-all duration-150 active:scale-[0.98] cursor-pointer"
-                    >
-                      Delete
-                    </button>
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h3 class="text-[14px] font-semibold text-zinc-500 line-through truncate">\${escapeHtml(item.title)}</h3>
+                      <span class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-50 text-emerald-700">Done · \${escapeHtml(completedTimeStr)}</span>
+                    </div>
+                    \${appointedLabel ? \`<div class="text-[12px] text-zinc-400">\${escapeHtml(appointedLabel)}</div>\` : ''}
+                    <p class="text-[12.5px] text-zinc-400 leading-snug line-clamp-1">\${escapeHtml(item.instruction)}</p>
                   </div>
                 </div>
-              \`;
-            })
-            .join('');
-        }
+                <div class="flex items-center gap-2 shrink-0 pl-13 sm:pl-0">
+                  <button
+                    type="button"
+                    onclick="reopenCompletedNudgeItem('\${escapeJsStr(item.id)}')"
+                    class="px-3 py-1.5 rounded-full text-xs font-medium bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200/90 shadow-2xs transition-colors cursor-pointer"
+                  >Re-open</button>
+                  <button
+                    type="button"
+                    onclick="deleteNudgeItem('\${escapeJsStr(item.id)}')"
+                    class="px-3 py-1.5 rounded-full text-xs font-medium bg-white hover:bg-red-50 text-zinc-500 hover:text-red-600 border border-zinc-200/90 transition-colors cursor-pointer"
+                  >Delete</button>
+                </div>
+              </div>
+            \`;
+          })
+          .join('');
       }
     }
 
@@ -10256,8 +12716,8 @@ export function renderWindfaceDashboardHtml(): string {
         const dayNum = Number(btn.getAttribute('data-day'));
         const isSelected = selectedNudgeWeeklyDays.includes(dayNum);
         btn.className = isSelected
-          ? 'nudge-day-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-zinc-200/80 backdrop-blur-md text-zinc-900 border border-zinc-300 ring-1 ring-inset ring-white/75 shadow-sm cursor-pointer'
-          : 'nudge-day-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/70 hover:bg-zinc-100 backdrop-blur-md text-zinc-600 border border-zinc-200/80 ring-1 ring-inset ring-white/80 cursor-pointer';
+          ? 'nudge-day-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-zinc-950 text-white border border-zinc-950 transition-colors cursor-pointer'
+          : 'nudge-day-btn px-3 py-1.5 rounded-full text-xs font-medium bg-white hover:bg-zinc-100 text-zinc-700 border border-zinc-200/90 transition-colors cursor-pointer';
       });
     }
 
@@ -10279,24 +12739,27 @@ export function renderWindfaceDashboardHtml(): string {
       const tabOnetime = document.getElementById('nudge-mode-tab-onetime');
       const recurringWrap = document.getElementById('nudge-recurring-fields');
       const onetimeWrap = document.getElementById('nudge-onetime-fields');
+      const saveBtnText = document.getElementById('nudge-form-save-btn-text');
       const saveBtn = document.getElementById('nudge-form-save-btn');
       const isOneTime = mode === 'one_time';
 
       if (typeInput) typeInput.value = isOneTime ? 'one_time' : 'recurring';
       if (tabRecurring) {
         tabRecurring.className = !isOneTime
-          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/80 backdrop-blur-md text-zinc-900 shadow-sm transition-all cursor-pointer'
-          : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer';
+          ? 'px-3.5 py-2 rounded-full text-xs font-semibold bg-white text-zinc-950 shadow-xs transition-all cursor-pointer'
+          : 'px-3.5 py-2 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all cursor-pointer';
       }
       if (tabOnetime) {
         tabOnetime.className = isOneTime
-          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/80 backdrop-blur-md text-zinc-900 shadow-sm transition-all cursor-pointer'
-          : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer';
+          ? 'px-3.5 py-2 rounded-full text-xs font-semibold bg-white text-zinc-950 shadow-xs transition-all cursor-pointer'
+          : 'px-3.5 py-2 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all cursor-pointer';
       }
       if (recurringWrap) recurringWrap.classList.toggle('hidden', isOneTime);
       if (onetimeWrap) onetimeWrap.classList.toggle('hidden', !isOneTime);
-      if (saveBtn) {
-        saveBtn.textContent = isOneTime ? 'Save Nudge Schedule' : 'Save Nudge';
+      if (saveBtnText) {
+        saveBtnText.textContent = isOneTime ? 'Save schedule' : 'Save nudge';
+      } else if (saveBtn) {
+        saveBtn.textContent = isOneTime ? 'Save schedule' : 'Save nudge';
       }
     }
 
@@ -10404,6 +12867,7 @@ export function renderWindfaceDashboardHtml(): string {
       }
       renderNudgeWeeklyDayButtons();
       handleNudgeFrequencyChange();
+      updateNudgeModalIconPreview();
       modal.classList.remove('hidden');
     }
 
@@ -10638,6 +13102,7 @@ export function renderWindfaceDashboardHtml(): string {
         if (data.ok && data.proactiveConfig) {
           proactiveEngineConfig = data.proactiveConfig;
           renderNudgesPage();
+          if (typeof syncProfileModalPreferencesUI === 'function') syncProfileModalPreferencesUI();
           showToast(
             nextEnabled
               ? '3×/Day Proactive Agent Mode enabled.'
@@ -10677,7 +13142,7 @@ export function renderWindfaceDashboardHtml(): string {
         btn.disabled = true;
         btn.innerHTML = '<span>Scanning Context &amp; Sending Nudge...</span>';
       }
-      showToast('Scanning Vault, Memory, Connected Apps & Chats for meaningful actions...');
+      showToast('Scanning Memory, Connected Apps & Chats for meaningful actions...');
       try {
         const res = await fetch('/api/dashboard/nudges/proactive-check', {
           method: 'POST',
@@ -10704,10 +13169,10 @@ export function renderWindfaceDashboardHtml(): string {
         if (btn) {
           btn.disabled = false;
           btn.innerHTML = \`
-            <svg class="w-3.5 h-3.5 text-[#ff477e]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+            <svg class="w-3.5 h-3.5 text-[#ff477e]" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
             </svg>
-            <span>Run Proactive Check Now</span>
+            <span>Check now</span>
           \`;
         }
       }
@@ -10736,9 +13201,9 @@ export function renderWindfaceDashboardHtml(): string {
         }
       } catch (e) {}
     });
+    renderConsumerAppsDirectory();
     loadWebsiteLogins(false);
     setTimeout(() => loadWebsiteLogins(true, false), 800);
-    loadVaultDocuments();
     loadIntegrations(false, true);
     setTimeout(() => loadIntegrations(true, true), 500);
     loadMemoryContext();

@@ -1,6 +1,0 @@
-{
-  "summary":  "Implementation plan to fix all 5 IRCTC and browser agent issues uncovered in the Telegram bot logs: (1) IRCTC payment gateway flow without extra pause and defaulting to Razorpay/UPI QR extraction before session timeout, (2) capping browser_eval payloads and truncating oversized historical tool results to prevent the 1,048,576 token limit crash, (3) polyfilling :has-text() and :contains() inside browser_eval DOM queries, (4) cleaning up poisoned temporary \"stop\" directives in Agent Memory & soul.md and preventing ephemeral cancellations from being stored permanently, and (5) enforcing official IRCTC by default with strict current-task passenger/phone accuracy.",
-  "updatedAt":  "2026-10-29T11:42:05.407690383Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}
