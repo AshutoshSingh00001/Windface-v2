@@ -192,27 +192,48 @@ export function renderWindfaceDashboardHtml(): string {
       border-radius: 18px;
     }
     .liquid-glass-orb {
+      isolation: isolate;
       background:
-        radial-gradient(120% 100% at 28% 14%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.42) 55%, rgba(244, 244, 245, 0.52) 100%);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.92);
+        radial-gradient(90% 70% at 50% 110%, rgba(255, 71, 126, 0.20) 0%, rgba(255, 71, 126, 0) 70%),
+        radial-gradient(80% 80% at 30% 18%, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.06) 65%),
+        rgba(255, 228, 240, 0.28);
+      backdrop-filter: blur(14px) saturate(170%);
+      -webkit-backdrop-filter: blur(14px) saturate(170%);
+      border: 0;
       box-shadow:
-        inset 0 2px 3px rgba(255, 255, 255, 0.98),
-        inset 0 -2px 6px rgba(24, 24, 27, 0.06),
-        inset 0 0 0 1px rgba(24, 24, 27, 0.05),
-        0 8px 24px -6px rgba(24, 24, 27, 0.12),
-        0 2px 6px -1px rgba(24, 24, 27, 0.06);
+        inset 0 -8px 14px -8px rgba(255, 71, 126, 0.22),
+        inset 0 1px 1px rgba(255, 255, 255, 0.45),
+        0 10px 26px -10px rgba(255, 71, 126, 0.38),
+        0 2px 6px -2px rgba(24, 24, 27, 0.12);
     }
+    /* Gradient hairline rim: bright at top-left, fading to a pink tint — avoids the flat white border */
     .liquid-glass-orb::before {
       content: "";
       position: absolute;
-      inset: 2px 6px auto 6px;
-      height: 42%;
-      border-radius: 9999px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 100%);
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(255, 255, 255, 0) 60%, rgba(255, 71, 126, 0.35) 100%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
       pointer-events: none;
-      z-index: 1;
+      z-index: 20;
+    }
+    /* Soft specular glint layered above the mascot */
+    .liquid-glass-orb::after {
+      content: "";
+      position: absolute;
+      top: 5%;
+      left: 20%;
+      width: 44%;
+      height: 24%;
+      border-radius: 9999px;
+      background: radial-gradient(ellipse at 50% 30%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 70%);
+      transform: rotate(-18deg);
+      pointer-events: none;
+      z-index: 20;
     }
     .glass-bubble-assistant {
       background: #FFFFFF;
@@ -445,8 +466,8 @@ export function renderWindfaceDashboardHtml(): string {
           </div>
 
           <!-- Center Cluster: Floating Circular Liquid Glass Windface Cloud Mascot (shown during active conversations) -->
-          <div id="chat-header-mascot" class="hidden pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full liquid-glass-orb items-center justify-center p-0.5 overflow-hidden select-none">
-            <img src="/assets/aistudio/Firefly_RemoveBackground_2d6d12cb.png" alt="Windface" class="w-full h-full object-contain scale-[1.16] relative z-10" />
+          <div id="chat-header-mascot" class="hidden pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full liquid-glass-orb items-center justify-center overflow-hidden select-none">
+            <img src="/assets/aistudio/windface-mascot-clean.png" alt="Windface" class="w-[80%] h-[80%] object-contain translate-y-[4%] relative z-10 drop-shadow-[0_2px_3px_rgba(190,24,93,0.25)]" />
           </div>
 
           <!-- Action Buttons Capsule -->
@@ -473,8 +494,8 @@ export function renderWindfaceDashboardHtml(): string {
         <!-- New Chat Welcome Hero (Shown only when active chat has 0 messages) -->
         <div id="chat-empty-hero" class="hidden w-full max-w-[660px] mx-auto px-4 sm:px-6 flex flex-col items-center text-center mb-6 sm:mb-7 shrink-0 select-none">
           <div class="flex flex-col items-center">
-            <div class="relative w-[96px] h-[96px] rounded-full liquid-glass-orb overflow-hidden flex items-center justify-center p-0.5">
-              <img src="/assets/aistudio/Firefly_RemoveBackground_2d6d12cb.png" alt="Windface" class="w-full h-full object-contain scale-[1.16] relative z-10" />
+            <div class="relative w-[96px] h-[96px] rounded-full liquid-glass-orb overflow-hidden flex items-center justify-center">
+              <img src="/assets/aistudio/windface-mascot-clean.png" alt="Windface" class="w-[80%] h-[80%] object-contain translate-y-[4%] relative z-10 drop-shadow-[0_3px_5px_rgba(190,24,93,0.25)]" />
             </div>
             <span class="-mt-3 relative z-10 inline-flex items-center px-3 py-0.5 rounded-full bg-white border border-zinc-200/80 shadow-[0_2px_8px_rgba(24,24,27,0.06)] text-[11px] font-semibold text-zinc-900 tracking-[-0.01em]">
               Windface
