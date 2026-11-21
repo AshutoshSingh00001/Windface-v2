@@ -191,11 +191,6 @@ export function renderWindfaceDashboardHtml(): string {
       border: none;
       border-radius: 18px;
     }
-    @media (max-width: 639px) {
-      #chat-header-mascot {
-        display: none !important;
-      }
-    }
     .liquid-glass-orb {
       isolation: isolate;
       background:
@@ -464,9 +459,6 @@ export function renderWindfaceDashboardHtml(): string {
                   <path d="M4 7H20M4 12H16M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                 </svg>
               </button>
-              <div class="flex items-center gap-2 min-w-0">
-                <span id="header-active-title" class="text-xs sm:text-sm font-semibold text-zinc-900 truncate max-w-[140px] sm:max-w-[240px] md:max-w-[300px]">New conversation</span>
-              </div>
             </div>
           </div>
 
