@@ -191,6 +191,19 @@ export function renderWindfaceDashboardHtml(): string {
       border: none;
       border-radius: 18px;
     }
+    @media (max-width: 639px) {
+      #chat-top-header-bar > div.pointer-events-auto.flex > div.inline-flex.items-center {
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        gap: 0;
+        justify-content: center;
+        border-radius: 9999px;
+      }
+      #chat-top-header-bar > div.pointer-events-auto.flex > div.inline-flex.items-center > button {
+        margin-left: 0;
+      }
+    }
     .liquid-glass-orb {
       isolation: isolate;
       background:
