@@ -191,6 +191,11 @@ export function renderWindfaceDashboardHtml(): string {
       border: none;
       border-radius: 18px;
     }
+    @media (max-width: 639px) {
+      #chat-header-mascot {
+        display: none !important;
+      }
+    }
     .liquid-glass-orb {
       isolation: isolate;
       background:
@@ -482,7 +487,7 @@ export function renderWindfaceDashboardHtml(): string {
         </div>
 
         <!-- Chat Messages Stream (Visible for active conversations; hidden during centered New Chat welcome state) -->
-        <div id="chat-messages-container" class="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 pt-14 sm:pt-16 pb-44 sm:pb-36 space-y-4 sm:space-y-5 bg-white">
+        <div id="chat-messages-container" class="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 pt-20 sm:pt-16 pb-44 sm:pb-36 space-y-4 sm:space-y-5 bg-white">
           <div id="chat-loading-spiral-wrapper" class="flex-1 min-h-[55vh] flex items-center justify-center p-6 select-none">
             <div class="w-9 h-9 rounded-full border-[3px] border-pink-200 border-t-[#ff477e] animate-spin"></div>
           </div>
