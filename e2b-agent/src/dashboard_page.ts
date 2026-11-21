@@ -10414,7 +10414,7 @@ export function renderWindfaceDashboardHtml(): string {
                         src="\${escapeHtml(primaryIcon)}"
                         alt="\${escapeHtml(item.name)}"
                         loading="lazy"
-                        class="w-6 h-6 object-contain"
+                class="w-7 h-7 sm:w-9 sm:h-9 object-contain"
                         onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='\${escapeHtml(fallbackIcon)}';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
                       />
                       <span class="hidden text-xs font-bold text-[#ff477e]">\${escapeHtml(initials)}</span>
@@ -10544,12 +10544,12 @@ export function renderWindfaceDashboardHtml(): string {
         \`;
       } else if (state.stage === 'ready') {
         bodySectionHtml = \`
-          <div class="p-4 sm:p-5 rounded-2xl bg-zinc-50/80 border border-zinc-200/80 space-y-3.5">
+          <div class="p-5 sm:p-7 rounded-[24px] bg-white border border-zinc-200/80 space-y-5 shadow-2xs">
             <div class="flex items-center gap-2">
               <span class="w-5 h-5 rounded-full bg-zinc-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0">1</span>
-              <h3 class="text-xs font-bold text-zinc-900 tracking-tight">Authorize Access</h3>
+              <h3 class="text-base font-bold text-zinc-950 tracking-tight">Authorize Access</h3>
             </div>
-            <p class="text-xs text-zinc-600 leading-relaxed">
+            <p class="text-[15px] sm:text-[17px] text-zinc-600 leading-[1.55]">
               Click below to open the official authorization page for <strong>\${escapeHtml(item.name)}</strong> in a new tab.
               \${item.authMode === 'API_KEY' ? 'Enter your API key or credentials on the secure page.' : 'Sign in and approve access with your provider.'}
             </p>
@@ -10559,7 +10559,7 @@ export function renderWindfaceDashboardHtml(): string {
               target="_blank"
               rel="noopener noreferrer"
               onclick="onComposioAuthLinkClicked('\${escapeHtml(item.id)}')"
-              class="w-full py-3 px-4 rounded-xl glass-btn-primary text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 text-center shadow-sm cursor-pointer hover:shadow transition-all"
+              class="w-full min-h-12 py-3.5 px-4 rounded-xl glass-btn-primary text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 text-center shadow-sm cursor-pointer hover:shadow transition-all"
             >
               <span>Authorize \${escapeHtml(item.name)}</span>
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -10569,7 +10569,7 @@ export function renderWindfaceDashboardHtml(): string {
               </svg>
             </a>
 
-            <div class="flex items-center justify-between gap-2 pt-1">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1">
               <input
                 type="text"
                 readonly
@@ -10586,7 +10586,7 @@ export function renderWindfaceDashboardHtml(): string {
             </div>
           </div>
 
-          <div class="p-4 sm:p-5 rounded-2xl bg-white border border-zinc-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-2xs">
+          <div class="p-5 sm:p-6 rounded-[24px] bg-white border border-zinc-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-8 h-8 rounded-xl bg-[#ff477e]/10 border border-[#ff477e]/20 flex items-center justify-center shrink-0">
                 <span class="w-2.5 h-2.5 rounded-full bg-[#ff477e] animate-pulse"></span>
@@ -10605,7 +10605,7 @@ export function renderWindfaceDashboardHtml(): string {
               type="button"
               id="btn-verify-composio-now"
               onclick="verifyComposioConnectionNow('\${escapeHtml(item.id)}', false)"
-              class="px-3.5 py-2 text-xs font-semibold glass-btn text-zinc-800 hover:text-zinc-900 rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+              class="px-5 py-3 text-sm font-semibold glass-btn text-zinc-800 hover:text-zinc-900 rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
             >
               Verify Connection Now
             </button>
@@ -10620,7 +10620,7 @@ export function renderWindfaceDashboardHtml(): string {
           .map((s) => '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono bg-white border border-zinc-200 text-zinc-700 shadow-2xs">' + escapeHtml(s) + '</span>')
           .join('');
         scopesHtml = \`
-          <div class="p-3.5 rounded-2xl bg-zinc-50/70 border border-zinc-200/80 text-xs space-y-2">
+          <div class="p-5 sm:p-6 rounded-[24px] bg-zinc-50/50 border border-zinc-200/80 text-sm space-y-3">
             <div class="flex items-center gap-1.5 text-zinc-700 font-semibold text-[11px]">
               <svg class="w-3.5 h-3.5 text-zinc-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
@@ -10635,9 +10635,9 @@ export function renderWindfaceDashboardHtml(): string {
       }
 
       container.innerHTML = \`
-        <div class="flex items-start justify-between gap-3 border-b border-zinc-200/80 pb-4">
-          <div class="flex items-center gap-3.5 min-w-0">
-            <div class="w-12 h-12 rounded-2xl bg-zinc-50 border border-zinc-200/90 shadow-2xs flex items-center justify-center p-2.5 shrink-0">
+        <div class="flex items-start justify-between gap-5 border-b border-zinc-200/80 pb-6">
+          <div class="flex items-center gap-4 min-w-0">
+            <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-[20px] sm:rounded-[24px] bg-zinc-50 border border-zinc-200/90 shadow-2xs flex items-center justify-center p-3.5 sm:p-4 shrink-0">
               <img
                 src="\${escapeHtml(primaryIcon)}"
                 alt="\${escapeHtml(item.name)}"
@@ -10648,7 +10648,7 @@ export function renderWindfaceDashboardHtml(): string {
             </div>
             <div class="min-w-0">
               <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-zinc-100 text-zinc-600 uppercase tracking-wider">\${escapeHtml(item.category)}</span>
-              <h2 class="text-lg font-bold text-zinc-900 truncate mt-1">Connect \${escapeHtml(item.name)}</h2>
+              <h2 class="text-xl sm:text-3xl font-bold text-zinc-950 tracking-tight truncate mt-1">Connect \${escapeHtml(item.name)}</h2>
             </div>
           </div>
           <button type="button" onclick="closeOAuthModal()" aria-label="Close dialog" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors shrink-0 cursor-pointer">
@@ -10659,7 +10659,7 @@ export function renderWindfaceDashboardHtml(): string {
           </button>
         </div>
 
-        <p class="text-xs text-zinc-600 leading-relaxed font-normal">\${escapeHtml(item.description)}</p>
+        <p class="text-[15px] sm:text-[18px] text-zinc-600 leading-[1.6] font-normal">\${escapeHtml(item.description)}</p>
 
         \${scopesHtml}
 
