@@ -204,6 +204,35 @@ export function renderWindfaceDashboardHtml(): string {
         margin-left: 0;
       }
     }
+    #oauth-modal-body .glass-btn-primary {
+      background: #18181b !important;
+      border: 1px solid #18181b !important;
+      border-radius: 12px !important;
+      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08) !important;
+    }
+    #oauth-modal-body .glass-btn-primary:hover {
+      background: #27272a !important;
+      border-color: #27272a !important;
+      box-shadow: 0 5px 14px -2px rgba(24, 24, 27, 0.24) !important;
+    }
+    #oauth-modal-body .glass-btn {
+      background: #ffffff !important;
+      border: 1px solid rgba(228, 228, 231, 0.95) !important;
+      border-radius: 12px !important;
+      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04) !important;
+    }
+    #oauth-modal-body .glass-btn:hover {
+      background: #ffffff !important;
+      border-color: #d4d4d8 !important;
+      box-shadow: 0 5px 14px -2px rgba(161, 161, 170, 0.3) !important;
+    }
+    #oauth-modal-body input[readonly] {
+      height: 40px;
+      border-radius: 12px !important;
+      border-color: rgba(228, 228, 231, 0.95) !important;
+      background: #ffffff !important;
+      color: #3f3f46 !important;
+    }
     .liquid-glass-orb {
       isolation: isolate;
       background:
