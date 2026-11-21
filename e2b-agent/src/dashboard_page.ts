@@ -193,8 +193,8 @@ export function renderWindfaceDashboardHtml(): string {
     }
     @media (max-width: 639px) {
       #chat-top-header-bar > div.pointer-events-auto.flex > div.inline-flex.items-center {
-        width: 48px;
-        height: 48px;
+        width: 40px;
+        height: 40px;
         padding: 0;
         gap: 0;
         justify-content: center;
