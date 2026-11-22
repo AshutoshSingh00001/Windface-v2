@@ -518,8 +518,13 @@ export function renderWindfaceDashboardHtml(): string {
           </div>
 
           <!-- Center Cluster: Floating Circular Liquid Glass Windface Cloud Mascot (shown during active conversations) -->
-          <div id="chat-header-mascot" class="hidden pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full liquid-glass-orb items-center justify-center overflow-hidden select-none">
-            <img src="/assets/aistudio/windface-mascot-clean.png" alt="Windface" class="w-[80%] h-[80%] object-contain translate-y-[4%] relative z-10 drop-shadow-[0_2px_3px_rgba(190,24,93,0.25)]" />
+          <div id="chat-header-mascot" class="hidden pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex-col items-center z-20 select-none">
+            <div class="w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full liquid-glass-orb flex items-center justify-center overflow-hidden shrink-0">
+              <img src="/assets/aistudio/windface-mascot-clean.png" alt="Windface" class="w-[80%] h-[80%] object-contain translate-y-[4%] relative z-10 drop-shadow-[0_2px_3px_rgba(190,24,93,0.25)]" />
+            </div>
+            <span class="-mt-2 relative z-10 inline-flex items-center px-3 py-0.5 rounded-full bg-white border border-zinc-200/80 shadow-[0_2px_8px_rgba(24,24,27,0.06)] text-[11px] font-semibold text-zinc-900 tracking-[-0.01em]">
+              Windface
+            </span>
           </div>
 
           <!-- Action Buttons Capsule -->
