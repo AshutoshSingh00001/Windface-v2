@@ -18,7 +18,7 @@
       "status": "connected",
       "actionCount": 3,
       "connectedAccount": "gmail_ailuro-dap",
-      "connectedAt": "2026-11-22T02:05:45.675Z",
+      "connectedAt": "2026-11-22T05:43:59.645Z",
       "accessTokenPreview": "composio_gmail_ailuro",
       "connectedAccountId": "gmail_ailuro-dap"
     },
@@ -1727,22 +1727,22 @@
     "dominos.co.in": {
       "siteName": "Domino's Pizza",
       "accountHint": "Logged in (+91 6206220795)",
-      "lastActiveAt": "2026-11-22T02:05:40.555Z"
+      "lastActiveAt": "2026-11-22T05:44:01.825Z"
     },
     "amazon.in": {
       "siteName": "Amazon India",
       "accountHint": "Authenticated Browser Session",
-      "lastActiveAt": "2026-11-22T02:05:40.555Z"
+      "lastActiveAt": "2026-11-22T05:44:01.825Z"
     },
     "irctc.co.in": {
       "siteName": "IRCTC",
       "accountHint": "Logged in (Gyanvi Singh) · ID #Gyanvisingh2000",
-      "lastActiveAt": "2026-11-22T02:05:40.555Z"
+      "lastActiveAt": "2026-11-22T05:44:01.825Z"
     },
     "confirmtkt.com": {
       "siteName": "ConfirmTkt",
       "accountHint": "Logged in (+91 8507979032)",
-      "lastActiveAt": "2026-11-22T02:05:40.555Z"
+      "lastActiveAt": "2026-11-22T05:44:01.825Z"
     }
   },
   "domainAccountMetadata": {
@@ -1754,7 +1754,7 @@
       "autoRelogin": true,
       "storedInSupabase": true,
       "agentVerifiedLogin": true,
-      "updatedAt": "2026-11-22T02:05:40.555Z"
+      "updatedAt": "2026-11-22T05:44:01.825Z"
     },
     "irctc.co.in": {
       "username": "Gyanvisingh2000",
@@ -1768,7 +1768,7 @@
       "autoRelogin": true,
       "storedInSupabase": true,
       "agentVerifiedLogin": true,
-      "updatedAt": "2026-11-22T02:05:40.555Z"
+      "updatedAt": "2026-11-22T05:44:01.825Z"
     },
     "confirmtkt.com": {
       "phone": "8507979032",
@@ -1778,11 +1778,11 @@
       "autoRelogin": true,
       "storedInSupabase": true,
       "agentVerifiedLogin": true,
-      "updatedAt": "2026-11-22T02:05:40.555Z"
+      "updatedAt": "2026-11-22T05:44:01.825Z"
     }
   },
   "browserCheckpoint": {
-    "updatedAt": "2026-11-22T02:05:40.555Z",
+    "updatedAt": "2026-11-22T05:44:01.825Z",
     "cookies": [
       {
         "name": "R.session",
@@ -4740,20 +4740,6 @@
         "sourcePort": 443
       },
       {
-        "name": "_abck",
-        "value": "77EA4F980C932938D5B7763AB254622E~-1~YAAQcVstF+J2RsKhAQAATjJh/xDTIo/1yGWC4EwwMJ7Xyrmxrr3WZ5vOhpxw0eQCUsfqcRmurenULJG3qaMp0QDkd9KqfgjrFXmi85PY/jW8orjXkZCBpLA3GvNLdvKSFgNWDmfWebyBUL6vKmcupZlIdCNHDrtD5ixcJ1n07kABuwM6R83ZlCqUUI3YxAqCS9mxriPToEpiLYzW38C0wzc9r/mLvpUl0wSTLDwpjclR31ah8TZsYq0PELkPmGM8ksBRFtdnFOjeP9PVjTMSJ1r6TU+Z6UbeJ24Qfj3TXoLXFbag6a0pmA64EN2JB6gy+ShLg7y8PvwmxkCxzPo8LHJ41xSoaAm3Dub8MxtHxSI0j2jyqAbzxzsDjADEp/o/b7VR7pO5JjCyvNvUz+wYgJ2nmjQIVLZcM9eyDFjT3e/4nptkdpf9TBUZ7p+7oa9h3dlo0bW/Sf+zYmC0Zw/03jRi1pnp1m1jpVe57JQAoGxChylPDiEmzkK2EAizJxP12RxGLVRzSsEsuiphrJeJsZ/rGbcsAkxhF/VwEkT3lFZR5kdTHzWFFd5WFI807mwPIxGFVlTSk7wbBg==~-1~-1~1795280486~AAQAAAAG%2f%2f%2f%2f%2f7q7eXTIj9SITxiE1CS8HyWCHwdZd3L8iNT932SUBHMJ0zdhDh9fbazBoBLa1bL0gFOii3Q9S5NOfPVD5mI8oYu%2f9i%2f9s7IZtoMl~-1",
-        "domain": ".makemytrip.com",
-        "path": "/",
-        "expires": 1826821922.619885,
-        "size": 780,
-        "httpOnly": false,
-        "secure": true,
-        "session": false,
-        "priority": "Medium",
-        "sourceScheme": "Secure",
-        "sourcePort": 443
-      },
-      {
         "name": "bm_so",
         "value": "E25F266B8A81C6F0F7599EFE561A7787846BD23A7D74A815261C9E47B9D3093B~YAAQcVstF+R2RsKhAQAATjJh/wnKLcjtKCui3n9ApnCcA4OKKLXwQPkgF2BKJyUiqoqgI7zY6vr0dLsdV+RfGhcsEf3+GAjOzooW7YGvwdpZvDrWNT401u6cgjMKzsf/XHpNlg3MGjxGod05HwW1mXQ+JHU/jLC/7r+56iptOlbLMAE73j9iEefvrLXIt9eYv85dcuW3vR+CVKv1ap2vSSPMtBl7nk7aaHwUHa900WZhyyfW2N2MUH7WlBnqYV5dm+dfpcDBX+0+E7sIaikB8FogbzK2w5eTt11tVIhGr8f5cgLaDXT3420BWTGrfCThWQ51EkXtnNNt6i87otAvunzNY2My7cfLtH5TmjthiBJRjUWHreHHD6Xj3R1QvC1qXw06g70stez/fMx9qoE7CrTjQ73RabJN0KKu6dUf1kJcASMyWIaHstORJENoyeGv7YHQw5m/aQGtlHXY7tpoSPGCYP9rUlsSDHOVzV3JDA==~4",
         "domain": ".makemytrip.com",
@@ -4789,6 +4775,34 @@
         "expires": 1797964325.424929,
         "size": 744,
         "httpOnly": true,
+        "secure": true,
+        "session": false,
+        "priority": "Medium",
+        "sourceScheme": "Secure",
+        "sourcePort": 443
+      },
+      {
+        "name": "bm_sz",
+        "value": "B8F71EC696523C4AD8CCFAC80F399522~YAAQBQkuF4y3UdyhAQAA9psNAQFxgq22ezf1IMUdX0HQLAJIIYKlew8UWN/iVbBg/wmp98mjJ8/RDZgcGrP9/ppUloHoKQpcXFydpDRLW2AMVnL/fJQXJ1MN4VNP6nzac5Hm73WJ9/u123/yuT0GF3KRCxUrXjVaW/ZvQsQBZrtMd4c4+ClEhfjYxyx13Ueg4jfLEvw4cLewaMCZGZ5+Yap1qPWuCzyneiP/GopUHyyhhkxf+zru5km+gxr3B9ycrYDER/flehcE7t8SgSCyMicQenMl8yrB/w9yA0yH/DOkKz+nxHP1VPfNnhVjiZY/sxEUnO3uldEn96axNlQt1Am5dmt9MBVtAa3jRDR0zfwNYIUCgPWQ0dYJS/jWy2oW7bhpInZChzlWn51QF25jwW52c6c=~3290932~3753269",
+        "domain": ".makemytrip.com",
+        "path": "/",
+        "expires": 1795328399.048444,
+        "size": 466,
+        "httpOnly": false,
+        "secure": false,
+        "session": false,
+        "priority": "Medium",
+        "sourceScheme": "Secure",
+        "sourcePort": 443
+      },
+      {
+        "name": "_abck",
+        "value": "77EA4F980C932938D5B7763AB254622E~-1~YAAQBQkuF+e4UdyhAQAAdqINARDewmCFgHRacOpBfDOgrlBM1KQdk7jaCs3F4EqLmexGtZpPZjhpxeMAzWwpvYhHgZGhUvuxakgr4jz+8OT0mXmR+1Hr79cfMD+kdvXPcAOKNkkLjJ+i9tgK3McHzFjK2FaSZQO7Cjm9HKq0/vSLjhZqJ43VCPKfu6qBrG3fnBechv+C5XHMGRRdhGgd0WXjSZVLWXyG9uFXgo9eAwYwBwkkgumb+xP3/cuQGAyfXS50MsONly2COIaJnUPHgZwXTBXJRMou88K1LknQto6EGkTCSFM2p+XbbeOvHkN7Kj6xwG9zbLad/amaG/7p3xfxLE/sunCmSbUPohZ1vqXn/39jztZfDlfVjiSYdnEQZWoEGik9tkjyKHT+3qnkClZsNrHnIIbX5AvSVnoesY1tIcGZb2l4XlnCbcPkoWUiuVbjqtO1YgpvTKtsd9aTGwJg7ZSu/eduVeYaZxF4frj9DO8T8lpgELeetzlqVW9gGfSkI7sjZwhS78lyhLE1QX8Q9wUn9Oe5SpgB7altQoeuyoMtZHJQtU1/0bOy5O3vzkuc9qYOifUesH08VT1FZr2zMnQ96ZVgEzo1p+h0BnktLYbS~-1~-1~1795317600~AAQAAAAG%2f%2f%2f%2f%2f7q7eXTIj9SITxiE1CS8HyWCHwdZd3L8iNT932SUBHMJ0zdhDh9fbazBoBLa1bL0gFOii3Q9S5NOfPVD5mI8oYu%2f9i%2f9s7IZtoMl~-1",
+        "domain": ".makemytrip.com",
+        "path": "/",
+        "expires": 1826850000.685117,
+        "size": 812,
+        "httpOnly": false,
         "secure": true,
         "session": false,
         "priority": "Medium",
@@ -6457,7 +6471,7 @@
       "updatedAt": "2026-11-21T04:44:04.435Z"
     }
   ],
-  "activeWebChatId": 1045853046,
+  "activeWebChatId": 1056225786,
   "richEvents": [
     {
       "id": "evt-1793112961856-f7rqa",
