@@ -191,28 +191,91 @@ export function renderWindfaceDashboardHtml(): string {
       border: none;
       border-radius: 18px;
     }
-    .liquid-glass-orb {
-      background:
-        radial-gradient(120% 100% at 28% 14%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.42) 55%, rgba(244, 244, 245, 0.52) 100%);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.92);
-      box-shadow:
-        inset 0 2px 3px rgba(255, 255, 255, 0.98),
-        inset 0 -2px 6px rgba(24, 24, 27, 0.06),
-        inset 0 0 0 1px rgba(24, 24, 27, 0.05),
-        0 8px 24px -6px rgba(24, 24, 27, 0.12),
-        0 2px 6px -1px rgba(24, 24, 27, 0.06);
+    @media (max-width: 639px) {
+      #chat-top-header-bar > div.pointer-events-auto.flex > div.inline-flex.items-center {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        gap: 0;
+        justify-content: center;
+        border-radius: 9999px;
+      }
+      #chat-top-header-bar > div.pointer-events-auto.flex > div.inline-flex.items-center > button {
+        margin-left: 0;
+      }
     }
+    #oauth-modal-body .glass-btn-primary {
+      background: #18181b !important;
+      border: 1px solid #18181b !important;
+      border-radius: 12px !important;
+      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08) !important;
+    }
+    #oauth-modal-body .glass-btn-primary:hover {
+      background: #27272a !important;
+      border-color: #27272a !important;
+      box-shadow: 0 5px 14px -2px rgba(24, 24, 27, 0.24) !important;
+    }
+    #oauth-modal-body .glass-btn {
+      background: #ffffff !important;
+      border: 1px solid rgba(228, 228, 231, 0.95) !important;
+      border-radius: 12px !important;
+      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04) !important;
+    }
+    #oauth-modal-body .glass-btn:hover {
+      background: #ffffff !important;
+      border-color: #d4d4d8 !important;
+      box-shadow: 0 5px 14px -2px rgba(161, 161, 170, 0.3) !important;
+    }
+    #oauth-modal-body input[readonly] {
+      height: 40px;
+      border-radius: 12px !important;
+      border-color: rgba(228, 228, 231, 0.95) !important;
+      background: #ffffff !important;
+      color: #3f3f46 !important;
+    }
+    .liquid-glass-orb {
+      isolation: isolate;
+      background:
+        radial-gradient(90% 70% at 50% 110%, rgba(255, 71, 126, 0.20) 0%, rgba(255, 71, 126, 0) 70%),
+        radial-gradient(80% 80% at 30% 18%, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.06) 65%),
+        rgba(255, 228, 240, 0.28);
+      backdrop-filter: blur(14px) saturate(170%);
+      -webkit-backdrop-filter: blur(14px) saturate(170%);
+      border: 0;
+      box-shadow:
+        inset 0 -8px 14px -8px rgba(255, 71, 126, 0.22),
+        inset 0 1px 1px rgba(255, 255, 255, 0.45),
+        0 10px 26px -10px rgba(255, 71, 126, 0.38),
+        0 2px 6px -2px rgba(24, 24, 27, 0.12);
+    }
+    /* Gradient hairline rim: bright at top-left, fading to a pink tint — avoids the flat white border */
     .liquid-glass-orb::before {
       content: "";
       position: absolute;
-      inset: 2px 6px auto 6px;
-      height: 42%;
-      border-radius: 9999px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 100%);
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(255, 255, 255, 0) 60%, rgba(255, 71, 126, 0.35) 100%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
       pointer-events: none;
-      z-index: 1;
+      z-index: 20;
+    }
+    /* Soft specular glint layered above the mascot */
+    .liquid-glass-orb::after {
+      content: "";
+      position: absolute;
+      top: 5%;
+      left: 20%;
+      width: 44%;
+      height: 24%;
+      border-radius: 9999px;
+      background: radial-gradient(ellipse at 50% 30%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 70%);
+      transform: rotate(-18deg);
+      pointer-events: none;
+      z-index: 20;
     }
     .glass-bubble-assistant {
       background: #FFFFFF;
@@ -438,15 +501,15 @@ export function renderWindfaceDashboardHtml(): string {
                   <path d="M4 7H20M4 12H16M4 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                 </svg>
               </button>
-              <div class="flex items-center gap-2 min-w-0">
-                <span id="header-active-title" class="text-xs sm:text-sm font-semibold text-zinc-900 truncate max-w-[140px] sm:max-w-[240px] md:max-w-[300px]">New conversation</span>
+              <div class="hidden sm:flex items-center gap-2 min-w-0">
+                <span id="header-active-title" class="text-xs sm:text-sm font-semibold text-zinc-900 truncate max-w-[240px] md:max-w-[300px]">New conversation</span>
               </div>
             </div>
           </div>
 
           <!-- Center Cluster: Floating Circular Liquid Glass Windface Cloud Mascot (shown during active conversations) -->
-          <div id="chat-header-mascot" class="hidden pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full liquid-glass-orb items-center justify-center p-0.5 overflow-hidden select-none">
-            <img src="/assets/aistudio/Firefly_RemoveBackground_2d6d12cb.png" alt="Windface" class="w-full h-full object-contain scale-[1.16] relative z-10" />
+          <div id="chat-header-mascot" class="hidden pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full liquid-glass-orb items-center justify-center overflow-hidden select-none">
+            <img src="/assets/aistudio/windface-mascot-clean.png" alt="Windface" class="w-[80%] h-[80%] object-contain translate-y-[4%] relative z-10 drop-shadow-[0_2px_3px_rgba(190,24,93,0.25)]" />
           </div>
 
           <!-- Action Buttons Capsule -->
@@ -461,7 +524,7 @@ export function renderWindfaceDashboardHtml(): string {
         </div>
 
         <!-- Chat Messages Stream (Visible for active conversations; hidden during centered New Chat welcome state) -->
-        <div id="chat-messages-container" class="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 pt-14 sm:pt-16 pb-44 sm:pb-36 space-y-4 sm:space-y-5 bg-white">
+        <div id="chat-messages-container" class="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 pt-20 sm:pt-16 pb-44 sm:pb-36 space-y-4 sm:space-y-5 bg-white">
           <div id="chat-loading-spiral-wrapper" class="flex-1 min-h-[55vh] flex items-center justify-center p-6 select-none">
             <div class="w-9 h-9 rounded-full border-[3px] border-pink-200 border-t-[#ff477e] animate-spin"></div>
           </div>
@@ -473,8 +536,8 @@ export function renderWindfaceDashboardHtml(): string {
         <!-- New Chat Welcome Hero (Shown only when active chat has 0 messages) -->
         <div id="chat-empty-hero" class="hidden w-full max-w-[660px] mx-auto px-4 sm:px-6 flex flex-col items-center text-center mb-6 sm:mb-7 shrink-0 select-none">
           <div class="flex flex-col items-center">
-            <div class="relative w-[96px] h-[96px] rounded-full liquid-glass-orb overflow-hidden flex items-center justify-center p-0.5">
-              <img src="/assets/aistudio/Firefly_RemoveBackground_2d6d12cb.png" alt="Windface" class="w-full h-full object-contain scale-[1.16] relative z-10" />
+            <div class="relative w-[96px] h-[96px] rounded-full liquid-glass-orb overflow-hidden flex items-center justify-center">
+              <img src="/assets/aistudio/windface-mascot-clean.png" alt="Windface" class="w-[80%] h-[80%] object-contain translate-y-[4%] relative z-10 drop-shadow-[0_3px_5px_rgba(190,24,93,0.25)]" />
             </div>
             <span class="-mt-3 relative z-10 inline-flex items-center px-3 py-0.5 rounded-full bg-white border border-zinc-200/80 shadow-[0_2px_8px_rgba(24,24,27,0.06)] text-[11px] font-semibold text-zinc-900 tracking-[-0.01em]">
               Windface
@@ -1990,7 +2053,7 @@ export function renderWindfaceDashboardHtml(): string {
 
   <!-- MODAL: COMPOSIO OFFICIAL AUTH CONNECTION -->
   <div id="oauth-modal" onclick="if(event.target===this) closeOAuthModal()" class="hidden fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div id="oauth-modal-body" class="bg-white border border-zinc-200 shadow-2xl rounded-3xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 sm:p-7 space-y-4 sm:space-y-5 transition-all">
+    <div id="oauth-modal-body" class="bg-white rounded-[24px] border border-zinc-200/80 shadow-[0_24px_64px_rgba(0,0,0,0.14)] max-w-[560px] w-full max-h-[90dvh] overflow-y-auto p-6 sm:p-7 space-y-5 animate-in fade-in zoom-in-95 duration-150">
     </div>
   </div>
 
@@ -10351,7 +10414,7 @@ export function renderWindfaceDashboardHtml(): string {
                         src="\${escapeHtml(primaryIcon)}"
                         alt="\${escapeHtml(item.name)}"
                         loading="lazy"
-                        class="w-6 h-6 object-contain"
+                class="w-7 h-7 sm:w-9 sm:h-9 object-contain"
                         onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='\${escapeHtml(fallbackIcon)}';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
                       />
                       <span class="hidden text-xs font-bold text-[#ff477e]">\${escapeHtml(initials)}</span>
@@ -10481,12 +10544,12 @@ export function renderWindfaceDashboardHtml(): string {
         \`;
       } else if (state.stage === 'ready') {
         bodySectionHtml = \`
-          <div class="p-4 sm:p-5 rounded-2xl bg-zinc-50/80 border border-zinc-200/80 space-y-3.5">
+          <div class="p-5 sm:p-7 rounded-[24px] bg-white border border-zinc-200/80 space-y-5 shadow-2xs">
             <div class="flex items-center gap-2">
               <span class="w-5 h-5 rounded-full bg-zinc-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0">1</span>
-              <h3 class="text-xs font-bold text-zinc-900 tracking-tight">Authorize Access</h3>
+              <h3 class="text-base font-bold text-zinc-950 tracking-tight">Authorize Access</h3>
             </div>
-            <p class="text-xs text-zinc-600 leading-relaxed">
+            <p class="text-[15px] sm:text-[17px] text-zinc-600 leading-[1.55]">
               Click below to open the official authorization page for <strong>\${escapeHtml(item.name)}</strong> in a new tab.
               \${item.authMode === 'API_KEY' ? 'Enter your API key or credentials on the secure page.' : 'Sign in and approve access with your provider.'}
             </p>
@@ -10496,7 +10559,7 @@ export function renderWindfaceDashboardHtml(): string {
               target="_blank"
               rel="noopener noreferrer"
               onclick="onComposioAuthLinkClicked('\${escapeHtml(item.id)}')"
-              class="w-full py-3 px-4 rounded-xl glass-btn-primary text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 text-center shadow-sm cursor-pointer hover:shadow transition-all"
+              class="w-full min-h-12 py-3.5 px-4 rounded-xl glass-btn-primary text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 text-center shadow-sm cursor-pointer hover:shadow transition-all"
             >
               <span>Authorize \${escapeHtml(item.name)}</span>
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -10506,7 +10569,7 @@ export function renderWindfaceDashboardHtml(): string {
               </svg>
             </a>
 
-            <div class="flex items-center justify-between gap-2 pt-1">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1">
               <input
                 type="text"
                 readonly
@@ -10523,7 +10586,7 @@ export function renderWindfaceDashboardHtml(): string {
             </div>
           </div>
 
-          <div class="p-4 sm:p-5 rounded-2xl bg-white border border-zinc-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-2xs">
+          <div class="p-5 sm:p-6 rounded-[24px] bg-white border border-zinc-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-8 h-8 rounded-xl bg-[#ff477e]/10 border border-[#ff477e]/20 flex items-center justify-center shrink-0">
                 <span class="w-2.5 h-2.5 rounded-full bg-[#ff477e] animate-pulse"></span>
@@ -10542,7 +10605,7 @@ export function renderWindfaceDashboardHtml(): string {
               type="button"
               id="btn-verify-composio-now"
               onclick="verifyComposioConnectionNow('\${escapeHtml(item.id)}', false)"
-              class="px-3.5 py-2 text-xs font-semibold glass-btn text-zinc-800 hover:text-zinc-900 rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+              class="px-5 py-3 text-sm font-semibold glass-btn text-zinc-800 hover:text-zinc-900 rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
             >
               Verify Connection Now
             </button>
@@ -10557,7 +10620,7 @@ export function renderWindfaceDashboardHtml(): string {
           .map((s) => '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono bg-white border border-zinc-200 text-zinc-700 shadow-2xs">' + escapeHtml(s) + '</span>')
           .join('');
         scopesHtml = \`
-          <div class="p-3.5 rounded-2xl bg-zinc-50/70 border border-zinc-200/80 text-xs space-y-2">
+          <div class="p-5 sm:p-6 rounded-[24px] bg-zinc-50/50 border border-zinc-200/80 text-sm space-y-3">
             <div class="flex items-center gap-1.5 text-zinc-700 font-semibold text-[11px]">
               <svg class="w-3.5 h-3.5 text-zinc-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
@@ -10572,9 +10635,9 @@ export function renderWindfaceDashboardHtml(): string {
       }
 
       container.innerHTML = \`
-        <div class="flex items-start justify-between gap-3 border-b border-zinc-200/80 pb-4">
-          <div class="flex items-center gap-3.5 min-w-0">
-            <div class="w-12 h-12 rounded-2xl bg-zinc-50 border border-zinc-200/90 shadow-2xs flex items-center justify-center p-2.5 shrink-0">
+        <div class="flex items-start justify-between gap-5 border-b border-zinc-200/80 pb-6">
+          <div class="flex items-center gap-4 min-w-0">
+            <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-[20px] sm:rounded-[24px] bg-zinc-50 border border-zinc-200/90 shadow-2xs flex items-center justify-center p-3.5 sm:p-4 shrink-0">
               <img
                 src="\${escapeHtml(primaryIcon)}"
                 alt="\${escapeHtml(item.name)}"
@@ -10585,7 +10648,7 @@ export function renderWindfaceDashboardHtml(): string {
             </div>
             <div class="min-w-0">
               <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-zinc-100 text-zinc-600 uppercase tracking-wider">\${escapeHtml(item.category)}</span>
-              <h2 class="text-lg font-bold text-zinc-900 truncate mt-1">Connect \${escapeHtml(item.name)}</h2>
+              <h2 class="text-xl sm:text-3xl font-bold text-zinc-950 tracking-tight truncate mt-1">Connect \${escapeHtml(item.name)}</h2>
             </div>
           </div>
           <button type="button" onclick="closeOAuthModal()" aria-label="Close dialog" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors shrink-0 cursor-pointer">
@@ -10596,7 +10659,7 @@ export function renderWindfaceDashboardHtml(): string {
           </button>
         </div>
 
-        <p class="text-xs text-zinc-600 leading-relaxed font-normal">\${escapeHtml(item.description)}</p>
+        <p class="text-[15px] sm:text-[18px] text-zinc-600 leading-[1.6] font-normal">\${escapeHtml(item.description)}</p>
 
         \${scopesHtml}
 

@@ -18,7 +18,7 @@
       "status": "connected",
       "actionCount": 3,
       "connectedAccount": "gmail_ailuro-dap",
-      "connectedAt": "2026-11-21T11:32:17.779Z",
+      "connectedAt": "2026-11-22T02:05:45.675Z",
       "accessTokenPreview": "composio_gmail_ailuro",
       "connectedAccountId": "gmail_ailuro-dap"
     },
@@ -1727,22 +1727,22 @@
     "dominos.co.in": {
       "siteName": "Domino's Pizza",
       "accountHint": "Logged in (+91 6206220795)",
-      "lastActiveAt": "2026-11-21T11:32:25.015Z"
+      "lastActiveAt": "2026-11-22T02:05:40.555Z"
     },
     "amazon.in": {
       "siteName": "Amazon India",
       "accountHint": "Authenticated Browser Session",
-      "lastActiveAt": "2026-11-21T11:32:25.015Z"
+      "lastActiveAt": "2026-11-22T02:05:40.555Z"
     },
     "irctc.co.in": {
       "siteName": "IRCTC",
       "accountHint": "Logged in (Gyanvi Singh) · ID #Gyanvisingh2000",
-      "lastActiveAt": "2026-11-21T11:32:25.015Z"
+      "lastActiveAt": "2026-11-22T02:05:40.555Z"
     },
     "confirmtkt.com": {
       "siteName": "ConfirmTkt",
       "accountHint": "Logged in (+91 8507979032)",
-      "lastActiveAt": "2026-11-21T11:32:25.015Z"
+      "lastActiveAt": "2026-11-22T02:05:40.555Z"
     }
   },
   "domainAccountMetadata": {
@@ -1754,7 +1754,7 @@
       "autoRelogin": true,
       "storedInSupabase": true,
       "agentVerifiedLogin": true,
-      "updatedAt": "2026-11-21T11:32:25.015Z"
+      "updatedAt": "2026-11-22T02:05:40.555Z"
     },
     "irctc.co.in": {
       "username": "Gyanvisingh2000",
@@ -1768,7 +1768,7 @@
       "autoRelogin": true,
       "storedInSupabase": true,
       "agentVerifiedLogin": true,
-      "updatedAt": "2026-11-21T11:32:25.015Z"
+      "updatedAt": "2026-11-22T02:05:40.555Z"
     },
     "confirmtkt.com": {
       "phone": "8507979032",
@@ -1778,11 +1778,11 @@
       "autoRelogin": true,
       "storedInSupabase": true,
       "agentVerifiedLogin": true,
-      "updatedAt": "2026-11-21T11:32:25.015Z"
+      "updatedAt": "2026-11-22T02:05:40.555Z"
     }
   },
   "browserCheckpoint": {
-    "updatedAt": "2026-11-21T11:32:25.015Z",
+    "updatedAt": "2026-11-22T02:05:40.555Z",
     "cookies": [
       {
         "name": "R.session",
@@ -4740,26 +4740,12 @@
         "sourcePort": 443
       },
       {
-        "name": "bm_sz",
-        "value": "35E721ADCF59F04197DDF82D4FB55088~YAAQZ1stF4loN9OhAQAA9oxf/QHOuRp80TCK0cUUBjMCWVicQLng65NNbto4wKNidlfAkrvIZwI/UNNn/QmP6Z8VRUxB9d0PKauzeS4NM+4Gie+eEnRnn5r/qIwac2T+j0Is9HcpEEvudnz29XM+109zobc45JQo8wG4li/yxJeRAosDupGJgCu6a51IGfZKNUQC2gtHnWzC9HPbm3PLQLk/Z42CHlc4UF/BkWxLgZK0w6lFG8vX2FLphCmk73il8adm06JfqRquJG2n95hDBXdt3UIyN9nybWcdqoUKOetb7/TdA4kP7BHMv89tqLH/U4YOhKvlTYK+0VTvAC5QVoMhZaEzUUjVC+Q3fYabbwuzEy0IvZl4rEgUHNKkyorZyx4HpT9dZM5/UcZqeqJEch0frvT7uQ==~3225401~3224624",
-        "domain": ".makemytrip.com",
-        "path": "/",
-        "expires": 1795263056.284563,
-        "size": 470,
-        "httpOnly": false,
-        "secure": false,
-        "session": false,
-        "priority": "Medium",
-        "sourceScheme": "Secure",
-        "sourcePort": 443
-      },
-      {
         "name": "_abck",
-        "value": "77EA4F980C932938D5B7763AB254622E~-1~YAAQmlstF+H4t9GhAQAA+drK/RAjSbQAoS7ZAfTVFC+aFySx7+tcJMn2a82vAW5Qy7y14UmB3QR6Bh+P/vykQYInWP6Izz91gh4T9tTvRhLYBw9pfyZO1VK1ybqXAWWR5NXNF7rpmmkptb+8WnNvnEW5n2ZqBXttRTyjfXhW/RzKKiA9YaOJTle84HSbQQRBSF3a7YYOAfrB4vf3UHCcBgBFmNVuIsP+QYuteU7J5wEpoOspKQSQlkHpLTK3TgAtmYB0YbeeSXpGRv2JN/MJ1SppbbLN0nKGR67LAaujMZkQFslJsY13sHKStp8wZCVJvvELGm9gk4sDypXzbr7AH01scq/NpgtsaJRr1lBfB4ymv4W7lReAPbQj53CoZ266o+fZR8438S+TUtMeGv4dcprdZu+c7iLBU8EImBZAYlqiWvTxxSQDAjJUaIvl4NnhU7Es3haGv3eqC5kUvD9Upjvg/O3YZXwcvvFUbTBNG2W1w8goLVP7cY87QaIP0GU0DzTmWqbcvZTDIUPSDb3ZxNmynG/4jHij8+jhUMSRQkdN8mEQYXc32YDHPUF8UKLILPHoIV5t54Y56beJOYqiQfUAPMJzF199BqHnb0AbvIxL2J7y~-1~-1~1795262892~AAQAAAAG%2f%2f%2f%2f%2f7q7eXTIj9SITxiE1CS8HyWCHwdZd3L8iNT932SUBHMJ0zdhDh9fbazBoBLa1bL0gFOii3Q9S5NOfPVD5mI8oYu%2f9i%2f9s7IZtoMl~-1",
+        "value": "77EA4F980C932938D5B7763AB254622E~-1~YAAQcVstF+J2RsKhAQAATjJh/xDTIo/1yGWC4EwwMJ7Xyrmxrr3WZ5vOhpxw0eQCUsfqcRmurenULJG3qaMp0QDkd9KqfgjrFXmi85PY/jW8orjXkZCBpLA3GvNLdvKSFgNWDmfWebyBUL6vKmcupZlIdCNHDrtD5ixcJ1n07kABuwM6R83ZlCqUUI3YxAqCS9mxriPToEpiLYzW38C0wzc9r/mLvpUl0wSTLDwpjclR31ah8TZsYq0PELkPmGM8ksBRFtdnFOjeP9PVjTMSJ1r6TU+Z6UbeJ24Qfj3TXoLXFbag6a0pmA64EN2JB6gy+ShLg7y8PvwmxkCxzPo8LHJ41xSoaAm3Dub8MxtHxSI0j2jyqAbzxzsDjADEp/o/b7VR7pO5JjCyvNvUz+wYgJ2nmjQIVLZcM9eyDFjT3e/4nptkdpf9TBUZ7p+7oa9h3dlo0bW/Sf+zYmC0Zw/03jRi1pnp1m1jpVe57JQAoGxChylPDiEmzkK2EAizJxP12RxGLVRzSsEsuiphrJeJsZ/rGbcsAkxhF/VwEkT3lFZR5kdTHzWFFd5WFI807mwPIxGFVlTSk7wbBg==~-1~-1~1795280486~AAQAAAAG%2f%2f%2f%2f%2f7q7eXTIj9SITxiE1CS8HyWCHwdZd3L8iNT932SUBHMJ0zdhDh9fbazBoBLa1bL0gFOii3Q9S5NOfPVD5mI8oYu%2f9i%2f9s7IZtoMl~-1",
         "domain": ".makemytrip.com",
         "path": "/",
-        "expires": 1826795292.614019,
-        "size": 812,
+        "expires": 1826821922.619885,
+        "size": 780,
         "httpOnly": false,
         "secure": true,
         "session": false,
@@ -4769,10 +4755,10 @@
       },
       {
         "name": "bm_so",
-        "value": "316B924CB9AA28558853F4B19738AC7211C6833BBA7AA11432155A8975F12FA3~YAAQmFstF6J1UdShAQAAB0/d/QkSFl5hvouZD7BJ5Sm5mAw6ze/CLFIF3O4TPZwsW5nJlSJpXU4UPplWoLAPJ4BzCXnfMbURtX4ARgV7Ck0CFJ7fAyCWQ+eBUOkeXE8UYYXzAhBakAwB/PU56drLIXqiCKca9VdP2pmadjB6kTyX/72nlJIfMjuE2iUuk5wR12Hi614vhAFxm0G8dbLY9X+I3Kpth3HwdxJN1mWmgBZpi8bn8f9qdjR6J/uV8XjdadI5xfO2rnFFMxruXii0JKQ03u/CGolZnrEfNAKr8RMtfNYdOAqsob8AXqcYG5gCPBMpTsSgx9AQoDG0XAEbNon7rdEM6slx8w35Tv2S4Yj4wHIpcahG5Asm275SabtpDPbyEEcQNcfpvEc9gH6an+JYkdxx4cVtXQvezlYv5mqGeIdpjUBqdqLktpZUfIGsciapZ7yAH3pckeAqZ5VUILQTEVdhHZG9lvKtlTonCg==~3",
+        "value": "E25F266B8A81C6F0F7599EFE561A7787846BD23A7D74A815261C9E47B9D3093B~YAAQcVstF+R2RsKhAQAATjJh/wnKLcjtKCui3n9ApnCcA4OKKLXwQPkgF2BKJyUiqoqgI7zY6vr0dLsdV+RfGhcsEf3+GAjOzooW7YGvwdpZvDrWNT401u6cgjMKzsf/XHpNlg3MGjxGod05HwW1mXQ+JHU/jLC/7r+56iptOlbLMAE73j9iEefvrLXIt9eYv85dcuW3vR+CVKv1ap2vSSPMtBl7nk7aaHwUHa900WZhyyfW2N2MUH7WlBnqYV5dm+dfpcDBX+0+E7sIaikB8FogbzK2w5eTt11tVIhGr8f5cgLaDXT3420BWTGrfCThWQ51EkXtnNNt6i87otAvunzNY2My7cfLtH5TmjthiBJRjUWHreHHD6Xj3R1QvC1qXw06g70stez/fMx9qoE7CrTjQ73RabJN0KKu6dUf1kJcASMyWIaHstORJENoyeGv7YHQw5m/aQGtlHXY7tpoSPGCYP9rUlsSDHOVzV3JDA==~4",
         "domain": ".makemytrip.com",
         "path": "/",
-        "expires": 1795346901.971856,
+        "expires": 1795372322.620183,
         "size": 564,
         "httpOnly": false,
         "secure": true,
@@ -4783,10 +4769,10 @@
       },
       {
         "name": "bm_lso",
-        "value": "316B924CB9AA28558853F4B19738AC7211C6833BBA7AA11432155A8975F12FA3~YAAQmFstF6J1UdShAQAAB0/d/QkSFl5hvouZD7BJ5Sm5mAw6ze/CLFIF3O4TPZwsW5nJlSJpXU4UPplWoLAPJ4BzCXnfMbURtX4ARgV7Ck0CFJ7fAyCWQ+eBUOkeXE8UYYXzAhBakAwB/PU56drLIXqiCKca9VdP2pmadjB6kTyX/72nlJIfMjuE2iUuk5wR12Hi614vhAFxm0G8dbLY9X+I3Kpth3HwdxJN1mWmgBZpi8bn8f9qdjR6J/uV8XjdadI5xfO2rnFFMxruXii0JKQ03u/CGolZnrEfNAKr8RMtfNYdOAqsob8AXqcYG5gCPBMpTsSgx9AQoDG0XAEbNon7rdEM6slx8w35Tv2S4Yj4wHIpcahG5Asm275SabtpDPbyEEcQNcfpvEc9gH6an+JYkdxx4cVtXQvezlYv5mqGeIdpjUBqdqLktpZUfIGsciapZ7yAH3pckeAqZ5VUILQTEVdhHZG9lvKtlTonCg==~3~1795260502025",
+        "value": "E25F266B8A81C6F0F7599EFE561A7787846BD23A7D74A815261C9E47B9D3093B~YAAQcVstF+R2RsKhAQAATjJh/wnKLcjtKCui3n9ApnCcA4OKKLXwQPkgF2BKJyUiqoqgI7zY6vr0dLsdV+RfGhcsEf3+GAjOzooW7YGvwdpZvDrWNT401u6cgjMKzsf/XHpNlg3MGjxGod05HwW1mXQ+JHU/jLC/7r+56iptOlbLMAE73j9iEefvrLXIt9eYv85dcuW3vR+CVKv1ap2vSSPMtBl7nk7aaHwUHa900WZhyyfW2N2MUH7WlBnqYV5dm+dfpcDBX+0+E7sIaikB8FogbzK2w5eTt11tVIhGr8f5cgLaDXT3420BWTGrfCThWQ51EkXtnNNt6i87otAvunzNY2My7cfLtH5TmjthiBJRjUWHreHHD6Xj3R1QvC1qXw06g70stez/fMx9qoE7CrTjQ73RabJN0KKu6dUf1kJcASMyWIaHstORJENoyeGv7YHQw5m/aQGtlHXY7tpoSPGCYP9rUlsSDHOVzV3JDA==~4~1795285922674",
         "domain": ".www.makemytrip.com",
         "path": "/",
-        "expires": 1797852502,
+        "expires": 1797877922,
         "size": 579,
         "httpOnly": false,
         "secure": false,
@@ -4797,10 +4783,10 @@
       },
       {
         "name": "bm_s",
-        "value": "YAAQmFstFy12UdShAQAA/lnd/QZEWJLvPbC59BQ5592YJ4m7dMcDs36Mquw7F4WQ+/fq/RInK7saFSmXcZ9cYDyZwV73NaSBiy/NczGr4aMhIwu9EcgGmfpIkIDfDXZUDBjVWtw2P35Zq8jcmj6rPSmwG+krC6Mz66mfp+TM9UZIEj9Ce5/m2GP72nCZTLRqModK31ODlIYpZskm9aGRDvq3SqfcraMzeREhfOgm+jVSoZ4ZDXQ3JkMfkz76Q9DZtD0PHbzaV+xbpQr2v9NyQm21mMOxQADCcE/U9imv5g+/rApvjYaRlD6aWU9719OO73womHJS7B9u7rN6nBKSVYO2Laja7Rbpi+K0CFLzB8X/XsxZv6c3zfg/Rtt2vIxLbFXf7AdgdQAdTyD1ixcsKpvn5aOCBfBX0/FPHZclobfTDUp2Cjtke6nUrqsPsYnAll0dbKS/6rzgTvmsatpz5+qF+evhp+lcmzun8BUlr7pMRLBU2AZqVPKdC9RujSNAgd5p8Xd/DhqYZaywyY+ePZbiR12MvsSYRdA9Jh9hlGbhzz/o4NTYNbDYZPeTz+sVLE9MMeRzYPOGm6i4bm1EMH0gXo12u7UNxFbFwwX4dj5hjiqHb2xFZr5qTphqvzdg+BUMzKxfZ4FZ+rPplgp48E1Bud5XzEwonnA/HouYitdUDqUE4y9seJpTWxboIiNQczjlXEotgErGOADvh0Ulu9Zt+v+btMIuffdQ",
+        "value": "YAAQcVstFyh3RsKhAQAAcD1h/waYMoknwg52Nk4ePzv+1VNeknwyioE3kfB5WTj/1WuadCxeUhdM6tLeCj9PcEWzunH4Tn8/aT4KcrTQUS/8lbi1DHPXOrbgJbfqGce139Y31onsJE6PMGz55C65ZPPlRWQhRtpZqXohQW8sfDIv2pH7bPC8YAZhNYOjs3Q7L/9HRFXhe6lInCcYti2dGJYWQ5vWqPfol536ClYvrNV9NQ8NTSdjuhAuyMsASEFFIUsgO/GuyVoIDk6uODrOg1e6/cdh8L/M1ZA0CnpnxCt3ZLsFSiunXllYC1YcMrfREvYvoFsiQ0OCI2vHM3QRkaTQiUd+ET59Y6LtsA2o5lb7HSYqZY+40grZuMx3QfP9mRfOsbK6tvKkXhdVOK1Q+6kZ+Wsb6QgfZ5CDEB1K7/lRqXE3vnU1ZApZIrAdf22IRpcL4R4x3z86uCZkqOwfQzvgGvEH9h24db37JPZqbtzKJ3e9Qp9BBBW3YQBEcyESz3Xwz4FEZGnNChMbWPjtHFBNDQZcHL1zc9Ynrkezxo+Yy8V6lhffTLMfeKGBsfzd3MjE5PppaRTxjhZ1p5Od+BuCz9SusO0SoOg3mtxBK8cFY5RqtXbdE8vE7pk51BZE3JKSLXevk411s1aVS71mgD9rEl4T3aOPtfhVkO1s2BXWn8UmjJbif8Tj18sFKGG9ciPiEbIJ4hxGiX4wofsyahkPmgoxFJ5nE8Wa",
         "domain": ".makemytrip.com",
         "path": "/",
-        "expires": 1797938904.794538,
+        "expires": 1797964325.424929,
         "size": 744,
         "httpOnly": true,
         "secure": true,
@@ -6466,12 +6452,12 @@
       "tag": "Auth",
       "pinned": false,
       "userPinned": false,
-      "messageCount": 1,
+      "messageCount": 2,
       "createdAt": "2026-11-21T04:44:01.642Z",
       "updatedAt": "2026-11-21T04:44:04.435Z"
     }
   ],
-  "activeWebChatId": 1056225786,
+  "activeWebChatId": 1045853046,
   "richEvents": [
     {
       "id": "evt-1793112961856-f7rqa",
