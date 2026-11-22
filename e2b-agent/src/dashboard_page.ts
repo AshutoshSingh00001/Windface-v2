@@ -2041,7 +2041,7 @@ export function renderWindfaceDashboardHtml(): string {
 
   <!-- MODAL: COMPOSIO OFFICIAL AUTH CONNECTION -->
   <div id="oauth-modal" onclick="if(event.target===this) closeOAuthModal()" class="hidden fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div id="oauth-modal-body" class="bg-white rounded-[24px] border border-zinc-200/80 shadow-[0_24px_64px_rgba(0,0,0,0.14)] max-w-[500px] w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+    <div id="oauth-modal-body" class="bg-white rounded-[28px] border border-zinc-200/80 shadow-[0_28px_90px_rgba(0,0,0,0.22)] max-w-[480px] w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
     </div>
   </div>
 
@@ -10646,7 +10646,7 @@ export function renderWindfaceDashboardHtml(): string {
               onclick="onComposioAuthLinkClicked('\${escapeHtml(item.id)}')"
               class="w-full h-10 px-4 rounded-full bg-zinc-950 hover:bg-zinc-800 active:scale-[0.99] text-white font-semibold text-[13px] flex items-center justify-center gap-2 text-center shadow-2xs cursor-pointer transition-all"
             >
-              <span>Authorize \${escapeHtml(item.name)}</span>
+              <span>Continue with \${escapeHtml(item.name)}</span>
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
                 <polyline points="15 3 21 3 21 9"></polyline>
@@ -10709,17 +10709,16 @@ export function renderWindfaceDashboardHtml(): string {
           .map((s) => '<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-mono bg-white border border-zinc-200/85 text-zinc-600">' + escapeHtml(s) + '</span>')
           .join('');
         scopesHtml = \`
-          <div class="p-3.5 rounded-2xl bg-zinc-50/70 border border-zinc-200/75 space-y-2">
-            <div class="flex items-center gap-1.5 text-zinc-600 font-semibold text-[11px]">
-              <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-              <span>Requested permissions</span>
-            </div>
-            <div class="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
-              \${badges}
-            </div>
-          </div>
+          <details class="group rounded-2xl bg-zinc-100/80 border border-zinc-100 overflow-hidden">
+            <summary class="list-none cursor-pointer px-4 py-3 flex items-center justify-between gap-3 text-xs text-zinc-700 [&::-webkit-details-marker]:hidden">
+              <span class="flex items-center gap-2 font-medium">
+                <svg class="w-4 h-4 text-zinc-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+                Permissions <span class="text-zinc-400">· \${scopesList.length} \${scopesList.length === 1 ? 'access item' : 'access items'}</span>
+              </span>
+              <span class="flex items-center gap-1 text-zinc-500">Review <svg class="w-3.5 h-3.5 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" /></svg></span>
+            </summary>
+            <div class="px-4 pb-3 flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">\${badges}</div>
+          </details>
         \`;
       }
 
@@ -10736,8 +10735,8 @@ export function renderWindfaceDashboardHtml(): string {
               <span class="hidden text-xs font-bold text-[#E60076]">\${escapeHtml(initials)}</span>
             </div>
             <div class="min-w-0">
-              <h2 class="text-[16px] font-semibold text-zinc-950 tracking-[-0.015em] truncate">Connect \${escapeHtml(item.name)}</h2>
-              <p class="text-xs text-zinc-500 truncate mt-0.5">\${escapeHtml(item.category)} · \${item.authMode === 'API_KEY' ? 'API credentials' : 'OAuth 2.0'}</p>
+              <p class="text-xs text-zinc-500 truncate">\${escapeHtml(item.category)}</p>
+              <h2 class="text-[18px] font-semibold text-zinc-950 tracking-[-0.02em] truncate">Connect \${escapeHtml(item.name)}</h2>
             </div>
           </div>
           <button type="button" onclick="closeOAuthModal()" aria-label="Close dialog" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors shrink-0 cursor-pointer">
@@ -10748,11 +10747,19 @@ export function renderWindfaceDashboardHtml(): string {
           </button>
         </div>
 
-        <p class="text-[13px] text-zinc-600 leading-relaxed">\${escapeHtml(item.description)}</p>
+        <p class="text-[13px] text-zinc-500 leading-relaxed">\${escapeHtml(item.description)}</p>
 
         \${scopesHtml}
 
         \${bodySectionHtml}
+
+        <div class="pt-1">
+          <p class="text-center text-[11px] text-zinc-400">Opens the official \${escapeHtml(item.name)} page in a new tab. Approve access there, then come back here.</p>
+        </div>
+        <div class="pt-3 border-t border-zinc-100 flex items-start gap-2 text-[11px] leading-relaxed text-zinc-400">
+          <svg class="w-3.5 h-3.5 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4Zm0 4.18 5 2.22v3.6c0 3.8-2.34 7.4-5 8.55-2.66-1.15-5-4.75-5-8.55V7.4l5-2.22Z"/></svg>
+          <span>You can disconnect anytime. Connecting alone won&apos;t send messages or book meetings — we&apos;re an assistant, not an overexcited intern.</span>
+        </div>
       \`;
     }
 
@@ -10879,7 +10886,7 @@ export function renderWindfaceDashboardHtml(): string {
           renderComposioConnectModalState(item, {
             stage: 'ready',
             authUrl: data.redirectUrl,
-            statusText: 'Click "Authorize ' + item.name + '" above to complete sign-in.',
+            statusText: 'Click "Continue with ' + item.name + '" above to finish connecting.',
           });
           startComposioStatusPolling(appId);
           return;
