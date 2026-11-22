@@ -10724,9 +10724,9 @@ export function renderWindfaceDashboardHtml(): string {
       }
 
       container.innerHTML = \`
-        <div class="flex items-center justify-between gap-3.5 border-b border-[#FBCFE8]/70 pb-4">
+        <div class="flex items-center justify-between gap-3.5 pb-4">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-12 h-12 rounded-2xl bg-[#FDF2F8] border border-[#FBCFE8] flex items-center justify-center p-2.5 shrink-0">
+            <div class="w-12 h-12 rounded-2xl bg-white border border-zinc-200/80 flex items-center justify-center p-2.5 shrink-0">
               <img
                 src="\${escapeHtml(primaryIcon)}"
                 alt="\${escapeHtml(item.name)}"
@@ -10736,11 +10736,11 @@ export function renderWindfaceDashboardHtml(): string {
               <span class="hidden text-xs font-bold text-[#E60076]">\${escapeHtml(initials)}</span>
             </div>
             <div class="min-w-0">
-              <p class="text-xs font-semibold text-[#BE185D] uppercase tracking-wider truncate">\${escapeHtml(item.category)}</p>
+              <p class="text-xs text-zinc-500 truncate">\${escapeHtml(item.category)}</p>
               <h2 class="text-[18px] font-semibold text-zinc-950 tracking-[-0.02em] truncate">Connect \${escapeHtml(item.name)}</h2>
             </div>
           </div>
-          <button type="button" onclick="closeOAuthModal()" aria-label="Close dialog" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-[#BE185D] hover:bg-[#FDF2F8] transition-colors shrink-0 cursor-pointer">
+          <button type="button" onclick="closeOAuthModal()" aria-label="Close dialog" class="w-8 h-8 rounded-full border border-zinc-200 flex items-center justify-center text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50 transition-colors shrink-0 cursor-pointer">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
