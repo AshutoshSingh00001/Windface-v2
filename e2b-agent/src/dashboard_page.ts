@@ -547,7 +547,7 @@ export function renderWindfaceDashboardHtml(): string {
         <div id="chat-empty-hero" class="hidden w-full max-w-[660px] mx-auto px-4 sm:px-6 flex flex-col items-center text-center mb-6 sm:mb-7 shrink-0 select-none">
           <div class="flex flex-col items-center">
             <div class="relative w-[96px] h-[96px] rounded-full liquid-glass-orb overflow-hidden flex items-center justify-center">
-              <img src="/assets/aistudio/windface-mascot-clean.png" alt="Windface" class="w-[80%] h-[80%] object-contain translate-y-[4%] relative z-10 drop-shadow-[0_3px_5px_rgba(190,24,93,0.25)]" />
+              <img src="/assets/aistudio/windface-mascot-clean.png" alt="Windface" class="w-[80%] h-[80%] object-contain translate-y-[4%] relative z-10 drop-shadow-[0_3px_5px_rgba(24,24,27,0.12)]" />
             </div>
             <span class="-mt-3 relative z-10 inline-flex items-center px-3 py-0.5 rounded-full bg-white border border-zinc-200/80 shadow-[0_2px_8px_rgba(24,24,27,0.06)] text-[11px] font-semibold text-zinc-900 tracking-[-0.01em]">
               Windface
