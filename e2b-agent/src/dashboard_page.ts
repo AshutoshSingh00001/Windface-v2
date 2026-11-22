@@ -10593,8 +10593,8 @@ export function renderWindfaceDashboardHtml(): string {
 
       if (state.stage === 'loading') {
         bodySectionHtml = \`
-          <div class="p-7 rounded-2xl bg-zinc-50/80 border border-zinc-200/80 flex flex-col items-center justify-center text-center space-y-3">
-            <div class="w-11 h-11 rounded-2xl bg-white border border-zinc-200/80 shadow-2xs flex items-center justify-center">
+          <div class="p-7 rounded-2xl bg-[#FDF2F8]/60 border border-[#FBCFE8]/70 flex flex-col items-center justify-center text-center space-y-3">
+            <div class="w-11 h-11 rounded-2xl bg-white border border-[#FBCFE8] shadow-2xs flex items-center justify-center">
               <svg class="w-5 h-5 text-[#E60076] animate-spin" viewBox="0 0 24 24" fill="none">
                 <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.5"></circle>
                 <path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
@@ -10621,7 +10621,7 @@ export function renderWindfaceDashboardHtml(): string {
             <button
               type="button"
               onclick="launchComposioPopupOAuth('\${escapeHtml(item.id)}', true)"
-              class="h-8 px-4 rounded-full bg-zinc-950 hover:bg-zinc-800 text-xs font-semibold text-white transition-colors cursor-pointer"
+              class="h-8 px-4 rounded-full bg-[#E60076] hover:bg-[#CC0069] active:bg-[#B8005E] text-xs font-semibold text-white transition-colors cursor-pointer"
             >
               Retry connection
             </button>
@@ -10629,13 +10629,13 @@ export function renderWindfaceDashboardHtml(): string {
         \`;
       } else if (state.stage === 'ready') {
         bodySectionHtml = \`
-          <div class="p-4 rounded-2xl bg-white border border-zinc-200/85 space-y-3.5">
-            <div class="flex items-center gap-2">
-              <span class="w-5 h-5 rounded-full bg-zinc-950 text-white text-[10.5px] font-bold flex items-center justify-center shrink-0">1</span>
-              <h3 class="text-[13.5px] font-semibold text-zinc-950 tracking-[-0.01em]">Authorize access</h3>
+          <div class="p-4 rounded-2xl bg-white border border-[#FBCFE8]/80 shadow-2xs space-y-3.5">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-[#E60076] text-white text-[11px] font-bold flex items-center justify-center shrink-0">1</span>
+              <h3 class="text-[14px] font-semibold text-zinc-950 tracking-[-0.01em]">Authorize access</h3>
             </div>
-            <p class="text-xs text-zinc-500 leading-relaxed">
-              Open the official authorization page for <strong class="font-semibold text-zinc-800">\${escapeHtml(item.name)}</strong> in a new tab.
+            <p class="text-xs text-zinc-600 leading-relaxed">
+              Open the official authorization page for <strong class="font-semibold text-[#BE185D]">\${escapeHtml(item.name)}</strong> in a new tab.
               \${item.authMode === 'API_KEY' ? 'Enter your API key or credentials on the secure page.' : 'Sign in and approve access with your provider.'}
             </p>
 
@@ -10644,7 +10644,7 @@ export function renderWindfaceDashboardHtml(): string {
               target="_blank"
               rel="noopener noreferrer"
               onclick="onComposioAuthLinkClicked('\${escapeHtml(item.id)}')"
-              class="w-full h-10 px-4 rounded-full bg-zinc-950 hover:bg-zinc-800 active:scale-[0.99] text-white font-semibold text-[13px] flex items-center justify-center gap-2 text-center shadow-2xs cursor-pointer transition-all"
+              class="w-full h-10 px-4 rounded-full bg-[#E60076] hover:bg-[#CC0069] active:bg-[#B8005E] active:scale-[0.99] text-white font-semibold text-[13px] flex items-center justify-center gap-2 text-center shadow-[0_2px_8px_rgba(230,0,118,0.22)] cursor-pointer transition-all"
             >
               <span>Continue with \${escapeHtml(item.name)}</span>
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
@@ -10659,41 +10659,42 @@ export function renderWindfaceDashboardHtml(): string {
                 type="text"
                 readonly
                 value="\${escapeHtml(state.authUrl)}"
-                class="flex-1 min-w-0 h-9 px-3 text-[11px] font-mono bg-zinc-50 text-zinc-500 border border-zinc-200/80 rounded-xl focus:outline-none tabular-nums truncate"
+                aria-label="Authorization link"
+                class="flex-1 min-w-0 h-9 px-3 text-[11px] font-mono bg-[#FDF2F8]/70 text-zinc-600 border border-[#FBCFE8]/80 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E60076]/30 tabular-nums truncate"
               />
               <button
                 type="button"
                 onclick="copyComposioAuthLink('\${escapeHtml(state.authUrl)}')"
-                class="h-9 px-3.5 rounded-full bg-white hover:bg-zinc-50 border border-zinc-200/90 text-xs font-semibold text-zinc-700 hover:text-zinc-950 transition-colors shrink-0 cursor-pointer"
+                class="h-9 px-3.5 rounded-full bg-white hover:bg-[#FDF2F8] border border-[#F9A8D4]/70 text-xs font-semibold text-[#BE185D] transition-colors shrink-0 whitespace-nowrap cursor-pointer"
               >
                 Copy link
               </button>
             </div>
           </div>
 
-          <div class="p-4 rounded-2xl bg-zinc-50/80 border border-zinc-200/80 space-y-3">
+          <div class="p-4 rounded-2xl bg-[#FDF2F8]/60 border border-[#FBCFE8]/70 space-y-3">
             <div class="flex items-start gap-2.5 min-w-0">
-              <span class="w-5 h-5 mt-0.5 rounded-full bg-[#FCE7F3] border border-[#E60076]/25 text-[#BE185D] text-[10.5px] font-bold flex items-center justify-center shrink-0">2</span>
+              <span class="w-6 h-6 rounded-full bg-[#FCE7F3] border border-[#F9A8D4] text-[#BE185D] text-[11px] font-bold flex items-center justify-center shrink-0">2</span>
               <div class="min-w-0 flex-1 space-y-1">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-[13.5px] font-semibold text-zinc-950 leading-snug">Waiting for authorization</span>
-                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#FCE7F3] text-[#BE185D] text-[10.5px] font-semibold leading-none">
+                  <span class="text-[14px] font-semibold text-zinc-950 leading-snug">Waiting for authorization</span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#FCE7F3] border border-[#FBCFE8] text-[#BE185D] text-[10.5px] font-semibold leading-none">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#E60076] animate-pulse"></span>
                     <span>Auto-detect</span>
                   </span>
                 </div>
-                <p id="oauth-modal-poll-status" class="text-xs text-zinc-500 leading-relaxed">
+                <p id="oauth-modal-poll-status" role="status" aria-live="polite" class="text-xs text-zinc-600 leading-relaxed">
                   \${escapeHtml(state.statusText || 'Complete sign-in in the new tab — we will connect automatically.')}
                 </p>
               </div>
             </div>
-            <div class="flex items-center justify-between gap-3 pt-2.5 border-t border-zinc-200/70">
-              <span class="text-[11px] text-zinc-400">Already finished signing in?</span>
+            <div class="flex items-center justify-between gap-3 pt-2.5 border-t border-[#FBCFE8]/70">
+              <span class="text-[11px] text-zinc-500">Already finished signing in?</span>
               <button
                 type="button"
                 id="btn-verify-composio-now"
                 onclick="verifyComposioConnectionNow('\${escapeHtml(item.id)}', false)"
-                class="h-8 px-3.5 rounded-full bg-white hover:bg-zinc-100 active:scale-[0.98] border border-zinc-200/90 text-xs font-semibold text-zinc-800 hover:text-zinc-950 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs transition-all"
+                class="h-8 px-3.5 rounded-full bg-white hover:bg-[#FDF2F8] active:scale-[0.98] border border-[#F9A8D4]/70 text-xs font-semibold text-[#BE185D] hover:text-[#9D174D] whitespace-nowrap shrink-0 cursor-pointer shadow-2xs transition-all"
               >
                 Verify now
               </button>
@@ -10706,16 +10707,16 @@ export function renderWindfaceDashboardHtml(): string {
       let scopesHtml = '';
       if (scopesList.length > 0) {
         const badges = scopesList
-          .map((s) => '<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-mono bg-white border border-zinc-200/85 text-zinc-600">' + escapeHtml(s) + '</span>')
+          .map((s) => '<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-mono bg-white border border-[#FBCFE8] text-[#9D174D]">' + escapeHtml(s) + '</span>')
           .join('');
         scopesHtml = \`
-          <details class="group rounded-2xl bg-zinc-100/80 border border-zinc-100 overflow-hidden">
-            <summary class="list-none cursor-pointer px-4 py-3 flex items-center justify-between gap-3 text-xs text-zinc-700 [&::-webkit-details-marker]:hidden">
-              <span class="flex items-center gap-2 font-medium">
-                <svg class="w-4 h-4 text-zinc-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
-                Permissions <span class="text-zinc-400">· \${scopesList.length} \${scopesList.length === 1 ? 'access item' : 'access items'}</span>
+          <details class="group rounded-2xl bg-[#FDF2F8]/70 border border-[#FBCFE8]/80 overflow-hidden">
+            <summary class="list-none cursor-pointer px-4 py-3 flex items-center justify-between gap-3 text-xs text-zinc-700 hover:bg-[#FCE7F3]/50 transition-colors [&::-webkit-details-marker]:hidden">
+              <span class="flex items-center gap-2 font-medium text-zinc-900">
+                <svg class="w-4 h-4 text-[#E60076] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+                Permissions <span class="text-zinc-500 font-normal">· \${scopesList.length} \${scopesList.length === 1 ? 'access item' : 'access items'}</span>
               </span>
-              <span class="flex items-center gap-1 text-zinc-500">Review <svg class="w-3.5 h-3.5 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" /></svg></span>
+              <span class="flex items-center gap-1 text-[#BE185D] font-semibold">Review <svg class="w-3.5 h-3.5 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" /></svg></span>
             </summary>
             <div class="px-4 pb-3 flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">\${badges}</div>
           </details>
@@ -10723,9 +10724,9 @@ export function renderWindfaceDashboardHtml(): string {
       }
 
       container.innerHTML = \`
-        <div class="flex items-center justify-between gap-3.5 border-b border-zinc-100 pb-4">
+        <div class="flex items-center justify-between gap-3.5 border-b border-[#FBCFE8]/70 pb-4">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-12 h-12 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex items-center justify-center p-2.5 shrink-0">
+            <div class="w-12 h-12 rounded-2xl bg-[#FDF2F8] border border-[#FBCFE8] flex items-center justify-center p-2.5 shrink-0">
               <img
                 src="\${escapeHtml(primaryIcon)}"
                 alt="\${escapeHtml(item.name)}"
@@ -10735,11 +10736,11 @@ export function renderWindfaceDashboardHtml(): string {
               <span class="hidden text-xs font-bold text-[#E60076]">\${escapeHtml(initials)}</span>
             </div>
             <div class="min-w-0">
-              <p class="text-xs text-zinc-500 truncate">\${escapeHtml(item.category)}</p>
+              <p class="text-xs font-semibold text-[#BE185D] uppercase tracking-wider truncate">\${escapeHtml(item.category)}</p>
               <h2 class="text-[18px] font-semibold text-zinc-950 tracking-[-0.02em] truncate">Connect \${escapeHtml(item.name)}</h2>
             </div>
           </div>
-          <button type="button" onclick="closeOAuthModal()" aria-label="Close dialog" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors shrink-0 cursor-pointer">
+          <button type="button" onclick="closeOAuthModal()" aria-label="Close dialog" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-[#BE185D] hover:bg-[#FDF2F8] transition-colors shrink-0 cursor-pointer">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -10747,17 +10748,17 @@ export function renderWindfaceDashboardHtml(): string {
           </button>
         </div>
 
-        <p class="text-[13px] text-zinc-500 leading-relaxed">\${escapeHtml(item.description)}</p>
+        <p class="text-[13px] text-zinc-600 leading-relaxed">\${escapeHtml(item.description)}</p>
 
         \${scopesHtml}
 
         \${bodySectionHtml}
 
         <div class="pt-1">
-          <p class="text-center text-[11px] text-zinc-400">Opens the official \${escapeHtml(item.name)} page in a new tab. Approve access there, then come back here.</p>
+          <p class="text-center text-[11px] text-zinc-500">Opens the official \${escapeHtml(item.name)} page in a new tab. Approve access there, then come back here.</p>
         </div>
-        <div class="pt-3 border-t border-zinc-100 flex items-start gap-2 text-[11px] leading-relaxed text-zinc-400">
-          <svg class="w-3.5 h-3.5 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4Zm0 4.18 5 2.22v3.6c0 3.8-2.34 7.4-5 8.55-2.66-1.15-5-4.75-5-8.55V7.4l5-2.22Z"/></svg>
+        <div class="pt-3 border-t border-[#FBCFE8]/70 flex items-start gap-2 text-[11px] leading-relaxed text-zinc-500">
+          <svg class="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#E60076]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4Zm0 4.18 5 2.22v3.6c0 3.8-2.34 7.4-5 8.55-2.66-1.15-5-4.75-5-8.55V7.4l5-2.22Z"/></svg>
           <span>You can disconnect anytime. Connecting alone won&apos;t send messages or book meetings — we&apos;re an assistant, not an overexcited intern.</span>
         </div>
       \`;
