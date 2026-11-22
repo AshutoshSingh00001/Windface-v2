@@ -10588,6 +10588,9 @@ export function renderWindfaceDashboardHtml(): string {
       const initials = String(item.name || item.id || 'AP')
         .slice(0, 2)
         .toUpperCase();
+      const providerLabel = /^google/i.test(String(item.category || '')) || /^google/i.test(String(item.name || ''))
+        ? 'Google'
+        : String(item.name || 'provider');
 
       let bodySectionHtml = '';
 
@@ -10629,76 +10632,54 @@ export function renderWindfaceDashboardHtml(): string {
         \`;
       } else if (state.stage === 'ready') {
         bodySectionHtml = \`
-          <div class="p-4 rounded-2xl bg-white border border-[#FBCFE8]/80 shadow-2xs space-y-3.5">
-            <div class="flex items-center gap-2.5">
-              <span class="w-6 h-6 rounded-full bg-[#E60076] text-white text-[11px] font-bold flex items-center justify-center shrink-0">1</span>
-              <h3 class="text-[14px] font-semibold text-zinc-950 tracking-[-0.01em]">Authorize access</h3>
-            </div>
-            <p class="text-xs text-zinc-600 leading-relaxed">
-              Open the official authorization page for <strong class="font-semibold text-[#BE185D]">\${escapeHtml(item.name)}</strong> in a new tab.
-              \${item.authMode === 'API_KEY' ? 'Enter your API key or credentials on the secure page.' : 'Sign in and approve access with your provider.'}
-            </p>
-
+          <div class="space-y-2.5">
             <a
               href="\${escapeHtml(state.authUrl)}"
               target="_blank"
               rel="noopener noreferrer"
               onclick="onComposioAuthLinkClicked('\${escapeHtml(item.id)}')"
-              class="w-full h-10 px-4 rounded-full bg-[#E60076] hover:bg-[#CC0069] active:bg-[#B8005E] active:scale-[0.99] text-white font-semibold text-[13px] flex items-center justify-center gap-2 text-center shadow-[0_2px_8px_rgba(230,0,118,0.22)] cursor-pointer transition-all"
+              class="w-full h-12 px-5 rounded-full bg-zinc-950 hover:bg-zinc-800 active:scale-[0.99] text-white font-semibold text-[15px] flex items-center justify-center gap-2 text-center cursor-pointer transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-900"
             >
-              <span>Continue with \${escapeHtml(item.name)}</span>
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <span>Continue with \${escapeHtml(providerLabel)}</span>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
                 <polyline points="15 3 21 3 21 9"></polyline>
                 <line x1="10" y1="14" x2="21" y2="3"></line>
               </svg>
             </a>
-
-            <div class="flex items-center gap-2">
-              <input
-                type="text"
-                readonly
-                value="\${escapeHtml(state.authUrl)}"
-                aria-label="Authorization link"
-                class="flex-1 min-w-0 h-9 px-3 text-[11px] font-mono bg-[#FDF2F8]/70 text-zinc-600 border border-[#FBCFE8]/80 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E60076]/30 tabular-nums truncate"
-              />
-              <button
-                type="button"
-                onclick="copyComposioAuthLink('\${escapeHtml(state.authUrl)}')"
-                class="h-9 px-3.5 rounded-full bg-white hover:bg-[#FDF2F8] border border-[#F9A8D4]/70 text-xs font-semibold text-[#BE185D] transition-colors shrink-0 whitespace-nowrap cursor-pointer"
-              >
-                Copy link
-              </button>
-            </div>
+            <p class="text-center text-[12.5px] text-zinc-500">Opens \${escapeHtml(providerLabel)} in a new tab. Approve access, then come back.</p>
           </div>
 
-          <div class="p-4 rounded-2xl bg-[#FDF2F8]/60 border border-[#FBCFE8]/70 space-y-3">
-            <div class="flex items-start gap-2.5 min-w-0">
-              <span class="w-6 h-6 rounded-full bg-[#FCE7F3] border border-[#F9A8D4] text-[#BE185D] text-[11px] font-bold flex items-center justify-center shrink-0">2</span>
-              <div class="min-w-0 flex-1 space-y-1">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-[14px] font-semibold text-zinc-950 leading-snug">Waiting for authorization</span>
-                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#FCE7F3] border border-[#FBCFE8] text-[#BE185D] text-[10.5px] font-semibold leading-none">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#E60076] animate-pulse"></span>
-                    <span>Auto-detect</span>
-                  </span>
-                </div>
-                <p id="oauth-modal-poll-status" role="status" aria-live="polite" class="text-xs text-zinc-600 leading-relaxed">
-                  \${escapeHtml(state.statusText || 'Complete sign-in in the new tab — we will connect automatically.')}
-                </p>
-              </div>
+          <div class="flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-zinc-100/80">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="relative flex w-3 h-3 shrink-0" aria-hidden="true">
+                <span class="absolute inset-0 rounded-full bg-[#E60076]/30 animate-ping"></span>
+                <span class="relative w-3 h-3 rounded-full bg-[#E60076] ring-4 ring-[#E60076]/15"></span>
+              </span>
+              <p id="oauth-modal-poll-status" role="status" aria-live="polite" class="text-sm text-zinc-700 truncate">
+                \${escapeHtml(state.statusText || 'Waiting for approval...')}
+              </p>
             </div>
-            <div class="flex items-center justify-between gap-3 pt-2.5 border-t border-[#FBCFE8]/70">
-              <span class="text-[11px] text-zinc-500">Already finished signing in?</span>
-              <button
-                type="button"
-                id="btn-verify-composio-now"
-                onclick="verifyComposioConnectionNow('\${escapeHtml(item.id)}', false)"
-                class="h-8 px-3.5 rounded-full bg-white hover:bg-[#FDF2F8] active:scale-[0.98] border border-[#F9A8D4]/70 text-xs font-semibold text-[#BE185D] hover:text-[#9D174D] whitespace-nowrap shrink-0 cursor-pointer shadow-2xs transition-all"
-              >
-                Verify now
-              </button>
-            </div>
+            <button
+              type="button"
+              id="btn-verify-composio-now"
+              onclick="verifyComposioConnectionNow('\${escapeHtml(item.id)}', false)"
+              class="text-[13px] font-semibold text-zinc-950 hover:text-[#E60076] whitespace-nowrap shrink-0 cursor-pointer transition-colors disabled:opacity-50"
+            >
+              Verify now
+            </button>
+          </div>
+
+          <div class="flex items-center justify-center gap-1.5 text-[12.5px]">
+            <span class="text-zinc-500">Or share this link</span>
+            <button
+              type="button"
+              onclick="copyComposioAuthLink('\${escapeHtml(state.authUrl)}')"
+              class="inline-flex items-center gap-1 font-medium text-zinc-900 hover:text-[#E60076] transition-colors cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1Zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/></svg>
+              <span>Copy link</span>
+            </button>
           </div>
         \`;
       }
@@ -10706,19 +10687,65 @@ export function renderWindfaceDashboardHtml(): string {
       const scopesList = Array.isArray(item.scopes) ? item.scopes : [];
       let scopesHtml = '';
       if (scopesList.length > 0) {
-        const badges = scopesList
-          .map((s) => '<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-mono bg-white border border-[#FBCFE8] text-[#9D174D]">' + escapeHtml(s) + '</span>')
+        const scopeIconPaths = {
+          view: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+          create: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/>',
+          edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+          delete: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+          send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+          other: '<path d="M12 2 3 6v6c0 5 3.8 9.7 9 11 5.2-1.3 9-6 9-11V6l-9-4Z"/>',
+        };
+        const scopeKind = (text) => {
+          const t = text.toLowerCase();
+          if (/delete|remove|trash/.test(t)) return 'delete';
+          if (/edit|update|modify|manage|write/.test(t)) return 'edit';
+          if (/create|add|insert|schedule/.test(t)) return 'create';
+          if (/send|compose|post/.test(t)) return 'send';
+          if (/read|view|list|get|search|fetch|readonly/.test(t)) return 'view';
+          return 'other';
+        };
+        const humanizeScope = (s) => {
+          const tail = String(s).split(/[\\/]/).pop() || String(s);
+          const words = tail.replace(/[._-]+/g, ' ').trim();
+          return words.charAt(0).toUpperCase() + words.slice(1);
+        };
+        const scopeRows = scopesList
+          .map((raw) => {
+            const scope = String(raw);
+            const isIdentifier = !/\\s/.test(scope);
+            const label = isIdentifier ? humanizeScope(scope) : scope;
+            const kind = scopeKind(scope);
+            return \`
+              <li class="flex items-center justify-between gap-3 px-3 py-2.5">
+                <span class="flex items-center gap-3 min-w-0">
+                  <svg class="w-4 h-4 text-zinc-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">\${scopeIconPaths[kind]}</svg>
+                  <span class="text-sm text-zinc-900 truncate">\${escapeHtml(label)}</span>
+                </span>
+                \${isIdentifier ? '<code class="text-[11px] font-mono text-zinc-500 truncate max-w-[45%]">' + escapeHtml(scope) + '</code>' : ''}
+              </li>
+            \`;
+          })
           .join('');
+        const previewLabels = scopesList.slice(0, 3).map((s) => scopeKind(String(s)) === 'other' ? humanizeScope(s).split(' ')[0].toLowerCase() : scopeKind(String(s)));
+        const uniquePreview = Array.from(new Set(previewLabels));
+        const extraCount = scopesList.length - uniquePreview.length;
+        const previewText = uniquePreview.join(', ').replace(/^./, (c) => c.toUpperCase()) + (extraCount > 0 ? ' +' + extraCount : '');
         scopesHtml = \`
-          <details class="group rounded-2xl bg-[#FDF2F8]/70 border border-[#FBCFE8]/80 overflow-hidden">
-            <summary class="list-none cursor-pointer px-4 py-3 flex items-center justify-between gap-3 text-xs text-zinc-700 hover:bg-[#FCE7F3]/50 transition-colors [&::-webkit-details-marker]:hidden">
-              <span class="flex items-center gap-2 font-medium text-zinc-900">
-                <svg class="w-4 h-4 text-[#E60076] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
-                Permissions <span class="text-zinc-500 font-normal">· \${scopesList.length} \${scopesList.length === 1 ? 'access item' : 'access items'}</span>
+          <details class="group rounded-2xl bg-zinc-100/80 overflow-hidden">
+            <summary class="list-none cursor-pointer px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-zinc-100 transition-colors [&::-webkit-details-marker]:hidden">
+              <span class="flex items-center gap-2.5 min-w-0 text-sm">
+                <svg class="w-4 h-4 text-zinc-800 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4Zm0 2.2V20.9c-4.06-1.2-7-5.38-7-9.9V6.3l7-3.1Z"/></svg>
+                <span class="font-medium text-zinc-900">Permissions</span>
+                <span class="text-zinc-500 truncate">· \${scopesList.length} \${scopesList.length === 1 ? 'action' : 'actions'}</span>
               </span>
-              <span class="flex items-center gap-1 text-[#BE185D] font-semibold">Review <svg class="w-3.5 h-3.5 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" /></svg></span>
+              <span class="flex items-center gap-2 shrink-0 text-xs text-zinc-500">
+                <span class="hidden sm:inline group-open:hidden">\${escapeHtml(previewText)}</span>
+                <svg class="w-4 h-4 text-zinc-500 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </span>
             </summary>
-            <div class="px-4 pb-3 flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">\${badges}</div>
+            <div class="px-2 pb-2">
+              <ul class="bg-white rounded-xl divide-y divide-zinc-100 max-h-48 overflow-y-auto">\${scopeRows}</ul>
+            </div>
           </details>
         \`;
       }
@@ -10754,12 +10781,9 @@ export function renderWindfaceDashboardHtml(): string {
 
         \${bodySectionHtml}
 
-        <div class="pt-1">
-          <p class="text-center text-[11px] text-zinc-500">Opens the official \${escapeHtml(item.name)} page in a new tab. Approve access there, then come back here.</p>
-        </div>
-        <div class="pt-3 border-t border-[#FBCFE8]/70 flex items-start gap-2 text-[11px] leading-relaxed text-zinc-500">
-          <svg class="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#E60076]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4Zm0 4.18 5 2.22v3.6c0 3.8-2.34 7.4-5 8.55-2.66-1.15-5-4.75-5-8.55V7.4l5-2.22Z"/></svg>
-          <span>You can disconnect anytime. Connecting alone won&apos;t send messages or book meetings — we&apos;re an assistant, not an overexcited intern.</span>
+        <div class="pt-4 border-t border-zinc-200/80 flex items-start gap-2 text-xs leading-relaxed text-zinc-500">
+          <svg class="w-3 h-3 mt-[3px] shrink-0 text-zinc-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9V7A5 5 0 0 0 7 7v2a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2ZM9 7a3 3 0 0 1 6 0v2H9Z"/></svg>
+          <span>You can disconnect anytime. Windface never sees your \${escapeHtml(providerLabel)} password.</span>
         </div>
       \`;
     }
