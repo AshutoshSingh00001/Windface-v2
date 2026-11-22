@@ -277,6 +277,16 @@ export function renderWindfaceDashboardHtml(): string {
       pointer-events: none;
       z-index: 20;
     }
+    #chat-empty-hero .liquid-glass-orb {
+      background: #ffffff;
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.9),
+        0 10px 26px -10px rgba(24, 24, 27, 0.14),
+        0 2px 6px -2px rgba(24, 24, 27, 0.12);
+    }
+    #chat-empty-hero .liquid-glass-orb::before {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.95) 0%, rgba(228, 228, 231, 0.5) 58%, rgba(212, 212, 216, 0.45) 100%);
+    }
     .glass-bubble-assistant {
       background: #FFFFFF;
       border: 1px solid rgba(228, 228, 231, 0.95);
