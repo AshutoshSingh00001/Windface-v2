@@ -21,8 +21,11 @@ export function renderWindfaceDashboardHtml(): string {
             mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
           },
           colors: {
-            windpink: '#ff477e',
-            windpinkHover: '#e6396d',
+            windpink: '#E60076',
+            windpinkHover: '#CC0069',
+            windpinkDark: '#B8005E',
+            windpinkSoft: '#F9C2DE',
+            windpinkLight: '#FCE7F3',
           }
         }
       }
@@ -74,26 +77,27 @@ export function renderWindfaceDashboardHtml(): string {
       box-shadow: 0 5px 16px -1px rgba(82, 82, 91, 0.45), 0 2px 6px -1px rgba(82, 82, 91, 0.32);
     }
     .glass-btn-primary {
-      background: linear-gradient(180deg, rgba(255, 86, 136, 0.98) 0%, rgba(255, 71, 126, 0.94) 100%);
+      background: linear-gradient(180deg, rgba(242, 56, 150, 0.98) 0%, rgba(230, 0, 118, 0.96) 100%);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(230, 57, 109, 0.75);
+      border: 1px solid rgba(204, 0, 105, 0.78);
       border-radius: 16px;
       color: #ffffff;
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.35),
-        0 3px 10px -2px rgba(255, 71, 126, 0.3);
+        inset 0 1px 0 rgba(255, 255, 255, 0.32),
+        0 3px 10px -2px rgba(230, 0, 118, 0.28);
       transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background 150ms ease, box-shadow 150ms ease;
     }
     .glass-btn-primary:hover {
-      background: linear-gradient(180deg, rgba(255, 74, 128, 1) 0%, rgba(230, 57, 109, 0.98) 100%);
+      background: linear-gradient(180deg, rgba(230, 0, 118, 1) 0%, rgba(204, 0, 105, 0.98) 100%);
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.45),
-        0 5px 14px -2px rgba(161, 161, 170, 0.45);
+        inset 0 1px 0 rgba(255, 255, 255, 0.4),
+        0 5px 14px -2px rgba(204, 0, 105, 0.36);
     }
     .glass-btn-primary:active {
       transform: translateY(0.5px) scale(0.99);
-      box-shadow: 0 5px 16px -1px rgba(82, 82, 91, 0.5);
+      background: #B8005E;
+      box-shadow: 0 5px 16px -1px rgba(184, 0, 94, 0.42);
     }
     .glass-btn-pastel-green {
       background: linear-gradient(180deg, rgba(167, 243, 208, 0.95) 0%, rgba(110, 231, 183, 0.92) 100%);
@@ -125,10 +129,10 @@ export function renderWindfaceDashboardHtml(): string {
       transition: all 150ms ease;
     }
     .glass-icon-box-active {
-      background: rgba(255, 71, 126, 0.12);
-      border: 1px solid rgba(255, 71, 126, 0.28);
+      background: #FCE7F3;
+      border: 1px solid rgba(230, 0, 118, 0.24);
       border-radius: 12px;
-      color: #ff477e;
+      color: #BE185D;
       transition: all 150ms ease;
     }
     .glass-nav-active {
@@ -204,48 +208,19 @@ export function renderWindfaceDashboardHtml(): string {
         margin-left: 0;
       }
     }
-    #oauth-modal-body .glass-btn-primary {
-      background: #18181b !important;
-      border: 1px solid #18181b !important;
-      border-radius: 12px !important;
-      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08) !important;
-    }
-    #oauth-modal-body .glass-btn-primary:hover {
-      background: #27272a !important;
-      border-color: #27272a !important;
-      box-shadow: 0 5px 14px -2px rgba(24, 24, 27, 0.24) !important;
-    }
-    #oauth-modal-body .glass-btn {
-      background: #ffffff !important;
-      border: 1px solid rgba(228, 228, 231, 0.95) !important;
-      border-radius: 12px !important;
-      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04) !important;
-    }
-    #oauth-modal-body .glass-btn:hover {
-      background: #ffffff !important;
-      border-color: #d4d4d8 !important;
-      box-shadow: 0 5px 14px -2px rgba(161, 161, 170, 0.3) !important;
-    }
-    #oauth-modal-body input[readonly] {
-      height: 40px;
-      border-radius: 12px !important;
-      border-color: rgba(228, 228, 231, 0.95) !important;
-      background: #ffffff !important;
-      color: #3f3f46 !important;
-    }
     .liquid-glass-orb {
       isolation: isolate;
       background:
-        radial-gradient(90% 70% at 50% 110%, rgba(255, 71, 126, 0.20) 0%, rgba(255, 71, 126, 0) 70%),
+        radial-gradient(90% 70% at 50% 110%, rgba(230, 0, 118, 0.18) 0%, rgba(230, 0, 118, 0) 70%),
         radial-gradient(80% 80% at 30% 18%, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.06) 65%),
-        rgba(255, 228, 240, 0.28);
+        rgba(252, 231, 243, 0.34);
       backdrop-filter: blur(14px) saturate(170%);
       -webkit-backdrop-filter: blur(14px) saturate(170%);
       border: 0;
       box-shadow:
-        inset 0 -8px 14px -8px rgba(255, 71, 126, 0.22),
+        inset 0 -8px 14px -8px rgba(230, 0, 118, 0.20),
         inset 0 1px 1px rgba(255, 255, 255, 0.45),
-        0 10px 26px -10px rgba(255, 71, 126, 0.38),
+        0 10px 26px -10px rgba(230, 0, 118, 0.34),
         0 2px 6px -2px rgba(24, 24, 27, 0.12);
     }
     /* Gradient hairline rim: bright at top-left, fading to a pink tint — avoids the flat white border */
@@ -255,7 +230,7 @@ export function renderWindfaceDashboardHtml(): string {
       inset: 0;
       border-radius: inherit;
       padding: 1px;
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(255, 255, 255, 0) 60%, rgba(255, 71, 126, 0.35) 100%);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(255, 255, 255, 0) 60%, rgba(230, 0, 118, 0.32) 100%);
       -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
       -webkit-mask-composite: xor;
       mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -302,7 +277,7 @@ export function renderWindfaceDashboardHtml(): string {
     }
     .glass-step-pill:hover {
       background: #FFFFFF;
-      border-color: rgba(255, 71, 126, 0.35);
+      border-color: rgba(230, 0, 118, 0.32);
     }
     ::-webkit-scrollbar {
       width: 5px;
@@ -481,7 +456,7 @@ export function renderWindfaceDashboardHtml(): string {
       <!-- Notification Banner -->
       <div id="toast-banner" class="hidden absolute top-2 inset-x-3 sm:inset-x-6 z-40 rounded-xl bg-zinc-900/90 backdrop-blur-md border border-zinc-800 px-3.5 sm:px-4 py-2.5 text-xs font-medium text-white flex items-center justify-between shadow-lg shrink-0">
         <div class="flex items-center gap-2.5 min-w-0">
-          <span class="w-2 h-2 rounded-full bg-[#ff477e] shrink-0"></span>
+          <span class="w-2 h-2 rounded-full bg-[#E60076] shrink-0"></span>
           <span id="toast-text" class="truncate">Action completed.</span>
         </div>
         <button onclick="hideToast()" class="text-zinc-300 hover:text-white underline ml-3 shrink-0">Dismiss</button>
@@ -528,7 +503,7 @@ export function renderWindfaceDashboardHtml(): string {
           <!-- Action Buttons Capsule -->
           <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button onclick="startNewChatSession()" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-white/90 backdrop-blur-md border border-zinc-200/80 rounded-full shadow-2xs whitespace-nowrap cursor-pointer hover:bg-zinc-50 transition-colors">
-              <svg class="w-3.5 h-3.5 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <svg class="w-3.5 h-3.5 text-[#E60076] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
                 <path d="M12 5v14M5 12h14"/>
               </svg>
               <span class="hidden sm:inline">New</span>
@@ -539,7 +514,7 @@ export function renderWindfaceDashboardHtml(): string {
         <!-- Chat Messages Stream (Visible for active conversations; hidden during centered New Chat welcome state) -->
         <div id="chat-messages-container" class="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 pt-20 sm:pt-16 pb-44 sm:pb-36 space-y-4 sm:space-y-5 bg-white">
           <div id="chat-loading-spiral-wrapper" class="flex-1 min-h-[55vh] flex items-center justify-center p-6 select-none">
-            <div class="w-9 h-9 rounded-full border-[3px] border-pink-200 border-t-[#ff477e] animate-spin"></div>
+            <div class="w-9 h-9 rounded-full border-[3px] border-pink-200 border-t-[#E60076] animate-spin"></div>
           </div>
         </div>
 
@@ -596,18 +571,18 @@ export function renderWindfaceDashboardHtml(): string {
             <div id="chat-voice-recording-bar" class="hidden w-full items-center justify-between gap-3 px-3 py-1.5 rounded-xl bg-pink-50/90 border border-pink-200 text-xs font-medium text-pink-700 animate-in fade-in duration-150">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="relative flex h-2.5 w-2.5 shrink-0">
-                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ff477e] opacity-75"></span>
-                  <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#ff477e]"></span>
+                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E60076] opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#E60076]"></span>
                 </span>
                 <span class="font-semibold text-zinc-900 truncate">Listening... speak your message</span>
                 <span class="hidden sm:inline text-[11px] text-pink-600">· Click mic or send to finish</span>
               </div>
               <div class="flex items-center gap-2 shrink-0">
                 <div class="flex items-center gap-0.5">
-                  <span class="w-1 h-3 bg-[#ff477e] rounded-full animate-pulse"></span>
-                  <span class="w-1 h-4 bg-[#ff477e] rounded-full animate-pulse delay-75"></span>
-                  <span class="w-1 h-2 bg-[#ff477e] rounded-full animate-pulse delay-150"></span>
-                  <span class="w-1 h-5 bg-[#ff477e] rounded-full animate-pulse"></span>
+                  <span class="w-1 h-3 bg-[#E60076] rounded-full animate-pulse"></span>
+                  <span class="w-1 h-4 bg-[#E60076] rounded-full animate-pulse delay-75"></span>
+                  <span class="w-1 h-2 bg-[#E60076] rounded-full animate-pulse delay-150"></span>
+                  <span class="w-1 h-5 bg-[#E60076] rounded-full animate-pulse"></span>
                 </div>
                 <button type="button" onclick="cancelVoiceRecording(event)" class="text-[11px] font-semibold text-zinc-500 hover:text-zinc-800 cursor-pointer">Cancel</button>
               </div>
@@ -668,7 +643,7 @@ export function renderWindfaceDashboardHtml(): string {
                     <line x1="5" y1="12" x2="19" y2="12"></line>
                   </svg>
                   <!-- Stealth Mode Dot Badge on + Button -->
-                  <span id="chat-attach-stealth-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#ff477e] ring-2 ring-white"></span>
+                  <span id="chat-attach-stealth-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#E60076] ring-2 ring-white"></span>
                 </button>
 
                 <!-- Active Stealth Mode Pill (Shown when Stealth Mode is ON) -->
@@ -677,11 +652,11 @@ export function renderWindfaceDashboardHtml(): string {
                   class="hidden items-center gap-2 px-2.5 py-1 rounded-xl bg-white/95 hover:bg-white backdrop-blur-md border border-pink-200/90 shadow-2xs text-xs font-medium text-zinc-800 transition-all select-none"
                   title="Stealth Mode is active. Agent is ultra-cautious and strictly avoids risky tasks & deletions."
                 >
-                  <svg class="w-3.5 h-3.5 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg class="w-3.5 h-3.5 text-[#E60076] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                   </svg>
                   <span class="font-semibold text-zinc-900 whitespace-nowrap">Stealth Mode</span>
-                  <span class="text-[10px] font-semibold text-[#ff477e] bg-pink-50 border border-pink-200/80 px-1.5 py-0.5 rounded-md leading-none whitespace-nowrap">Active</span>
+                  <span class="text-[10px] font-semibold text-[#BE185D] bg-[#FCE7F3] border border-[#FBCFE8] px-1.5 py-0.5 rounded-md leading-none whitespace-nowrap">Active</span>
                   <button
                     type="button"
                     onclick="revokeStealthMode(event)"
@@ -696,7 +671,7 @@ export function renderWindfaceDashboardHtml(): string {
                   class="hidden items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/95 hover:bg-white backdrop-blur-md border border-zinc-200/90 shadow-2xs text-xs font-medium text-zinc-800 transition-all select-none"
                   title="Voice Mode is active · Agent speaks back responses out loud"
                 >
-                  <svg class="w-3.5 h-3.5 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg class="w-3.5 h-3.5 text-[#E60076] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                     <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
                   </svg>
@@ -705,7 +680,7 @@ export function renderWindfaceDashboardHtml(): string {
                     type="button"
                     onclick="toggleVoiceModeAudioResponse(event)"
                     id="chat-voice-mode-toggle-label"
-                    class="text-[10px] font-semibold text-[#ff477e] bg-pink-50 border border-pink-200/80 px-1.5 py-0.5 rounded-md leading-none whitespace-nowrap cursor-pointer hover:bg-pink-100"
+                    class="text-[10px] font-semibold text-[#BE185D] bg-[#FCE7F3] border border-[#FBCFE8] px-1.5 py-0.5 rounded-md leading-none whitespace-nowrap cursor-pointer hover:bg-pink-100"
                   >Audio ON</button>
                   <button
                     type="button"
@@ -720,7 +695,7 @@ export function renderWindfaceDashboardHtml(): string {
                   id="chat-slash-nudge-pill"
                   class="hidden items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100/90 border border-zinc-200/90 text-xs font-medium text-zinc-700 select-none"
                 >
-                  <span id="chat-slash-nudge-pill-label" class="font-mono font-semibold text-[#ff477e]">/nudge</span>
+                  <span id="chat-slash-nudge-pill-label" class="font-mono font-semibold text-[#E60076]">/nudge</span>
                   <span id="chat-slash-nudge-pill-sub" class="text-[11px] text-zinc-500 hidden sm:inline">Daily task</span>
                   <button
                     type="button"
@@ -1759,7 +1734,7 @@ export function renderWindfaceDashboardHtml(): string {
                   id="nudges-trigger-proactive-btn"
                   class="w-full py-2 px-3 rounded-xl bg-white hover:bg-zinc-50 active:bg-zinc-100 border border-zinc-200/90 text-xs font-semibold text-zinc-900 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                 >
-                  <svg class="w-3.5 h-3.5 text-[#ff477e]" viewBox="0 0 24 24" fill="currentColor">
+                  <svg class="w-3.5 h-3.5 text-[#E60076]" viewBox="0 0 24 24" fill="currentColor">
                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
                   </svg>
                   <span>Check now</span>
@@ -1838,7 +1813,7 @@ export function renderWindfaceDashboardHtml(): string {
           <div>
             <div class="text-[11px] font-semibold tracking-[0.06em] text-zinc-400 uppercase mb-2.5">Task details</div>
             <div class="flex items-end gap-3.5">
-              <div id="nudge-form-icon-preview" title="Auto-matched icon from Integrations, Connections & activities" class="w-14 h-14 rounded-2xl bg-[#FDF2F8] text-[#ff477e] flex items-center justify-center shrink-0 transition-all">
+              <div id="nudge-form-icon-preview" title="Auto-matched icon from Integrations, Connections & activities" class="w-14 h-14 rounded-2xl bg-[#FDF2F8] text-[#E60076] flex items-center justify-center shrink-0 transition-all">
                 <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
               </div>
               <div class="flex-1 min-w-0">
@@ -2066,7 +2041,7 @@ export function renderWindfaceDashboardHtml(): string {
 
   <!-- MODAL: COMPOSIO OFFICIAL AUTH CONNECTION -->
   <div id="oauth-modal" onclick="if(event.target===this) closeOAuthModal()" class="hidden fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div id="oauth-modal-body" class="bg-white rounded-[24px] border border-zinc-200/80 shadow-[0_24px_64px_rgba(0,0,0,0.14)] max-w-[560px] w-full max-h-[90dvh] overflow-y-auto p-6 sm:p-7 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+    <div id="oauth-modal-body" class="bg-white rounded-[24px] border border-zinc-200/80 shadow-[0_24px_64px_rgba(0,0,0,0.14)] max-w-[500px] w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
     </div>
   </div>
 
@@ -2126,7 +2101,7 @@ export function renderWindfaceDashboardHtml(): string {
               <textarea
                 id="composio-test-args"
                 rows="5"
-                class="w-full px-3 py-2 text-xs font-mono bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl tabular-nums focus:outline-none focus:border-[#ff477e]"
+                class="w-full px-3 py-2 text-xs font-mono bg-zinc-50 text-zinc-900 border border-zinc-200 rounded-xl tabular-nums focus:outline-none focus:border-[#E60076]"
               >{}</textarea>
             </div>
             <div class="flex items-center justify-end gap-2">
@@ -2162,7 +2137,7 @@ export function renderWindfaceDashboardHtml(): string {
       <div class="px-5 py-4 border-b border-zinc-200/80 flex items-center justify-between gap-3 bg-white shrink-0">
         <div class="flex items-center gap-3 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-zinc-100 border border-zinc-200/80 flex items-center justify-center text-zinc-700 shrink-0">
-            <svg class="w-4 h-4 text-[#ff477e]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="w-4 h-4 text-[#E60076]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
             </svg>
           </div>
@@ -2557,7 +2532,7 @@ export function renderWindfaceDashboardHtml(): string {
   >
     <div class="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-white/10 bg-zinc-950/60 shrink-0" onclick="event.stopPropagation()">
       <div class="flex items-center gap-2.5 min-w-0">
-        <span class="w-2 h-2 rounded-full bg-[#ff477e] shrink-0"></span>
+        <span class="w-2 h-2 rounded-full bg-[#E60076] shrink-0"></span>
         <span id="image-viewer-title" class="text-xs sm:text-sm font-semibold text-white truncate">Image Preview</span>
       </div>
       <div class="flex items-center gap-2">
@@ -3136,9 +3111,9 @@ export function renderWindfaceDashboardHtml(): string {
           }
           return (
             prefix +
-            '<a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-medium text-[#ff477e] hover:text-[#e6396d] underline decoration-[#ff477e]/30 hover:decoration-[#ff477e] transition-colors break-words">' +
+            '<a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-medium text-[#E60076] hover:text-[#CC0069] underline decoration-[#E60076]/30 hover:decoration-[#E60076] transition-colors break-words">' +
             '<span>' + escapeHtml(displayUrl) + '</span>' +
-            '<svg class="w-3 h-3 text-[#ff477e]/70 shrink-0 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>' +
+            '<svg class="w-3 h-3 text-[#E60076]/70 shrink-0 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>' +
             '</a>'
           );
         });
@@ -3151,9 +3126,9 @@ export function renderWindfaceDashboardHtml(): string {
             const safeUrl = escapeHtml(entry.url);
             const safeLabel = escapeHtml(entry.label);
             return (
-              '<a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-[#ff477e] hover:text-[#e6396d] underline decoration-[#ff477e]/30 hover:decoration-[#ff477e] transition-colors break-words">' +
+              '<a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-[#E60076] hover:text-[#CC0069] underline decoration-[#E60076]/30 hover:decoration-[#E60076] transition-colors break-words">' +
               '<span>' + safeLabel + '</span>' +
-              '<svg class="w-3 h-3 text-[#ff477e]/70 shrink-0 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>' +
+              '<svg class="w-3 h-3 text-[#E60076]/70 shrink-0 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>' +
               '</a>'
             );
           });
@@ -3166,7 +3141,7 @@ export function renderWindfaceDashboardHtml(): string {
         .map((b) => {
           if (b.type === 'ul') {
             return (
-              '<ul class="space-y-1.5 my-2 pl-4 list-disc marker:text-[#ff477e] text-zinc-900">' +
+              '<ul class="space-y-1.5 my-2 pl-4 list-disc marker:text-[#E60076] text-zinc-900">' +
               b.items
                 .map((it) => '<li class="leading-relaxed break-words">' + inlineFormat(it) + '</li>')
                 .join('') +
@@ -3282,9 +3257,9 @@ export function renderWindfaceDashboardHtml(): string {
               <div class="flex items-center gap-2 min-w-0 flex-1">
                 \${
                   isRunningThread
-                    ? '<span class="w-1.5 h-1.5 rounded-full bg-[#ff477e] animate-pulse shrink-0" title="Task running"></span>'
+                    ? '<span class="w-1.5 h-1.5 rounded-full bg-[#E60076] animate-pulse shrink-0" title="Task running"></span>'
                     : t.pinned
-                    ? '<svg class="w-3 h-3 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1 1 1 0 0 1 1 1z"/></svg>'
+                    ? '<svg class="w-3 h-3 text-[#E60076] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1 1 1 0 0 1 1 1z"/></svg>'
                     : ''
                 }
                 <span class="text-[13px] truncate leading-normal min-w-0 flex-1">
@@ -3606,7 +3581,7 @@ export function renderWindfaceDashboardHtml(): string {
 
       container.innerHTML = \`
         <div id="chat-loading-spiral-wrapper" class="flex-1 min-h-[55vh] flex items-center justify-center p-6 select-none">
-          <div class="w-9 h-9 rounded-full border-[3px] border-pink-200 border-t-[#ff477e] animate-spin"></div>
+          <div class="w-9 h-9 rounded-full border-[3px] border-pink-200 border-t-[#E60076] animate-spin"></div>
         </div>
       \`;
     }
@@ -3935,7 +3910,7 @@ export function renderWindfaceDashboardHtml(): string {
         return 'bg-indigo-50 text-indigo-700 border-indigo-200/90';
       }
       if (b.includes('capture') || b.includes('screen') || b.includes('image') || b.includes('qr') || b.includes('photo')) {
-        return 'bg-pink-50 text-[#ff477e] border-pink-200/90';
+        return 'bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]';
       }
       if (b.includes('result') || b.includes('done') || b.includes('verified') || b.includes('finish') || b.includes('complete')) {
         return 'bg-emerald-50 text-emerald-700 border-emerald-200/90';
@@ -4215,7 +4190,7 @@ export function renderWindfaceDashboardHtml(): string {
                     <img src="\${escapeHtml(imgObj.url)}" alt="Screen Snapshot \${iIdx + 1}" class="w-full max-h-56 object-contain bg-zinc-50 group-hover:scale-[1.01] transition-transform" />
                     <div class="px-3 py-2 flex items-center justify-between bg-white border-t border-zinc-100 text-xs text-zinc-700">
                       <span class="truncate font-medium">\${escapeHtml(imgObj.caption || imgObj.name || 'Screen Snapshot')}</span>
-                      <span class="text-[11px] font-semibold text-[#ff477e] shrink-0">View Fullscreen ↗</span>
+                      <span class="text-[11px] font-semibold text-[#E60076] shrink-0">View Fullscreen ↗</span>
                     </div>
                   </div>
                 \`
@@ -5500,16 +5475,16 @@ export function renderWindfaceDashboardHtml(): string {
           messagesContainer.style.paddingBottom = '9rem';
         }
         dock.innerHTML = \`
-          <div class="w-full rounded-2xl bg-white/95 backdrop-blur-2xl border border-zinc-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] px-4 py-2.5 flex items-center justify-between gap-3">
+          <div class="w-full rounded-2xl bg-white border border-zinc-200/90 shadow-[0_10px_28px_-8px_rgba(24,24,27,0.10)] px-3.5 py-2.5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="w-2 h-2 rounded-full bg-zinc-400 shrink-0"></span>
-              <span class="text-xs font-medium text-zinc-700 truncate">\${escapeHtml(questionText)}</span>
+              <span class="w-2 h-2 rounded-full bg-[#E60076] animate-pulse shrink-0"></span>
+              <span class="text-xs font-medium text-zinc-800 truncate">\${escapeHtml(questionText)}</span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onclick="toggleMinimizeAskModal()"
-                class="px-3 py-1 rounded-full bg-zinc-100 hover:bg-zinc-200/90 text-zinc-700 border border-zinc-200/80 text-xs font-medium transition-colors cursor-pointer"
+                class="h-7 px-3 rounded-full bg-[#FCE7F3] hover:bg-[#F9C2DE] text-[#BE185D] border border-[#E60076]/20 text-xs font-semibold transition-colors cursor-pointer"
               >
                 Reply
               </button>
@@ -5517,7 +5492,7 @@ export function renderWindfaceDashboardHtml(): string {
                 type="button"
                 onclick="dismissAskModal()"
                 title="Close"
-                class="w-7 h-7 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-700 flex items-center justify-center cursor-pointer"
+                class="w-7 h-7 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-700 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M6 18L18 6"/></svg>
               </button>
@@ -5528,32 +5503,36 @@ export function renderWindfaceDashboardHtml(): string {
       }
 
       if (messagesContainer) {
-        messagesContainer.style.paddingBottom = options.length > 2 ? '24rem' : '19rem';
+        messagesContainer.style.paddingBottom = options.length > 2 ? '23rem' : '17rem';
       }
 
       const composed = getComposedAskModalAnswer();
+      const eyebrowLabel = allowMultiple
+        ? 'Select one or more'
+        : options.length > 0
+        ? 'Choose an option'
+        : 'Input needed';
 
       dock.innerHTML = \`
-        <div class="w-full rounded-[28px] bg-white/95 backdrop-blur-2xl border border-zinc-200/80 shadow-[0_12px_40px_rgb(0,0,0,0.08)] p-4 sm:p-5 space-y-3.5 animate-in fade-in slide-in-from-bottom-2 duration-150">
+        <div class="w-full rounded-[22px] bg-white border border-zinc-200/90 shadow-[0_14px_38px_-8px_rgba(24,24,27,0.12),0_2px_8px_rgba(24,24,27,0.04)] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-150">
           <!-- Question Header -->
-          <div class="flex items-start justify-between gap-3">
-            <div class="space-y-1 min-w-0">
-              <div class="text-sm sm:text-[15px] font-semibold text-zinc-800 leading-snug break-words">
+          <div class="px-4 sm:px-5 pt-3.5 pb-3 border-b border-zinc-100 flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#E60076] animate-pulse shrink-0"></span>
+                <span class="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#BE185D]">\${eyebrowLabel}</span>
+              </div>
+              <div class="text-[14px] sm:text-[14.5px] font-semibold text-zinc-950 leading-snug tracking-[-0.01em] break-words">
                 \${escapeHtml(questionText)}
               </div>
-              \${
-                allowMultiple
-                  ? \`<p class="text-xs text-zinc-400">You can pick more than one option</p>\`
-                  : ''
-              }
             </div>
-            <div class="flex items-center gap-1 shrink-0">
+            <div class="flex items-center gap-1.5 shrink-0 pt-0.5">
               \${
                 activeAskModalImageUrl
                   ? \`<button
                       type="button"
                       onclick="openImageLightbox('\${escapeHtml(activeAskModalImageUrl)}', '\${escapeHtml(contextTitle)}')"
-                      class="px-2.5 py-1 rounded-full bg-zinc-100 hover:bg-zinc-200/80 text-zinc-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      class="h-7 px-2.5 rounded-full bg-zinc-50 hover:bg-zinc-100 border border-zinc-200/90 text-zinc-700 text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <svg class="w-3.5 h-3.5 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
                       <span>View page</span>
@@ -5572,7 +5551,7 @@ export function renderWindfaceDashboardHtml(): string {
           </div>
 
           <!-- Options + Custom Answer Input -->
-          <div class="space-y-2 max-h-[230px] overflow-y-auto pr-0.5">
+          <div class="px-4 sm:px-5 py-3 space-y-2 max-h-[225px] overflow-y-auto">
             \${options
               .map((opt, oIdx) => {
                 const optStr = String(opt || '').trim();
@@ -5582,18 +5561,18 @@ export function renderWindfaceDashboardHtml(): string {
                     type="button"
                     onclick="selectAskModalOption(\${oIdx})"
                     ondblclick="selectAndSubmitAskModalOption(\${oIdx})"
-                    class="w-full group flex items-center gap-3 px-3.5 py-2.5 rounded-2xl border text-left transition-all cursor-pointer \${
+                    class="w-full group flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer \${
                       isSelected
-                        ? 'bg-zinc-100/90 border-zinc-300 text-zinc-900 shadow-2xs'
-                        : 'bg-zinc-50/50 hover:bg-zinc-100/60 border-zinc-200/70 hover:border-zinc-200 text-zinc-700'
+                        ? 'bg-[#FDF2F8] border-[#E60076]/45 text-zinc-950 ring-1 ring-[#E60076]/15'
+                        : 'bg-white hover:bg-zinc-50 border-zinc-200/90 hover:border-zinc-300 text-zinc-800'
                     }"
                   >
                     <span class="w-5 h-5 \${
                       allowMultiple ? 'rounded-md' : 'rounded-full'
                     } border flex items-center justify-center shrink-0 transition-all \${
                       isSelected
-                        ? 'bg-zinc-200/90 border-zinc-400/80 text-zinc-800'
-                        : 'bg-white border-zinc-200 group-hover:border-zinc-300 text-zinc-400'
+                        ? 'bg-[#E60076] border-[#E60076] text-white'
+                        : 'bg-zinc-50 border-zinc-200 group-hover:border-zinc-300 text-zinc-400'
                     }">
                       \${
                         isSelected
@@ -5601,8 +5580,8 @@ export function renderWindfaceDashboardHtml(): string {
                           : \`<span class="text-[11px] font-medium tabular-nums">\${oIdx + 1}</span>\`
                       }
                     </span>
-                    <span class="text-xs sm:text-sm \${
-                      isSelected ? 'font-semibold text-zinc-900' : 'font-medium text-zinc-700'
+                    <span class="text-[13px] sm:text-[13.5px] \${
+                      isSelected ? 'font-semibold text-zinc-950' : 'font-medium text-zinc-800'
                     } break-words min-w-0">\${escapeHtml(optStr)}</span>
                   </button>
                 \`;
@@ -5612,24 +5591,16 @@ export function renderWindfaceDashboardHtml(): string {
             <!-- Write-in Custom Answer Row -->
             <div
               onclick="activateAskModalCustomRow()"
-              class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl border transition-all cursor-text \${
+              class="w-full flex items-center gap-2.5 px-3.5 h-10 rounded-xl border transition-all cursor-text \${
                 activeAskModalCustomSelected
-                  ? 'bg-zinc-100/70 border-zinc-300 shadow-2xs'
-                  : 'bg-zinc-50/50 hover:bg-zinc-100/60 border-zinc-200/70 hover:border-zinc-200'
+                  ? 'bg-white border-[#E60076]/55 ring-2 ring-[#E60076]/12'
+                  : 'bg-zinc-50/70 hover:bg-white border-zinc-200/90 hover:border-zinc-300 focus-within:bg-white focus-within:border-[#E60076]/55 focus-within:ring-2 focus-within:ring-[#E60076]/12'
               }"
             >
-              <span class="w-5 h-5 \${
-                allowMultiple ? 'rounded-md' : 'rounded-full'
-              } border flex items-center justify-center shrink-0 transition-all \${
-                activeAskModalCustomSelected
-                  ? 'bg-zinc-200/90 border-zinc-400/80 text-zinc-800'
-                  : 'bg-white border-zinc-200 text-zinc-400'
-              }">
-                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 20h9"></path>
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                </svg>
-              </span>
+              <svg class="w-3.5 h-3.5 shrink-0 transition-colors \${activeAskModalCustomSelected ? 'text-[#E60076]' : 'text-zinc-400'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              </svg>
               <input
                 type="text"
                 id="ask-modal-custom-input"
@@ -5639,7 +5610,7 @@ export function renderWindfaceDashboardHtml(): string {
                 onkeydown="handleAskModalCustomKeydown(event)"
                 placeholder="\${escapeHtml(customPlaceholder)}"
                 autocomplete="off"
-                class="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-zinc-800 placeholder-zinc-400 focus:outline-none"
+                class="flex-1 min-w-0 bg-transparent text-[13px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
               />
               \${
                 activeAskModalCustomText
@@ -5647,7 +5618,7 @@ export function renderWindfaceDashboardHtml(): string {
                       type="button"
                       onclick="clearAskModalCustomText(event)"
                       title="Clear"
-                      class="w-5 h-5 rounded-full hover:bg-zinc-200/70 text-zinc-400 hover:text-zinc-600 flex items-center justify-center shrink-0 cursor-pointer"
+                      class="w-5 h-5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 flex items-center justify-center shrink-0 cursor-pointer"
                     >
                       <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 6l12 12M6 18L18 6"/></svg>
                     </button>\`
@@ -5657,24 +5628,27 @@ export function renderWindfaceDashboardHtml(): string {
           </div>
 
           <!-- Action Buttons Row -->
-          <div class="flex items-center justify-end gap-2 pt-0.5">
-            <button
-              type="button"
-              onclick="dismissAskModal()"
-              class="px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer"
-            >
-              Skip
-            </button>
-            <button
-              type="button"
-              id="ask-modal-submit-btn"
-              onclick="submitAskModalResponse(event)"
-              \${!composed ? 'disabled' : ''}
-              class="px-4 py-1.5 rounded-full bg-zinc-200/90 hover:bg-zinc-300/90 disabled:bg-zinc-100 disabled:text-zinc-300 text-zinc-800 border border-zinc-300/60 disabled:border-transparent text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5"
-            >
-              <span>Continue</span>
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-            </button>
+          <div class="px-4 sm:px-5 py-2.5 bg-zinc-50/75 border-t border-zinc-100 flex items-center justify-between gap-3">
+            <span class="hidden sm:inline text-[11px] text-zinc-400">\${options.length > 0 ? 'Double-click an option or type below' : 'Press Enter to send'}</span>
+            <div class="flex items-center gap-2 ml-auto">
+              <button
+                type="button"
+                onclick="dismissAskModal()"
+                class="h-8 px-3.5 rounded-full text-xs font-medium text-zinc-500 hover:text-zinc-800 hover:bg-zinc-200/60 transition-colors cursor-pointer"
+              >
+                Skip
+              </button>
+              <button
+                type="button"
+                id="ask-modal-submit-btn"
+                onclick="submitAskModalResponse(event)"
+                \${!composed ? 'disabled' : ''}
+                class="h-8 px-4 rounded-full bg-[#E60076] hover:bg-[#CC0069] active:bg-[#B8005E] disabled:bg-zinc-200/85 disabled:text-zinc-400 text-white text-xs font-semibold shadow-2xs disabled:shadow-none transition-all cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-1.5"
+              >
+                <span>Continue</span>
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
           </div>
         </div>
       \`;
@@ -6580,7 +6554,7 @@ export function renderWindfaceDashboardHtml(): string {
               onclick="openStepsInspectorDrawer('\${groupId}')"
               class="group inline-flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-50 border \${
                 isInspectorActive
-                  ? 'border-[#ff477e] ring-2 ring-[#ff477e]/15'
+                  ? 'border-[#E60076]/55 ring-2 ring-[#E60076]/12'
                   : 'border-zinc-200/90 hover:border-zinc-300'
               } shadow-2xs text-xs font-medium text-zinc-700 hover:text-zinc-950 transition-all cursor-pointer text-left max-w-full"
             >
@@ -6591,8 +6565,8 @@ export function renderWindfaceDashboardHtml(): string {
                 <span class="truncate max-w-[220px] sm:max-w-[460px] text-zinc-500 group-hover:text-zinc-700">\${escapeHtml(previewTrail)}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0 pl-1">
-                <span class="text-[11px] font-semibold text-[#ff477e] group-hover:underline">View</span>
-                <svg class="w-3.5 h-3.5 text-[#ff477e] shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <span class="text-[11px] font-semibold text-[#E60076] group-hover:underline">View</span>
+                <svg class="w-3.5 h-3.5 text-[#E60076] shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                   <line x1="15" y1="3" x2="15" y2="21"></line>
                 </svg>
@@ -6643,7 +6617,7 @@ export function renderWindfaceDashboardHtml(): string {
                   />
                   <div class="px-3 py-1.5 bg-white border-t border-zinc-100 flex items-center justify-between gap-3 text-[11px] text-zinc-600">
                     <span class="truncate font-medium">\${escapeHtml(imgObj.caption || imgObj.name || 'Browser Screenshot')}</span>
-                    <span class="font-semibold text-[#ff477e] group-hover:underline shrink-0 inline-flex items-center gap-1">
+                    <span class="font-semibold text-[#E60076] group-hover:underline shrink-0 inline-flex items-center gap-1">
                       <span>Click for Fullscreen</span>
                       <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
                     </span>
@@ -6792,7 +6766,7 @@ export function renderWindfaceDashboardHtml(): string {
           <div class="max-w-full sm:max-w-md w-full p-4 rounded-2xl glass-panel space-y-3 text-zinc-900">
             <div class="flex items-center justify-between border-b border-zinc-200/80 pb-2">
               <span class="text-xs font-bold text-zinc-900">UPI Payment QR</span>
-              <span class="text-xs font-bold text-[#ff477e] tabular-nums">\${ev.amount ? '₹' + escapeHtml(ev.amount) : 'UPI'}</span>
+              <span class="text-xs font-bold text-[#E60076] tabular-nums">\${ev.amount ? '₹' + escapeHtml(ev.amount) : 'UPI'}</span>
             </div>
             \${
               ev.imageDataUrl
@@ -6843,7 +6817,7 @@ export function renderWindfaceDashboardHtml(): string {
               <button
                 type="button"
                 onclick='reopenAskModalForKey(\${JSON.stringify(cardId)})'
-                class="text-xs font-medium text-[#ff477e]/70 hover:text-[#ff477e] transition-colors cursor-pointer"
+                class="text-xs font-medium text-[#D61F7C] hover:text-[#B8005E] transition-colors cursor-pointer"
               >
                 Reply
               </button>
@@ -6854,14 +6828,14 @@ export function renderWindfaceDashboardHtml(): string {
         if (isAnswered) {
           return \`
             <div class="pt-1 flex items-center gap-2 flex-wrap">
-              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ff477e]/10 text-[#ff477e] border border-[#ff477e]/25 text-xs font-medium">
-                <svg class="w-3.5 h-3.5 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FDF2F8] text-[#BE185D] border border-[#FBCFE8] text-xs font-medium">
+                <svg class="w-3.5 h-3.5 text-[#E60076] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 <span class="truncate max-w-xs sm:max-w-md">\${escapeHtml(cleanUserAnswer || 'Answered')}</span>
               </span>
               <button
                 type="button"
                 onclick='reopenAskModalForKey(\${JSON.stringify(cardId)})'
-                class="text-xs font-medium text-[#ff477e]/70 hover:text-[#ff477e] transition-colors cursor-pointer"
+                class="text-xs font-medium text-[#D61F7C] hover:text-[#B8005E] transition-colors cursor-pointer"
               >
                 Change
               </button>
@@ -6876,11 +6850,11 @@ export function renderWindfaceDashboardHtml(): string {
               onclick='reopenAskModalForKey(\${JSON.stringify(cardId)})'
               class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full \${
                 isCurrentlyOpen
-                  ? 'bg-[#ff477e]/10 text-[#ff477e] border border-[#ff477e]/30'
-                  : 'bg-[#ff477e] hover:bg-[#e6396d] text-white border border-[#ff477e] shadow-2xs'
+                  ? 'bg-[#FCE7F3] text-[#BE185D] border border-[#F9A8D4]'
+                  : 'bg-[#E60076] hover:bg-[#CC0069] active:bg-[#B8005E] text-white border border-[#E60076] shadow-[0_2px_8px_rgba(230,0,118,0.22)]'
               } text-xs font-semibold transition-all cursor-pointer"
             >
-              <span class="w-1.5 h-1.5 rounded-full \${isCurrentlyOpen ? 'bg-[#ff477e]' : 'bg-white'} animate-pulse"></span>
+              <span class="w-1.5 h-1.5 rounded-full \${isCurrentlyOpen ? 'bg-[#E60076]' : 'bg-[#FBCFE8]'} animate-pulse"></span>
               <span>\${isCurrentlyOpen ? 'Choose an option below ↓' : 'Tap to reply'}</span>
             </button>
           </div>
@@ -6910,7 +6884,7 @@ export function renderWindfaceDashboardHtml(): string {
                         <img src="\${escapeHtml(turn.imageUrl)}" alt="\${escapeHtml(turn.imageName || 'Shared Image')}" class="w-full max-h-56 object-contain" />
                         <div class="px-2.5 py-1 text-[11px] text-zinc-600 flex items-center justify-between gap-2 bg-white border-t border-zinc-100">
                           <span class="truncate">\${escapeHtml(turn.imageName || 'Shared Image')}</span>
-                          <span class="text-[#ff477e] font-semibold shrink-0">Fullscreen ↗</span>
+                          <span class="text-[#E60076] font-semibold shrink-0">Fullscreen ↗</span>
                         </div>
                       </div>\`
                     : ''
@@ -7117,11 +7091,11 @@ export function renderWindfaceDashboardHtml(): string {
               class="group inline-flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200/90 shadow-2xs text-xs sm:text-sm font-medium text-zinc-800 hover:text-zinc-950 transition-all cursor-pointer text-left max-w-full"
             >
               <div class="flex items-center gap-2 min-w-0">
-                <span class="w-2 h-2 rounded-full bg-[#ff477e] animate-pulse shrink-0"></span>
+                <span class="w-2 h-2 rounded-full bg-[#E60076] animate-pulse shrink-0"></span>
                 <span class="truncate max-w-[260px] sm:max-w-md font-semibold text-zinc-900">\${escapeHtml(currentActiveStep)}</span>
                 <span class="text-zinc-400 text-xs tabular-nums shrink-0">(\${combinedLiveSteps.length})</span>
               </div>
-              <span class="text-[11px] font-semibold text-[#ff477e] shrink-0">View →</span>
+              <span class="text-[11px] font-semibold text-[#E60076] shrink-0">View →</span>
             </button>
             \${renderTurnImagesGrid(livePendingImages)}
           </div>
@@ -7169,7 +7143,7 @@ export function renderWindfaceDashboardHtml(): string {
                 <img src="\${ev.imageDataUrl}" alt="Screenshot" class="max-h-72 sm:max-h-80 w-auto object-contain bg-zinc-50 block" />
                 <div class="px-3 py-1.5 bg-white border-t border-zinc-100 flex items-center justify-between gap-3 text-[11px] text-zinc-600">
                   <span class="truncate font-medium">\${escapeHtml(cleanCap || 'Browser Screenshot')}</span>
-                  <span class="font-semibold text-[#ff477e] group-hover:underline shrink-0">Click for Fullscreen ↗</span>
+                  <span class="font-semibold text-[#E60076] group-hover:underline shrink-0">Click for Fullscreen ↗</span>
                 </div>
               </div>
             </div>
@@ -7350,12 +7324,12 @@ export function renderWindfaceDashboardHtml(): string {
       if (badge) {
         badge.textContent = active ? 'ON' : 'OFF';
         badge.className = active
-          ? 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-pink-100 text-[#ff477e] uppercase tracking-wider'
+          ? 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-pink-100 text-[#E60076] uppercase tracking-wider'
           : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-zinc-100 text-zinc-500 uppercase tracking-wider';
       }
       if (track) {
         track.className = active
-          ? 'w-8 h-[18px] rounded-full bg-[#ff477e] flex items-center p-0.5 transition-colors shrink-0'
+          ? 'w-8 h-[18px] rounded-full bg-[#E60076] flex items-center p-0.5 transition-colors shrink-0'
           : 'w-8 h-[18px] rounded-full bg-zinc-200 flex items-center p-0.5 transition-colors shrink-0';
       }
       if (thumb) {
@@ -7365,7 +7339,7 @@ export function renderWindfaceDashboardHtml(): string {
       }
       if (iconWrap) {
         iconWrap.className = active
-          ? 'w-7 h-7 rounded-lg bg-pink-50 text-[#ff477e] border border-pink-200/80 flex items-center justify-center shrink-0 transition-colors'
+          ? 'w-7 h-7 rounded-lg bg-pink-50 text-[#E60076] border border-pink-200/80 flex items-center justify-center shrink-0 transition-colors'
           : 'w-7 h-7 rounded-lg bg-zinc-100 text-zinc-500 border border-zinc-200/60 flex items-center justify-center shrink-0 transition-colors';
       }
       if (typeof syncProfileModalPreferencesUI === 'function') syncProfileModalPreferencesUI();
@@ -7467,8 +7441,8 @@ export function renderWindfaceDashboardHtml(): string {
           voiceBtn.className = 'w-9 h-9 rounded-full bg-red-500 hover:bg-red-600 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer shadow-md shrink-0 select-none animate-pulse';
           if (voiceIcon) voiceIcon.className = 'w-4 h-4 text-white pointer-events-none';
         } else if (active) {
-          voiceBtn.className = 'w-9 h-9 rounded-full bg-pink-100 hover:bg-pink-200 active:scale-95 text-[#ff477e] flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0 select-none border border-pink-200/80';
-          if (voiceIcon) voiceIcon.className = 'w-4 h-4 text-[#ff477e] pointer-events-none';
+          voiceBtn.className = 'w-9 h-9 rounded-full bg-[#FCE7F3] hover:bg-[#F9C2DE] active:scale-95 text-[#E60076] flex items-center justify-center transition-all cursor-pointer shadow-2xs shrink-0 select-none border border-[#F9A8D4]/70';
+          if (voiceIcon) voiceIcon.className = 'w-4 h-4 text-[#E60076] pointer-events-none';
         } else {
           voiceBtn.className = 'w-9 h-9 rounded-full bg-transparent hover:bg-zinc-100 active:bg-zinc-200 text-zinc-700 hover:text-zinc-950 flex items-center justify-center transition-all cursor-pointer shrink-0 select-none';
           if (voiceIcon) voiceIcon.className = 'w-4 h-4 text-zinc-700 transition-colors pointer-events-none';
@@ -9000,6 +8974,93 @@ export function renderWindfaceDashboardHtml(): string {
       },
     ];
 
+    const CONSUMER_APP_ICON_MAP = {
+      'swiggy': { url: 'https://cdn.simpleicons.org/swiggy/FC8019', fit: 'contain' },
+      'zomato': { url: 'https://cdn.simpleicons.org/zomato/E23744', fit: 'contain' },
+      'blinkit': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/49/b7/58/49b7587e-2457-2a8e-f18c-6a5bcb9add04/AppIcon-0-0-1x_U007ephone-0-1-0-sRGB-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'zepto': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/cb/c9/54/cbc95491-10f3-6171-be37-78d4a33aca86/Default-0-0-1x_U007emarketing-0-7-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'bigbasket': { url: 'https://cdn.simpleicons.org/bigbasket/84C225', fit: 'contain' },
+      'dominos-india': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://dominos.co.in&size=128', fit: 'contain' },
+      'eatsure': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cd/20/31/cd2031e8-1976-942c-34ce-f4e81a4b1755/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'irctc': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/96/12/c4/9612c4a9-594c-492a-8e3d-2293ecba31c0/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'makemytrip': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://makemytrip.com&size=128', fit: 'contain' },
+      'goibibo': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://goibibo.com&size=128', fit: 'contain' },
+      'confirmtkt': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://confirmtkt.com&size=128', fit: 'contain' },
+      'redbus': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/83/4c/1c/834c1c7a-3a91-034c-a8d4-5af280822dd6/AppIconiOS26-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'indigo': { url: 'https://cdn.simpleicons.org/indigo/001B94', fit: 'contain' },
+      'ixigo': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://ixigo.com&size=128', fit: 'contain' },
+      'airindia': { url: 'https://cdn.simpleicons.org/airindia/DA0E29', fit: 'contain' },
+      'digilocker': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/46/46/85/464685c2-ba05-446f-1383-296e55f6a814/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'incometax': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/0d/d8/0f/0dd80f42-0be9-12ef-bc62-ae1fdf322442/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'parivahan': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/94/f7/64/94f764dd-9562-dfaa-6d52-cba1287a6e3a/AppIcon-0-0-1x_U007emarketing-0-8-0-sRGB-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'epfo': { url: 'https://upload.wikimedia.org/wikipedia/en/5/54/EPFO_official_logo.gif', fit: 'contain' },
+      'umang': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/92/11/d1/9211d161-a827-a8a5-ebda-67e08ea70609/AppIcon-0-0-1x_U007emarketing-0-8-0-sRGB-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'myaadhaar': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/be/95/49/be9549c0-1716-aae1-c232-2d6459bfe7ba/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'paytm': { url: 'https://cdn.simpleicons.org/paytm/00BAF2', fit: 'contain' },
+      'phonepe': { url: 'https://cdn.simpleicons.org/phonepe/5F259F', fit: 'contain' },
+      'cred': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/a7/b3/f1/a7b3f1ed-bc9e-8c0c-d714-fc6a43c72ca2/AppIcon-0-0-1x_U007emarketing-0-11-0-sRGB-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'zerodha': { url: 'https://cdn.simpleicons.org/zerodha/387ED1', fit: 'contain' },
+      'groww': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d6/9e/50/d69e5032-7295-0087-922a-467f8ec44e8f/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'policybazaar': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/af/15/46/af1546ff-c161-8d75-e478-2450598fab78/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'hdfc': { url: 'https://cdn.simpleicons.org/hdfcbank/004C8F', fit: 'contain' },
+      'amazon-in': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/df/f0/dc/dff0dc57-57f9-c83e-9a0e-3bfcfcd80c05/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'flipkart': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ba/85/65/ba856547-a003-1403-defb-3b3dbf329769/AppIcon-fk-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'myntra': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/d1/71/0d/d1710d5e-a5d9-90d3-b5bd-ec8d67e08896/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'nykaa': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/28/af/87/28af874f-3334-2062-6c09-51ef69679523/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'meesho': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/83/f0/79/83f07984-cf70-7a0c-0298-88a50e396f46/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'ajio': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/12/18/b8/1218b8b4-87fe-b5be-6bb4-b0a7dbd048be/AppIcon-0-0-1x_U007emarketing-0-10-0-sRGB-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'urbancompany': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/f2/5c/ef/f25cef07-f44f-922a-6f2e-62a4447228a5/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'jiohotstar': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/3a/b0/d2/3ab0d218-cc4c-87c3-3a25-30b29d39e538/AppIcon-IN-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'bookmyshow': { url: 'https://cdn.simpleicons.org/bookmyshow/C4242B', fit: 'contain' },
+      'netflix': { url: 'https://cdn.simpleicons.org/netflix/E50914', fit: 'contain' },
+      'spotify': { url: 'https://cdn.simpleicons.org/spotify/1DB954', fit: 'contain' },
+      'sonyliv': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://sonyliv.com&size=128', fit: 'contain' },
+      'zee5': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/3a/b3/16/3ab316c1-efc4-0c6d-2f30-8034c27d4278/AppIcon-0-0-1x_U007emarketing-0-11-0-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'apollo247': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://apollo247.com&size=128', fit: 'contain' },
+      'tata1mg': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/ee/eb/ad/eeebad0b-c8e8-320b-2ec1-cfb3c27fc164/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'pharmeasy': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/8f/3c/ca/8f3ccabd-3cb0-17d0-e72f-fa8991d59f77/AppIcon-0-0-1x_U007emarketing-0-5-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'practo': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/22/ff/39/22ff390a-6611-b608-4b0d-087517ab1139/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'uber': { url: 'https://cdn.simpleicons.org/uber/000000', fit: 'contain' },
+      'ola': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/48/c5/b1/48c5b11b-7203-85cc-2721-07a2872c9b8f/AppIcon-0-0-1x_U007emarketing-0-5-0-sRGB-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'rapido': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://rapido.bike&size=128', fit: 'contain' },
+      'airtel': { url: 'https://cdn.simpleicons.org/airtel/E40000', fit: 'contain' },
+      'myjio': { url: 'https://cdn.simpleicons.org/jio/0A2885', fit: 'contain' },
+      'whatsapp-web': { url: 'https://cdn.simpleicons.org/whatsapp/25D366', fit: 'contain' },
+      'youtube': { url: 'https://cdn.simpleicons.org/youtube/FF0000', fit: 'contain' },
+      'linkedin': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/f1/bb/91/f1bb91ff-6346-da9f-d7a3-b8eb4d0fd110/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'x-twitter': { url: 'https://cdn.simpleicons.org/x/000000', fit: 'contain' },
+    };
+
+    CONSUMER_APPS_CATALOG.forEach((app) => {
+      const iconMeta = CONSUMER_APP_ICON_MAP[app.id];
+      const fallbackDom = app.iconDomain || app.domain;
+      app.fallbackIconUrl = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(fallbackDom) + '&sz=128';
+      if (iconMeta && iconMeta.url) {
+        app.iconUrl = iconMeta.url;
+        app.iconFit = iconMeta.fit || 'contain';
+      } else {
+        app.iconUrl = 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://' + encodeURIComponent(fallbackDom) + '&size=128';
+        app.iconFit = 'contain';
+      }
+    });
+
+    function findConsumerAppByHost(rawHost) {
+      const host = normalizeHostForMatch(rawHost);
+      if (!host) return null;
+      for (const app of CONSUMER_APPS_CATALOG) {
+        const targets = [app.domain]
+          .concat(Array.isArray(app.aliasDomains) ? app.aliasDomains : [])
+          .map(normalizeHostForMatch)
+          .filter(Boolean);
+        for (const t of targets) {
+          if (host === t || host.endsWith('.' + t) || t.endsWith('.' + host)) {
+            return app;
+          }
+        }
+      }
+      return null;
+    }
+
     function normalizeHostForMatch(raw) {
       return String(raw || '')
         .trim()
@@ -9340,8 +9401,13 @@ export function renderWindfaceDashboardHtml(): string {
         .map(({ app, loginRecord, isSignedIn, isSavedOnly }) => {
           const jsId = app.id.replace(/'/g, "\\\\'");
           const jsDomain = (loginRecord?.domain || app.domain).replace(/'/g, "\\\\'");
-          const faviconUrl =
-            'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(app.iconDomain || app.domain) + '&sz=128';
+          const primaryIconUrl =
+            app.iconUrl ||
+            ('https://www.google.com/s2/favicons?domain=' + encodeURIComponent(app.iconDomain || app.domain) + '&sz=128');
+          const fallbackIconUrl =
+            app.fallbackIconUrl ||
+            ('https://www.google.com/s2/favicons?domain=' + encodeURIComponent(app.iconDomain || app.domain) + '&sz=128');
+          const isFullBleedIcon = app.iconFit === 'cover';
           const initials = app.name.slice(0, 2).toUpperCase();
           const isLaunching = connectingConsumerAppId === app.id;
 
@@ -9352,16 +9418,16 @@ export function renderWindfaceDashboardHtml(): string {
               <div class="flex items-start justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0 flex-1">
                   <div
-                    class="w-11 h-11 rounded-[12px] border border-zinc-200/75 flex items-center justify-center shrink-0 overflow-hidden p-2"
-                    style="background-color: \${app.brandBg};"
+                    class="w-11 h-11 rounded-[12px] border border-zinc-200/80 flex items-center justify-center shrink-0 overflow-hidden \${isFullBleedIcon ? 'p-0 bg-white' : 'p-2'}"
+                    \${isFullBleedIcon ? '' : \`style="background-color: \${app.brandBg};"\`}
                   >
                     <img
-                      src="\${escapeHtml(faviconUrl)}"
+                      src="\${escapeHtml(primaryIconUrl)}"
                       alt="\${escapeHtml(app.name)}"
                       referrerpolicy="no-referrer"
                       loading="lazy"
-                      class="w-6 h-6 object-contain rounded-xs"
-                      onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');"
+                      class="\${isFullBleedIcon ? 'w-full h-full object-cover' : 'w-6 h-6 object-contain rounded-xs'}"
+                      onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.className='w-6 h-6 object-contain rounded-xs';this.src='\${escapeHtml(fallbackIconUrl)}';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
                     />
                     <span class="hidden text-xs font-bold" style="color: \${app.brandText};">\${escapeHtml(initials)}</span>
                   </div>
@@ -9895,8 +9961,14 @@ export function renderWindfaceDashboardHtml(): string {
             item.phone ||
             (isLoggedIn ? item.accountHint || 'Active browser session' : 'No saved account');
 
+          const matchedCatalogApp = findConsumerAppByHost(domain);
           const faviconUrl =
-            'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(domain) + '&sz=128';
+            matchedCatalogApp?.iconUrl ||
+            ('https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://' + encodeURIComponent(domain) + '&size=128');
+          const fallbackFaviconUrl =
+            matchedCatalogApp?.fallbackIconUrl ||
+            ('https://www.google.com/s2/favicons?domain=' + encodeURIComponent(domain) + '&sz=128');
+          const isFullBleedLoginIcon = matchedCatalogApp?.iconFit === 'cover';
           const initial = String(item.siteName || domain || 'W').trim().charAt(0).toUpperCase();
 
           let statusHtml = '';
@@ -10010,14 +10082,14 @@ export function renderWindfaceDashboardHtml(): string {
                 class="flex items-center justify-between gap-3 cursor-pointer select-none"
               >
                 <div class="flex items-center gap-3.5 min-w-0 flex-1">
-                  <div class="w-10 h-10 rounded-full bg-white border border-zinc-200/80 flex items-center justify-center shrink-0 overflow-hidden p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <div class="w-10 h-10 rounded-full bg-white border border-zinc-200/80 flex items-center justify-center shrink-0 overflow-hidden \${isFullBleedLoginIcon ? 'p-0' : 'p-1.5'} shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
                     <img
                       src="\${escapeHtml(faviconUrl)}"
                       alt="\${escapeHtml(item.siteName || domain)}"
                       referrerpolicy="no-referrer"
                       loading="lazy"
-                      class="w-6 h-6 object-contain rounded-sm"
-                      onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');"
+                      class="\${isFullBleedLoginIcon ? 'w-full h-full object-cover' : 'w-6 h-6 object-contain rounded-sm'}"
+                      onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.className='w-6 h-6 object-contain rounded-sm';this.src='\${escapeHtml(fallbackFaviconUrl)}';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
                     />
                     <span class="hidden text-xs font-bold text-zinc-700">\${escapeHtml(initial)}</span>
                   </div>
@@ -10430,7 +10502,7 @@ export function renderWindfaceDashboardHtml(): string {
                 class="w-7 h-7 sm:w-9 sm:h-9 object-contain"
                         onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='\${escapeHtml(fallbackIcon)}';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
                       />
-                      <span class="hidden text-xs font-bold text-[#ff477e]">\${escapeHtml(initials)}</span>
+                      <span class="hidden text-xs font-bold text-[#E60076]">\${escapeHtml(initials)}</span>
                     </div>
                     <div class="min-w-0 flex-1 pt-0.5">
                       <h3 class="text-sm sm:text-base font-bold text-zinc-900 truncate leading-snug group-hover:text-zinc-950 transition-colors">\${escapeHtml(item.name)}</h3>
@@ -10521,49 +10593,49 @@ export function renderWindfaceDashboardHtml(): string {
 
       if (state.stage === 'loading') {
         bodySectionHtml = \`
-          <div class="p-8 rounded-2xl bg-zinc-50/80 border border-zinc-200/80 flex flex-col items-center justify-center text-center space-y-3">
-            <div class="w-12 h-12 rounded-2xl bg-white border border-zinc-200/80 shadow-2xs flex items-center justify-center">
-              <svg class="w-6 h-6 text-[#ff477e] animate-spin" viewBox="0 0 24 24" fill="none">
+          <div class="p-7 rounded-2xl bg-zinc-50/80 border border-zinc-200/80 flex flex-col items-center justify-center text-center space-y-3">
+            <div class="w-11 h-11 rounded-2xl bg-white border border-zinc-200/80 shadow-2xs flex items-center justify-center">
+              <svg class="w-5 h-5 text-[#E60076] animate-spin" viewBox="0 0 24 24" fill="none">
                 <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.5"></circle>
                 <path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
               </svg>
             </div>
             <div class="space-y-1">
-              <div class="text-sm font-bold text-zinc-900">Generating Secure Connection Link...</div>
+              <div class="text-[13.5px] font-semibold text-zinc-950">Generating secure connection link...</div>
               <p class="text-xs text-zinc-500">Requesting authentication session for \${escapeHtml(item.name)}.</p>
             </div>
           </div>
         \`;
       } else if (state.stage === 'error') {
         bodySectionHtml = \`
-          <div class="p-5 rounded-2xl bg-red-50/80 border border-red-200/80 text-xs text-red-700 space-y-3">
-            <div class="flex items-center gap-2 font-bold text-red-900 text-sm">
+          <div class="p-4 rounded-2xl bg-red-50/80 border border-red-200/80 text-xs text-red-700 space-y-3">
+            <div class="flex items-center gap-2 font-semibold text-red-900 text-[13.5px]">
               <svg class="w-4 h-4 text-red-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="10"></circle>
                 <line x1="12" y1="8" x2="12" y2="12"></line>
                 <line x1="12" y1="16" x2="12.01" y2="16"></line>
               </svg>
-              <span>Could not generate Auth Link</span>
+              <span>Could not generate auth link</span>
             </div>
             <p class="leading-relaxed text-red-700">\${escapeHtml(state.error || 'Unknown error occurred while contacting auth provider.')}</p>
             <button
               type="button"
               onclick="launchComposioPopupOAuth('\${escapeHtml(item.id)}', true)"
-              class="px-4 py-2 text-xs font-semibold glass-btn-primary text-white rounded-xl cursor-pointer"
+              class="h-8 px-4 rounded-full bg-zinc-950 hover:bg-zinc-800 text-xs font-semibold text-white transition-colors cursor-pointer"
             >
-              Retry Connection
+              Retry connection
             </button>
           </div>
         \`;
       } else if (state.stage === 'ready') {
         bodySectionHtml = \`
-          <div class="p-5 sm:p-7 rounded-[24px] bg-white border border-zinc-200/80 space-y-5 shadow-2xs">
+          <div class="p-4 rounded-2xl bg-white border border-zinc-200/85 space-y-3.5">
             <div class="flex items-center gap-2">
-              <span class="w-5 h-5 rounded-full bg-zinc-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0">1</span>
-              <h3 class="text-base font-bold text-zinc-950 tracking-tight">Authorize Access</h3>
+              <span class="w-5 h-5 rounded-full bg-zinc-950 text-white text-[10.5px] font-bold flex items-center justify-center shrink-0">1</span>
+              <h3 class="text-[13.5px] font-semibold text-zinc-950 tracking-[-0.01em]">Authorize access</h3>
             </div>
-            <p class="text-[15px] sm:text-[17px] text-zinc-600 leading-[1.55]">
-              Click below to open the official authorization page for <strong>\${escapeHtml(item.name)}</strong> in a new tab.
+            <p class="text-xs text-zinc-500 leading-relaxed">
+              Open the official authorization page for <strong class="font-semibold text-zinc-800">\${escapeHtml(item.name)}</strong> in a new tab.
               \${item.authMode === 'API_KEY' ? 'Enter your API key or credentials on the secure page.' : 'Sign in and approve access with your provider.'}
             </p>
 
@@ -10572,56 +10644,60 @@ export function renderWindfaceDashboardHtml(): string {
               target="_blank"
               rel="noopener noreferrer"
               onclick="onComposioAuthLinkClicked('\${escapeHtml(item.id)}')"
-              class="w-full min-h-12 py-3.5 px-4 rounded-xl glass-btn-primary text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 text-center shadow-sm cursor-pointer hover:shadow transition-all"
+              class="w-full h-10 px-4 rounded-full bg-zinc-950 hover:bg-zinc-800 active:scale-[0.99] text-white font-semibold text-[13px] flex items-center justify-center gap-2 text-center shadow-2xs cursor-pointer transition-all"
             >
               <span>Authorize \${escapeHtml(item.name)}</span>
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
                 <polyline points="15 3 21 3 21 9"></polyline>
                 <line x1="10" y1="14" x2="21" y2="3"></line>
               </svg>
             </a>
 
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1">
+            <div class="flex items-center gap-2">
               <input
                 type="text"
                 readonly
                 value="\${escapeHtml(state.authUrl)}"
-                class="flex-1 min-w-0 px-3 py-1.5 text-[11px] font-mono bg-white text-zinc-600 border border-zinc-200 rounded-lg focus:outline-none tabular-nums"
+                class="flex-1 min-w-0 h-9 px-3 text-[11px] font-mono bg-zinc-50 text-zinc-500 border border-zinc-200/80 rounded-xl focus:outline-none tabular-nums truncate"
               />
               <button
                 type="button"
                 onclick="copyComposioAuthLink('\${escapeHtml(state.authUrl)}')"
-                class="px-3 py-1.5 text-xs font-semibold glass-btn text-zinc-700 hover:text-zinc-900 rounded-lg shrink-0 cursor-pointer"
+                class="h-9 px-3.5 rounded-full bg-white hover:bg-zinc-50 border border-zinc-200/90 text-xs font-semibold text-zinc-700 hover:text-zinc-950 transition-colors shrink-0 cursor-pointer"
               >
-                Copy Link
+                Copy link
               </button>
             </div>
           </div>
 
-          <div class="p-5 sm:p-6 rounded-[24px] bg-white border border-zinc-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-8 h-8 rounded-xl bg-[#ff477e]/10 border border-[#ff477e]/20 flex items-center justify-center shrink-0">
-                <span class="w-2.5 h-2.5 rounded-full bg-[#ff477e] animate-pulse"></span>
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="w-4 h-4 rounded-full bg-zinc-200 text-zinc-700 text-[9px] font-bold flex items-center justify-center shrink-0">2</span>
-                  <div class="text-xs font-bold text-zinc-900">Auto-Detecting Connection</div>
+          <div class="p-4 rounded-2xl bg-zinc-50/80 border border-zinc-200/80 space-y-3">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <span class="w-5 h-5 mt-0.5 rounded-full bg-[#FCE7F3] border border-[#E60076]/25 text-[#BE185D] text-[10.5px] font-bold flex items-center justify-center shrink-0">2</span>
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-[13.5px] font-semibold text-zinc-950 leading-snug">Waiting for authorization</span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#FCE7F3] text-[#BE185D] text-[10.5px] font-semibold leading-none">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#E60076] animate-pulse"></span>
+                    <span>Auto-detect</span>
+                  </span>
                 </div>
-                <div id="oauth-modal-poll-status" class="text-[11px] text-zinc-500 truncate mt-0.5">
-                  \${escapeHtml(state.statusText || 'Waiting for authorization to complete...')}
-                </div>
+                <p id="oauth-modal-poll-status" class="text-xs text-zinc-500 leading-relaxed">
+                  \${escapeHtml(state.statusText || 'Complete sign-in in the new tab — we will connect automatically.')}
+                </p>
               </div>
             </div>
-            <button
-              type="button"
-              id="btn-verify-composio-now"
-              onclick="verifyComposioConnectionNow('\${escapeHtml(item.id)}', false)"
-              class="px-5 py-3 text-sm font-semibold glass-btn text-zinc-800 hover:text-zinc-900 rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Verify Connection Now
-            </button>
+            <div class="flex items-center justify-between gap-3 pt-2.5 border-t border-zinc-200/70">
+              <span class="text-[11px] text-zinc-400">Already finished signing in?</span>
+              <button
+                type="button"
+                id="btn-verify-composio-now"
+                onclick="verifyComposioConnectionNow('\${escapeHtml(item.id)}', false)"
+                class="h-8 px-3.5 rounded-full bg-white hover:bg-zinc-100 active:scale-[0.98] border border-zinc-200/90 text-xs font-semibold text-zinc-800 hover:text-zinc-950 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs transition-all"
+              >
+                Verify now
+              </button>
+            </div>
           </div>
         \`;
       }
@@ -10630,17 +10706,17 @@ export function renderWindfaceDashboardHtml(): string {
       let scopesHtml = '';
       if (scopesList.length > 0) {
         const badges = scopesList
-          .map((s) => '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono bg-white border border-zinc-200 text-zinc-700 shadow-2xs">' + escapeHtml(s) + '</span>')
+          .map((s) => '<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-mono bg-white border border-zinc-200/85 text-zinc-600">' + escapeHtml(s) + '</span>')
           .join('');
         scopesHtml = \`
-          <div class="p-5 sm:p-6 rounded-[24px] bg-zinc-50/50 border border-zinc-200/80 text-sm space-y-3">
-            <div class="flex items-center gap-1.5 text-zinc-700 font-semibold text-[11px]">
-              <svg class="w-3.5 h-3.5 text-zinc-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <div class="p-3.5 rounded-2xl bg-zinc-50/70 border border-zinc-200/75 space-y-2">
+            <div class="flex items-center gap-1.5 text-zinc-600 font-semibold text-[11px]">
+              <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
-              <span>Requested Permissions &amp; Scopes</span>
+              <span>Requested permissions</span>
             </div>
-            <div class="flex flex-wrap gap-1.5 pt-0.5 max-h-24 overflow-y-auto">
+            <div class="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
               \${badges}
             </div>
           </div>
@@ -10648,20 +10724,20 @@ export function renderWindfaceDashboardHtml(): string {
       }
 
       container.innerHTML = \`
-        <div class="flex items-start justify-between gap-5 border-b border-zinc-200/80 pb-6">
-          <div class="flex items-center gap-4 min-w-0">
-            <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-[20px] sm:rounded-[24px] bg-zinc-50 border border-zinc-200/90 shadow-2xs flex items-center justify-center p-3.5 sm:p-4 shrink-0">
+        <div class="flex items-center justify-between gap-3.5 border-b border-zinc-100 pb-4">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex items-center justify-center p-2.5 shrink-0">
               <img
                 src="\${escapeHtml(primaryIcon)}"
                 alt="\${escapeHtml(item.name)}"
-                class="w-6 h-6 object-contain"
+                class="w-7 h-7 object-contain"
                 onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='\${escapeHtml(fallbackIcon)}';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
               />
-              <span class="hidden text-xs font-bold text-[#ff477e]">\${escapeHtml(initials)}</span>
+              <span class="hidden text-xs font-bold text-[#E60076]">\${escapeHtml(initials)}</span>
             </div>
             <div class="min-w-0">
-              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-zinc-100 text-zinc-600 uppercase tracking-wider">\${escapeHtml(item.category)}</span>
-              <h2 class="text-xl sm:text-3xl font-bold text-zinc-950 tracking-tight truncate mt-1">Connect \${escapeHtml(item.name)}</h2>
+              <h2 class="text-[16px] font-semibold text-zinc-950 tracking-[-0.015em] truncate">Connect \${escapeHtml(item.name)}</h2>
+              <p class="text-xs text-zinc-500 truncate mt-0.5">\${escapeHtml(item.category)} · \${item.authMode === 'API_KEY' ? 'API credentials' : 'OAuth 2.0'}</p>
             </div>
           </div>
           <button type="button" onclick="closeOAuthModal()" aria-label="Close dialog" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors shrink-0 cursor-pointer">
@@ -10672,7 +10748,7 @@ export function renderWindfaceDashboardHtml(): string {
           </button>
         </div>
 
-        <p class="text-[15px] sm:text-[18px] text-zinc-600 leading-[1.6] font-normal">\${escapeHtml(item.description)}</p>
+        <p class="text-[13px] text-zinc-600 leading-relaxed">\${escapeHtml(item.description)}</p>
 
         \${scopesHtml}
 
@@ -10842,7 +10918,7 @@ export function renderWindfaceDashboardHtml(): string {
             class="w-5 h-5 object-contain"
             onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='\${escapeHtml(fallbackIcon)}';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
           />
-          <span class="hidden text-xs font-bold text-[#ff477e]">\${escapeHtml(initials)}</span>
+          <span class="hidden text-xs font-bold text-[#E60076]">\${escapeHtml(initials)}</span>
         \`;
       }
 
@@ -10906,13 +10982,13 @@ export function renderWindfaceDashboardHtml(): string {
               onclick="selectDrawerAction(\${i})"
               class="p-3.5 rounded-xl border transition-all cursor-pointer \${
                 isSelected
-                  ? 'border-[#ff477e] bg-[#ff477e]/5'
+                  ? 'border-[#E60076]/50 bg-[#FDF2F8]'
                   : 'border-zinc-200/80 bg-zinc-50/60 hover:bg-zinc-100/70'
               }"
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold text-zinc-900">\${escapeHtml(a.name)}</span>
-                <code class="text-[11px] font-mono text-[#ff477e] tabular-nums">\${escapeHtml(a.slug)}</code>
+                <code class="text-[11px] font-mono text-[#BE185D] tabular-nums">\${escapeHtml(a.slug)}</code>
               </div>
               <p class="text-xs text-zinc-600 mt-1">\${escapeHtml(a.description)}</p>
               <div class="text-[11px] text-zinc-400 mt-1.5 font-mono">
@@ -11372,6 +11448,8 @@ export function renderWindfaceDashboardHtml(): string {
           const candidates = [cleanName, cleanId, baseDom].filter((c) => c && c.length >= 2 && c !== 'vi' && c !== 'x');
           if (candidates.some((kw) => matchesWholeKeyword(src, kw))) {
             return {
+              iconUrl: app.iconUrl || '',
+              fallbackIconUrl: app.fallbackIconUrl || '',
               domain: app.iconDomain || app.domain,
               name: app.name,
               brandBg: app.brandBg || '',
@@ -11676,7 +11754,7 @@ export function renderWindfaceDashboardHtml(): string {
         };
       }
       return {
-        bgClass: 'bg-[#FDF2F8] text-[#ff477e]',
+        bgClass: 'bg-[#FDF2F8] text-[#E60076]',
         svgHtml: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
       };
     }
@@ -12012,24 +12090,24 @@ export function renderWindfaceDashboardHtml(): string {
           '<!-- Top Digital Display + AM/PM Switcher -->' +
           '<div class="w-full flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-zinc-100">' +
             '<div class="flex items-center gap-1.5">' +
-              '<button type="button" onclick="setAnalogClockDialMode(&apos;' + prefix + '&apos;, &apos;hour&apos;)" class="px-3 py-1.5 rounded-xl font-mono text-xl font-bold transition-all cursor-pointer ' + (isHourMode ? 'bg-[#ff477e] text-white shadow-xs' : 'bg-zinc-100 text-zinc-800 hover:bg-zinc-200') + '" title="Click to set Hour on clock dial">' + hStr + '</button>' +
+              '<button type="button" onclick="setAnalogClockDialMode(&apos;' + prefix + '&apos;, &apos;hour&apos;)" class="px-3 py-1.5 rounded-xl font-mono text-xl font-bold transition-all cursor-pointer ' + (isHourMode ? 'bg-[#E60076] text-white shadow-xs' : 'bg-zinc-100 text-zinc-800 hover:bg-zinc-200') + '" title="Click to set Hour on clock dial">' + hStr + '</button>' +
               '<span class="font-mono text-xl font-bold text-zinc-400">:</span>' +
-              '<button type="button" onclick="setAnalogClockDialMode(&apos;' + prefix + '&apos;, &apos;minute&apos;)" class="px-3 py-1.5 rounded-xl font-mono text-xl font-bold transition-all cursor-pointer ' + (!isHourMode ? 'bg-[#ff477e] text-white shadow-xs' : 'bg-zinc-100 text-zinc-800 hover:bg-zinc-200') + '" title="Click to set Minute on clock dial">' + mStr + '</button>' +
+              '<button type="button" onclick="setAnalogClockDialMode(&apos;' + prefix + '&apos;, &apos;minute&apos;)" class="px-3 py-1.5 rounded-xl font-mono text-xl font-bold transition-all cursor-pointer ' + (!isHourMode ? 'bg-[#E60076] text-white shadow-xs' : 'bg-zinc-100 text-zinc-800 hover:bg-zinc-200') + '" title="Click to set Minute on clock dial">' + mStr + '</button>' +
               '<div class="flex flex-col gap-0.5 ml-1">' +
                 '<button type="button" onclick="stepAnalogClockMinute(&apos;' + prefix + '&apos;, 1)" class="px-1.5 py-0.5 rounded bg-zinc-100 hover:bg-zinc-200 text-[10px] font-mono font-bold text-zinc-700 leading-none cursor-pointer" title="+1 Minute">+1m</button>' +
                 '<button type="button" onclick="stepAnalogClockMinute(&apos;' + prefix + '&apos;, -1)" class="px-1.5 py-0.5 rounded bg-zinc-100 hover:bg-zinc-200 text-[10px] font-mono font-bold text-zinc-700 leading-none cursor-pointer" title="-1 Minute">-1m</button>' +
               '</div>' +
             '</div>' +
             '<div class="inline-flex rounded-xl p-1 bg-zinc-100 border border-zinc-200/80">' +
-              '<button type="button" onclick="setAnalogClockDirectValue(&apos;' + prefix + '&apos;, &apos;period&apos;, &apos;AM&apos;)" class="px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ' + (st.period === 'AM' ? 'bg-[#ff477e] text-white shadow-2xs' : 'text-zinc-600 hover:text-zinc-900') + '">AM</button>' +
-              '<button type="button" onclick="setAnalogClockDirectValue(&apos;' + prefix + '&apos;, &apos;period&apos;, &apos;PM&apos;)" class="px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ' + (st.period === 'PM' ? 'bg-[#ff477e] text-white shadow-2xs' : 'text-zinc-600 hover:text-zinc-900') + '">PM</button>' +
+              '<button type="button" onclick="setAnalogClockDirectValue(&apos;' + prefix + '&apos;, &apos;period&apos;, &apos;AM&apos;)" class="px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ' + (st.period === 'AM' ? 'bg-[#E60076] text-white shadow-2xs' : 'text-zinc-600 hover:text-zinc-900') + '">AM</button>' +
+              '<button type="button" onclick="setAnalogClockDirectValue(&apos;' + prefix + '&apos;, &apos;period&apos;, &apos;PM&apos;)" class="px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ' + (st.period === 'PM' ? 'bg-[#E60076] text-white shadow-2xs' : 'text-zinc-600 hover:text-zinc-900') + '">PM</button>' +
             '</div>' +
           '</div>' +
 
           '<!-- Mode Hint Pill -->' +
           '<div class="flex items-center justify-between w-full text-[11px] text-zinc-500 px-1">' +
             '<span>' + (isHourMode ? '1. Drag or tap clock hand to pick <strong>Hour (1–12)</strong>' : '2. Drag or tap clock hand to pick <strong>any Minute (00–59)</strong>') + '</span>' +
-            '<button type="button" onclick="setAnalogClockDialMode(&apos;' + prefix + '&apos;, &apos;' + (isHourMode ? 'minute' : 'hour') + '&apos;)" class="text-[#ff477e] font-semibold hover:underline cursor-pointer">' + (isHourMode ? 'Switch to Minutes →' : '← Switch to Hours') + '</button>' +
+            '<button type="button" onclick="setAnalogClockDialMode(&apos;' + prefix + '&apos;, &apos;' + (isHourMode ? 'minute' : 'hour') + '&apos;)" class="text-[#E60076] font-semibold hover:underline cursor-pointer">' + (isHourMode ? 'Switch to Minutes →' : '← Switch to Hours') + '</button>' +
           '</div>' +
 
           '<!-- Interactive Circular Analog Clock Face -->' +
@@ -12041,11 +12119,11 @@ export function renderWindfaceDashboardHtml(): string {
               '<circle cx="110" cy="110" r="104" fill="#fafafa" stroke="#e4e4e7" stroke-width="1.5" />' +
               ticksSvg +
               '<!-- Clock Hand Line -->' +
-              '<line x1="110" y1="110" x2="' + tipX + '" y2="' + tipY + '" stroke="#ff477e" stroke-width="2.5" stroke-linecap="round" />' +
+              '<line x1="110" y1="110" x2="' + tipX + '" y2="' + tipY + '" stroke="#E60076" stroke-width="2.5" stroke-linecap="round" />' +
               '<!-- Clock Hand Selector Knob -->' +
-              '<circle cx="' + tipX + '" cy="' + tipY + '" r="16" fill="#ff477e" />' +
+              '<circle cx="' + tipX + '" cy="' + tipY + '" r="16" fill="#E60076" />' +
               '<!-- Center Pin -->' +
-              '<circle cx="110" cy="110" r="4.5" fill="#ff477e" />' +
+              '<circle cx="110" cy="110" r="4.5" fill="#E60076" />' +
               numbersSvg +
             '</svg>' +
           '</div>' +
@@ -12054,12 +12132,12 @@ export function renderWindfaceDashboardHtml(): string {
           '<div class="w-full flex items-center justify-between gap-2 pt-2 border-t border-zinc-100">' +
             '<div class="flex items-center gap-1.5 text-xs text-zinc-600">' +
               '<span>Exact time:</span>' +
-              '<input type="number" min="1" max="12" value="' + st.h12 + '" onchange="setAnalogClockDirectValue(&apos;' + prefix + '&apos;, &apos;hour&apos;, this.value)" class="w-12 px-1.5 py-1 text-center font-mono text-xs font-bold bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#ff477e]" />' +
+              '<input type="number" min="1" max="12" value="' + st.h12 + '" onchange="setAnalogClockDirectValue(&apos;' + prefix + '&apos;, &apos;hour&apos;, this.value)" class="w-12 px-1.5 py-1 text-center font-mono text-xs font-bold bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#E60076]" />' +
               '<span class="font-bold">:</span>' +
-              '<input type="number" min="0" max="59" value="' + mStr + '" onchange="setAnalogClockDirectValue(&apos;' + prefix + '&apos;, &apos;minute&apos;, this.value)" class="w-12 px-1.5 py-1 text-center font-mono text-xs font-bold bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#ff477e]" />' +
+              '<input type="number" min="0" max="59" value="' + mStr + '" onchange="setAnalogClockDirectValue(&apos;' + prefix + '&apos;, &apos;minute&apos;, this.value)" class="w-12 px-1.5 py-1 text-center font-mono text-xs font-bold bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#E60076]" />' +
               '<span class="font-mono font-semibold text-zinc-800">' + st.period + '</span>' +
             '</div>' +
-            '<button type="button" onclick="' + closeFn + '" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-[#ff477e] text-white hover:bg-[#e6396d] shadow-2xs cursor-pointer">Done</button>' +
+            '<button type="button" onclick="' + closeFn + '" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-[#E60076] text-white hover:bg-[#CC0069] shadow-2xs cursor-pointer">Done</button>' +
           '</div>' +
         '</div>';
     }
@@ -12190,7 +12268,7 @@ export function renderWindfaceDashboardHtml(): string {
         const iso = nudgeCalendarViewYear + '-' + String(nudgeCalendarViewMonth + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
         const isSel = iso === selectedIso;
         const cls = isSel
-          ? 'py-1.5 rounded-lg text-xs font-mono font-bold bg-[#ff477e] text-white shadow-2xs cursor-pointer'
+          ? 'py-1.5 rounded-lg text-xs font-mono font-bold bg-[#E60076] text-white shadow-2xs cursor-pointer'
           : 'py-1.5 rounded-lg text-xs font-mono font-medium bg-zinc-50 hover:bg-zinc-100 text-zinc-800 cursor-pointer';
         html += '<button type="button" data-iso="' + iso + '" onclick="selectNudgeCalendarIso(this.getAttribute(&quot;data-iso&quot;))" class="' + cls + '">' + day + '</button>';
       }
@@ -12484,7 +12562,7 @@ export function renderWindfaceDashboardHtml(): string {
                 const parsed = parse24HourTo12Parts(t24);
                 const isNext = idx === nextIdx;
                 const dotHtml = isNext
-                  ? '<span class="absolute -left-5 top-1 w-2.5 h-2.5 rounded-full bg-[#ff477e] ring-4 ring-[#ff477e]/20"></span>'
+                  ? '<span class="absolute -left-5 top-1 w-2.5 h-2.5 rounded-full bg-[#E60076] ring-4 ring-[#E60076]/20"></span>'
                   : '<span class="absolute -left-5 top-1 w-2.5 h-2.5 rounded-full bg-[#F4F4F5] border-2 border-zinc-300"></span>';
                 return \`
                   <div class="relative">
@@ -12559,7 +12637,7 @@ export function renderWindfaceDashboardHtml(): string {
                       <button
                         type="button"
                         onclick="switchTab('chat'); setTimeout(() => selectExistingNudgeFromFlyout('\${escapeJsStr(item.id)}'), 40);"
-                        class="font-mono text-[12px] text-zinc-400 hover:text-[#ff477e] transition-colors cursor-pointer"
+                        class="font-mono text-[12px] text-zinc-400 hover:text-[#E60076] transition-colors cursor-pointer"
                         title="Use \${escapeHtml(slug)} in Chat"
                       >\${escapeHtml(slug)}</button>
                     </div>
@@ -13245,7 +13323,7 @@ export function renderWindfaceDashboardHtml(): string {
         if (btn) {
           btn.disabled = false;
           btn.innerHTML = \`
-            <svg class="w-3.5 h-3.5 text-[#ff477e]" viewBox="0 0 24 24" fill="currentColor">
+            <svg class="w-3.5 h-3.5 text-[#E60076]" viewBox="0 0 24 24" fill="currentColor">
               <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
             </svg>
             <span>Check now</span>

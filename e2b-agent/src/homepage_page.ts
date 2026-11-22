@@ -420,7 +420,7 @@ export function renderWindfaceHomepageHtml(): string {
               <!-- Assistant Turn -->
               <div class="flex flex-col items-start space-y-2 min-w-0 w-full">
                 <!-- Collapsible Steps Pill (Exact replica of renderCollapsibleStepsPill) -->
-                <button type="button" onclick="toggleUpiStepsDrawer()" class="group flex w-full max-w-full overflow-hidden items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 border border-[#ff477e] ring-2 ring-[#ff477e]/15 shadow-2xs text-xs font-medium text-zinc-700 transition-all cursor-pointer text-left">
+                <button type="button" onclick="toggleUpiStepsDrawer()" class="group flex w-full max-w-full overflow-hidden items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 border border-[#E60076]/55 ring-2 ring-[#E60076]/12 shadow-2xs text-xs font-medium text-zinc-700 transition-all cursor-pointer text-left">
                   <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                     <span id="mockup-steps-count" class="font-semibold text-zinc-900 shrink-0 font-mono text-[11px] sm:text-xs">4 actions taken</span>
@@ -428,8 +428,8 @@ export function renderWindfaceHomepageHtml(): string {
                     <span id="mockup-steps-trail" class="truncate min-w-0 flex-1 text-zinc-500 text-[11px] sm:text-xs">Opened blinkit.com · Captured UPI QR</span>
                   </div>
                   <div class="flex items-center gap-1 shrink-0 pl-1">
-                    <span id="mockup-steps-toggle-label" class="text-[11px] font-semibold text-[#ff477e] group-hover:underline">View</span>
-                    <svg class="w-3.5 h-3.5 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg>
+                    <span id="mockup-steps-toggle-label" class="text-[11px] font-semibold text-[#E60076] group-hover:underline">View</span>
+                    <svg class="w-3.5 h-3.5 text-[#E60076] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg>
                   </div>
                 </button>
 
@@ -447,7 +447,7 @@ export function renderWindfaceHomepageHtml(): string {
                 <div class="w-full min-w-0 overflow-hidden p-3 sm:p-3.5 rounded-2xl bg-white/95 border border-zinc-200/90 shadow-xs space-y-2.5 text-zinc-900">
                   <div class="flex items-center justify-between border-b border-zinc-200/80 pb-2">
                     <span class="text-xs font-bold text-zinc-900">UPI Payment QR</span>
-                    <span id="mockup-qr-top-amount" class="text-xs font-bold text-[#ff477e] font-mono">₹163.00</span>
+                    <span id="mockup-qr-top-amount" class="text-xs font-bold text-[#E60076] font-mono">₹163.00</span>
                   </div>
 
                   <!-- Side-by-side QR + Payee Details -->
@@ -463,7 +463,7 @@ export function renderWindfaceHomepageHtml(): string {
 
                   <!-- 2-Col UPI Action Buttons Grid -->
                   <div class="grid grid-cols-2 gap-1.5 pt-0.5">
-                    <a href="/dashboard" class="col-span-2 text-center py-2 px-3 rounded-xl bg-gradient-to-b from-[#ff5c8d] to-[#ff477e] hover:from-[#ff477e] hover:to-[#e6396d] font-semibold text-xs text-white flex items-center justify-center gap-1.5 shadow-xs transition-all">
+                    <a href="/dashboard" class="col-span-2 text-center py-2 px-3 rounded-xl bg-gradient-to-b from-[#F23896] to-[#E60076] hover:from-[#E60076] hover:to-[#CC0069] font-semibold text-xs text-white flex items-center justify-center gap-1.5 shadow-xs transition-all">
                       <svg class="w-3.5 h-3.5 shrink-0 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 3L6 13h6l-1.5 8L18 11h-6l1.5-8z"/></svg>
                       <span>Tap to Pay with Any UPI App</span>
                     </a>
@@ -536,7 +536,7 @@ export function renderWindfaceHomepageHtml(): string {
               <!-- Assistant Turn -->
               <div class="flex flex-col items-start space-y-2 min-w-0 w-full">
                 <!-- Collapsible Steps Pill (Exact replica of renderCollapsibleStepsPill) -->
-                <button type="button" onclick="toggleCodStepsDrawer()" class="group flex w-full max-w-full overflow-hidden items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 border border-[#ff477e] ring-2 ring-[#ff477e]/15 shadow-2xs text-xs font-medium text-zinc-700 transition-all cursor-pointer text-left">
+                <button type="button" onclick="toggleCodStepsDrawer()" class="group flex w-full max-w-full overflow-hidden items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 border border-[#E60076]/55 ring-2 ring-[#E60076]/12 shadow-2xs text-xs font-medium text-zinc-700 transition-all cursor-pointer text-left">
                   <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                     <span id="cod-mockup-steps-count" class="font-semibold text-zinc-900 shrink-0 font-mono text-[11px] sm:text-xs">4 actions taken</span>
@@ -544,8 +544,8 @@ export function renderWindfaceHomepageHtml(): string {
                     <span id="cod-mockup-steps-trail" class="truncate min-w-0 flex-1 text-zinc-500 text-[11px] sm:text-xs">Selected Cash on Delivery · Order Placed</span>
                   </div>
                   <div class="flex items-center gap-1 shrink-0 pl-1">
-                    <span id="cod-steps-toggle-label" class="text-[11px] font-semibold text-[#ff477e] group-hover:underline">Hide</span>
-                    <svg class="w-3.5 h-3.5 text-[#ff477e] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg>
+                    <span id="cod-steps-toggle-label" class="text-[11px] font-semibold text-[#E60076] group-hover:underline">Hide</span>
+                    <svg class="w-3.5 h-3.5 text-[#E60076] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg>
                   </div>
                 </button>
 
@@ -559,7 +559,7 @@ export function renderWindfaceHomepageHtml(): string {
                 <div id="cod-steps-inspector-box" class="w-full min-w-0 overflow-hidden p-2.5 sm:p-3 rounded-2xl bg-[#FAF9F6] border border-zinc-200/90 space-y-2">
                   <div class="flex items-center justify-between border-b border-zinc-200/80 pb-1.5">
                     <div class="flex items-center gap-1.5 min-w-0">
-                      <span class="w-2 h-2 rounded-full bg-[#ff477e] shrink-0"></span>
+                      <span class="w-2 h-2 rounded-full bg-[#E60076] shrink-0"></span>
                       <span class="text-[11px] font-bold text-zinc-900 truncate">Steps &amp; Screen Inspector</span>
                     </div>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-zinc-200/70 text-zinc-700 shrink-0">4 steps</span>
@@ -953,7 +953,7 @@ export function renderWindfaceHomepageHtml(): string {
           },
           {
             badge: "UPI Checkout",
-            badgeClass: "bg-pink-50 text-[#ff477e] border-pink-200/80",
+            badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
             title: "Extracted NPCI UPI Intent & QR Code",
             detail: "Generated 1-tap payment links for Google Pay, PhonePe, Paytm, and Any UPI App."
           }
@@ -990,7 +990,7 @@ export function renderWindfaceHomepageHtml(): string {
           },
           {
             badge: "UPI Checkout",
-            badgeClass: "bg-pink-50 text-[#ff477e] border-pink-200/80",
+            badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
             title: "Generated UPI Payment QR & Intent Links",
             detail: "Ready for 1-tap approval via Google Pay, PhonePe, or Paytm."
           }
@@ -1027,7 +1027,7 @@ export function renderWindfaceHomepageHtml(): string {
           },
           {
             badge: "UPI Checkout",
-            badgeClass: "bg-pink-50 text-[#ff477e] border-pink-200/80",
+            badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
             title: "Captured ₹1,145.00 UPI QR & Deep Links",
             detail: "Waiting for your 1-tap UPI approval to generate final ticket PDF."
           }
@@ -1146,7 +1146,7 @@ export function renderWindfaceHomepageHtml(): string {
           },
           {
             badge: "Auto-Placed",
-            badgeClass: "bg-pink-50 text-[#ff477e] border-pink-200/80",
+            badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
             title: "Placed Order #BLK-984120 (₹163)"
           }
         ]
@@ -1175,7 +1175,7 @@ export function renderWindfaceHomepageHtml(): string {
           },
           {
             badge: "Auto-Placed",
-            badgeClass: "bg-pink-50 text-[#ff477e] border-pink-200/80",
+            badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
             title: "Confirmed Order #DOM-77319 (₹549)"
           }
         ]
@@ -1204,7 +1204,7 @@ export function renderWindfaceHomepageHtml(): string {
           },
           {
             badge: "Auto-Placed",
-            badgeClass: "bg-pink-50 text-[#ff477e] border-pink-200/80",
+            badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
             title: "Placed Order #408-9921401 (₹699)"
           }
         ]
