@@ -9031,8 +9031,27 @@ export function renderWindfaceDashboardHtml(): string {
       'x-twitter': { url: 'https://cdn.simpleicons.org/x/000000', fit: 'contain' },
     };
 
+    const CONNECTION_BRAND_ASSETS = {
+      'dominos-india': '/assets/dominos-logo.png',
+      jiomart: '/assets/jiomart-logo.png',
+      myjio: '/assets/myjio-logo.png',
+      ola: '/assets/ola-logo.png',
+      redbus: '/assets/redbus-logo.png',
+    };
+    const CONNECTION_BRAND_SLUGS = {
+      airtel: 'airtel', bigbasket: 'bigbasket', bookmyshow: 'bookmyshow',
+      indigo: 'indigo', makemytrip: 'makemytrip', netflix: 'netflix',
+      paytm: 'paytm', phonepe: 'phonepe', spotify: 'spotify', swiggy: 'swiggy',
+      uber: 'uber', 'whatsapp-web': 'whatsapp', 'x-twitter': 'x', youtube: 'youtube',
+      zerodha: 'zerodha', zomato: 'zomato',
+    };
+
     CONSUMER_APPS_CATALOG.forEach((app) => {
-      const iconMeta = CONSUMER_APP_ICON_MAP[app.id];
+      const brandSlug = CONNECTION_BRAND_SLUGS[app.id];
+      const brandUrl = CONNECTION_BRAND_ASSETS[app.id] || (brandSlug
+        ? 'https://thesvg.org/icons/' + brandSlug + '/default.svg'
+        : null);
+      const iconMeta = brandUrl ? { url: brandUrl, fit: 'contain' } : CONSUMER_APP_ICON_MAP[app.id];
       const fallbackDom = app.iconDomain || app.domain;
       app.fallbackIconUrl = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(fallbackDom) + '&sz=128';
       if (iconMeta && iconMeta.url) {
