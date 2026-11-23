@@ -9401,13 +9401,19 @@ export function renderWindfaceDashboardHtml(): string {
         .map(({ app, loginRecord, isSignedIn, isSavedOnly }) => {
           const jsId = app.id.replace(/'/g, "\\\\'");
           const jsDomain = (loginRecord?.domain || app.domain).replace(/'/g, "\\\\'");
+          const catalogIcon = {
+            'irctc': '/assets/irctc-catalog.png',
+            'amazon-in': '/assets/amazon-in-catalog.png',
+            'zepto': '/assets/zepto-catalog.png',
+            'bigbasket': '/assets/bigbasket-catalog.jpg',
+          }[app.id];
           const primaryIconUrl =
-            app.iconUrl ||
+            catalogIcon || app.iconUrl ||
             ('https://www.google.com/s2/favicons?domain=' + encodeURIComponent(app.iconDomain || app.domain) + '&sz=128');
           const fallbackIconUrl =
             app.fallbackIconUrl ||
             ('https://www.google.com/s2/favicons?domain=' + encodeURIComponent(app.iconDomain || app.domain) + '&sz=128');
-          const isFullBleedIcon = app.iconFit === 'cover';
+          const isFullBleedIcon = Boolean(catalogIcon) || app.iconFit === 'cover';
           const initials = app.name.slice(0, 2).toUpperCase();
           const isLaunching = connectingConsumerAppId === app.id;
 
