@@ -18,7 +18,7 @@
       "status": "connected",
       "actionCount": 3,
       "connectedAccount": "gmail_ailuro-dap",
-      "connectedAt": "2026-11-22T05:43:59.645Z",
+      "connectedAt": "2026-11-23T07:39:21.233Z",
       "accessTokenPreview": "composio_gmail_ailuro",
       "connectedAccountId": "gmail_ailuro-dap"
     },
@@ -1727,22 +1727,22 @@
     "dominos.co.in": {
       "siteName": "Domino's Pizza",
       "accountHint": "Logged in (+91 6206220795)",
-      "lastActiveAt": "2026-11-22T05:44:01.825Z"
-    },
-    "amazon.in": {
-      "siteName": "Amazon India",
-      "accountHint": "Authenticated Browser Session",
-      "lastActiveAt": "2026-11-22T05:44:01.825Z"
+      "lastActiveAt": "2026-11-23T07:41:21.610Z"
     },
     "irctc.co.in": {
       "siteName": "IRCTC",
       "accountHint": "Logged in (Gyanvi Singh) · ID #Gyanvisingh2000",
-      "lastActiveAt": "2026-11-22T05:44:01.825Z"
+      "lastActiveAt": "2026-11-23T07:41:21.610Z"
     },
     "confirmtkt.com": {
       "siteName": "ConfirmTkt",
       "accountHint": "Logged in (+91 8507979032)",
-      "lastActiveAt": "2026-11-22T05:44:01.825Z"
+      "lastActiveAt": "2026-11-23T07:41:21.610Z"
+    },
+    "amazon.in": {
+      "siteName": "Amazon India",
+      "accountHint": "Authenticated Browser Session",
+      "lastActiveAt": "2026-11-23T07:41:21.610Z"
     }
   },
   "domainAccountMetadata": {
@@ -1754,7 +1754,7 @@
       "autoRelogin": true,
       "storedInSupabase": true,
       "agentVerifiedLogin": true,
-      "updatedAt": "2026-11-22T05:44:01.825Z"
+      "updatedAt": "2026-11-23T07:41:21.610Z"
     },
     "irctc.co.in": {
       "username": "Gyanvisingh2000",
@@ -1768,7 +1768,7 @@
       "autoRelogin": true,
       "storedInSupabase": true,
       "agentVerifiedLogin": true,
-      "updatedAt": "2026-11-22T05:44:01.825Z"
+      "updatedAt": "2026-11-23T07:41:21.610Z"
     },
     "confirmtkt.com": {
       "phone": "8507979032",
@@ -1778,11 +1778,11 @@
       "autoRelogin": true,
       "storedInSupabase": true,
       "agentVerifiedLogin": true,
-      "updatedAt": "2026-11-22T05:44:01.825Z"
+      "updatedAt": "2026-11-23T07:41:21.610Z"
     }
   },
   "browserCheckpoint": {
-    "updatedAt": "2026-11-22T05:44:01.825Z",
+    "updatedAt": "2026-11-23T07:41:21.610Z",
     "cookies": [
       {
         "name": "R.session",
@@ -4740,20 +4740,6 @@
         "sourcePort": 443
       },
       {
-        "name": "bm_so",
-        "value": "E25F266B8A81C6F0F7599EFE561A7787846BD23A7D74A815261C9E47B9D3093B~YAAQcVstF+R2RsKhAQAATjJh/wnKLcjtKCui3n9ApnCcA4OKKLXwQPkgF2BKJyUiqoqgI7zY6vr0dLsdV+RfGhcsEf3+GAjOzooW7YGvwdpZvDrWNT401u6cgjMKzsf/XHpNlg3MGjxGod05HwW1mXQ+JHU/jLC/7r+56iptOlbLMAE73j9iEefvrLXIt9eYv85dcuW3vR+CVKv1ap2vSSPMtBl7nk7aaHwUHa900WZhyyfW2N2MUH7WlBnqYV5dm+dfpcDBX+0+E7sIaikB8FogbzK2w5eTt11tVIhGr8f5cgLaDXT3420BWTGrfCThWQ51EkXtnNNt6i87otAvunzNY2My7cfLtH5TmjthiBJRjUWHreHHD6Xj3R1QvC1qXw06g70stez/fMx9qoE7CrTjQ73RabJN0KKu6dUf1kJcASMyWIaHstORJENoyeGv7YHQw5m/aQGtlHXY7tpoSPGCYP9rUlsSDHOVzV3JDA==~4",
-        "domain": ".makemytrip.com",
-        "path": "/",
-        "expires": 1795372322.620183,
-        "size": 564,
-        "httpOnly": false,
-        "secure": true,
-        "session": false,
-        "priority": "Medium",
-        "sourceScheme": "Secure",
-        "sourcePort": 443
-      },
-      {
         "name": "bm_lso",
         "value": "E25F266B8A81C6F0F7599EFE561A7787846BD23A7D74A815261C9E47B9D3093B~YAAQcVstF+R2RsKhAQAATjJh/wnKLcjtKCui3n9ApnCcA4OKKLXwQPkgF2BKJyUiqoqgI7zY6vr0dLsdV+RfGhcsEf3+GAjOzooW7YGvwdpZvDrWNT401u6cgjMKzsf/XHpNlg3MGjxGod05HwW1mXQ+JHU/jLC/7r+56iptOlbLMAE73j9iEefvrLXIt9eYv85dcuW3vR+CVKv1ap2vSSPMtBl7nk7aaHwUHa900WZhyyfW2N2MUH7WlBnqYV5dm+dfpcDBX+0+E7sIaikB8FogbzK2w5eTt11tVIhGr8f5cgLaDXT3420BWTGrfCThWQ51EkXtnNNt6i87otAvunzNY2My7cfLtH5TmjthiBJRjUWHreHHD6Xj3R1QvC1qXw06g70stez/fMx9qoE7CrTjQ73RabJN0KKu6dUf1kJcASMyWIaHstORJENoyeGv7YHQw5m/aQGtlHXY7tpoSPGCYP9rUlsSDHOVzV3JDA==~4~1795285922674",
         "domain": ".www.makemytrip.com",
@@ -4782,12 +4768,26 @@
         "sourcePort": 443
       },
       {
-        "name": "bm_sz",
-        "value": "B8F71EC696523C4AD8CCFAC80F399522~YAAQBQkuF4y3UdyhAQAA9psNAQFxgq22ezf1IMUdX0HQLAJIIYKlew8UWN/iVbBg/wmp98mjJ8/RDZgcGrP9/ppUloHoKQpcXFydpDRLW2AMVnL/fJQXJ1MN4VNP6nzac5Hm73WJ9/u123/yuT0GF3KRCxUrXjVaW/ZvQsQBZrtMd4c4+ClEhfjYxyx13Ueg4jfLEvw4cLewaMCZGZ5+Yap1qPWuCzyneiP/GopUHyyhhkxf+zru5km+gxr3B9ycrYDER/flehcE7t8SgSCyMicQenMl8yrB/w9yA0yH/DOkKz+nxHP1VPfNnhVjiZY/sxEUnO3uldEn96axNlQt1Am5dmt9MBVtAa3jRDR0zfwNYIUCgPWQ0dYJS/jWy2oW7bhpInZChzlWn51QF25jwW52c6c=~3290932~3753269",
+        "name": "_abck",
+        "value": "77EA4F980C932938D5B7763AB254622E~-1~YAAQfQkuF3t71eShAQAAQs59AxDh1GCCTDEPp4VHTaCEc7e8LmxigyG1x9BPqxf96dw7YoXQcx5Jv2QIkDz/+A9Iued+cCvkcN1DUvsUykpgrdxYEt7OeDNMUvshhffWkWN7m6jYns754F1lrHS23hka2Ukoyv3EVbQXInLvsBiF2wdpj9Jp/+4gjqlYcfBICKk5HeWWb8FDzz8O5Bz+ewzDbOwMLWWfkQbDj8X/8iUUORIMTHH9gzk66a7PN+zPX0c31vMCF+t+lhxPfOi0rLFX/q+2pQMt/3vl3ZTcCvSovbzGoppACr07r8Ovq8R/H7A8zvDZ0Y0tdXXeQYMkvXfm4BndP/KkLn0Lm4z/eNAz1upKKosqXhHgqxqiGvEG29RbYlpZkzT8GjI8m657aEnF/FWdSj+FvLsdgziredaSHdUcy7oxKsgOnJ4hwOkUMTKCz5DZRcqUUtE8gUWcdAjS5qa3aEEJ3P3L3DBR+QB7miwTKwVqBOHwF+wXxHiGkBJz8slvD02e9SFQ8p+k5K5g1gcM++Tm8v8lLgsIJUP0VoUIesGr39cxUnyTZc5zBgeXe7Rzq7CkkkiMzyMMfL2ZTOvhkQcmas34rYDCUfhfr4bU~-1~-1~1795358506~AAQAAAAG%2f%2f%2f%2f%2f7q7eXTIj9SITxiE1CS8HyWCHwdZd3L8iNT932SUBHMJ0zdhDh9fbazBoBLa1bL0gFOii3Q9S5NOfPVD5mI8oYu%2f9i%2f9s7IZtoMl~-1",
         "domain": ".makemytrip.com",
         "path": "/",
-        "expires": 1795328399.048444,
-        "size": 466,
+        "expires": 1826890906.367034,
+        "size": 812,
+        "httpOnly": false,
+        "secure": true,
+        "session": false,
+        "priority": "Medium",
+        "sourceScheme": "Secure",
+        "sourcePort": 443
+      },
+      {
+        "name": "AWSALBTG",
+        "value": "emkdAx8exU2BROqXJiQp1xs10HiuxbcNhs7jpPo8aRiK9aYKbAnwqBRkbWs6+FAUcZQfqspVjTICuMezB5pszjM0OYotJFI+29iArwjYmcTw4qJSJAwlLWJ9Qrfvp/dJlUwwzOKU2KUqd+Ur77nKTBq/9yesC/GXDdXgiM8dYact",
+        "domain": "www.zomato.com",
+        "path": "/",
+        "expires": 1795960612.61187,
+        "size": 180,
         "httpOnly": false,
         "secure": false,
         "session": false,
@@ -4796,15 +4796,129 @@
         "sourcePort": 443
       },
       {
-        "name": "_abck",
-        "value": "77EA4F980C932938D5B7763AB254622E~-1~YAAQBQkuF+e4UdyhAQAAdqINARDewmCFgHRacOpBfDOgrlBM1KQdk7jaCs3F4EqLmexGtZpPZjhpxeMAzWwpvYhHgZGhUvuxakgr4jz+8OT0mXmR+1Hr79cfMD+kdvXPcAOKNkkLjJ+i9tgK3McHzFjK2FaSZQO7Cjm9HKq0/vSLjhZqJ43VCPKfu6qBrG3fnBechv+C5XHMGRRdhGgd0WXjSZVLWXyG9uFXgo9eAwYwBwkkgumb+xP3/cuQGAyfXS50MsONly2COIaJnUPHgZwXTBXJRMou88K1LknQto6EGkTCSFM2p+XbbeOvHkN7Kj6xwG9zbLad/amaG/7p3xfxLE/sunCmSbUPohZ1vqXn/39jztZfDlfVjiSYdnEQZWoEGik9tkjyKHT+3qnkClZsNrHnIIbX5AvSVnoesY1tIcGZb2l4XlnCbcPkoWUiuVbjqtO1YgpvTKtsd9aTGwJg7ZSu/eduVeYaZxF4frj9DO8T8lpgELeetzlqVW9gGfSkI7sjZwhS78lyhLE1QX8Q9wUn9Oe5SpgB7altQoeuyoMtZHJQtU1/0bOy5O3vzkuc9qYOifUesH08VT1FZr2zMnQ96ZVgEzo1p+h0BnktLYbS~-1~-1~1795317600~AAQAAAAG%2f%2f%2f%2f%2f7q7eXTIj9SITxiE1CS8HyWCHwdZd3L8iNT932SUBHMJ0zdhDh9fbazBoBLa1bL0gFOii3Q9S5NOfPVD5mI8oYu%2f9i%2f9s7IZtoMl~-1",
-        "domain": ".makemytrip.com",
+        "name": "AWSALBTGCORS",
+        "value": "emkdAx8exU2BROqXJiQp1xs10HiuxbcNhs7jpPo8aRiK9aYKbAnwqBRkbWs6+FAUcZQfqspVjTICuMezB5pszjM0OYotJFI+29iArwjYmcTw4qJSJAwlLWJ9Qrfvp/dJlUwwzOKU2KUqd+Ur77nKTBq/9yesC/GXDdXgiM8dYact",
+        "domain": "www.zomato.com",
         "path": "/",
-        "expires": 1826850000.685117,
-        "size": 812,
+        "expires": 1795960612.612148,
+        "size": 184,
         "httpOnly": false,
         "secure": true,
         "session": false,
+        "sameSite": "None",
+        "priority": "Medium",
+        "sourceScheme": "Secure",
+        "sourcePort": 443
+      },
+      {
+        "name": "PHPSESSID",
+        "value": "78d7de01212ce1893f292c3af2bac013",
+        "domain": ".zomato.com",
+        "path": "/",
+        "expires": -1,
+        "size": 41,
+        "httpOnly": true,
+        "secure": true,
+        "session": true,
+        "priority": "Medium",
+        "sourceScheme": "Secure",
+        "sourcePort": 443
+      },
+      {
+        "name": "csrf",
+        "value": "879b3243bb87795c7e095eb1cb1ae1a4",
+        "domain": ".zomato.com",
+        "path": "/",
+        "expires": 1795442212.612304,
+        "size": 36,
+        "httpOnly": false,
+        "secure": true,
+        "session": false,
+        "priority": "Medium",
+        "sourceScheme": "Secure",
+        "sourcePort": 443
+      },
+      {
+        "name": "fbcity",
+        "value": "5",
+        "domain": ".zomato.com",
+        "path": "/",
+        "expires": 1810907812.61241,
+        "size": 7,
+        "httpOnly": false,
+        "secure": true,
+        "session": false,
+        "priority": "Medium",
+        "sourceScheme": "Secure",
+        "sourcePort": 443
+      },
+      {
+        "name": "fre",
+        "value": "0",
+        "domain": ".zomato.com",
+        "path": "/",
+        "expires": 1829915812.6125,
+        "size": 4,
+        "httpOnly": false,
+        "secure": false,
+        "session": false,
+        "priority": "Medium",
+        "sourceScheme": "Secure",
+        "sourcePort": 443
+      },
+      {
+        "name": "rd",
+        "value": "1380000",
+        "domain": ".zomato.com",
+        "path": "/",
+        "expires": 1829915812.612599,
+        "size": 9,
+        "httpOnly": false,
+        "secure": false,
+        "session": false,
+        "priority": "Medium",
+        "sourceScheme": "Secure",
+        "sourcePort": 443
+      },
+      {
+        "name": "zl",
+        "value": "en",
+        "domain": ".zomato.com",
+        "path": "/",
+        "expires": 1810907812.612717,
+        "size": 4,
+        "httpOnly": false,
+        "secure": true,
+        "session": false,
+        "priority": "Medium",
+        "sourceScheme": "Secure",
+        "sourcePort": 443
+      },
+      {
+        "name": "fbtrack",
+        "value": "7c58b65e718b0a862b02f1040c4d45c5",
+        "domain": ".zomato.com",
+        "path": "/",
+        "expires": 1826459812.612794,
+        "size": 39,
+        "httpOnly": false,
+        "secure": true,
+        "session": false,
+        "priority": "Medium",
+        "sourceScheme": "Secure",
+        "sourcePort": 443
+      },
+      {
+        "name": "_dd_s",
+        "value": "isExpired=1&aid=492263a4-76ac-4fcc-8034-fb5a11289fe6",
+        "domain": "www.zomato.com",
+        "path": "/",
+        "expires": 1826955681,
+        "size": 57,
+        "httpOnly": false,
+        "secure": false,
+        "session": false,
+        "sameSite": "Strict",
         "priority": "Medium",
         "sourceScheme": "Secure",
         "sourcePort": 443
@@ -6102,6 +6216,10 @@
             "value": "true"
           }
         ]
+      },
+      "https://www.zomato.com": {
+        "localStorage": [],
+        "sessionStorage": []
       }
     }
   },
@@ -6371,13 +6489,13 @@
       "title": "New Conversation",
       "customTitle": false,
       "aiGeneratedTitle": false,
-      "preview": "Ask Windface any task...",
+      "preview": "✨ **Proactive Check-In (Evening Check-In (3 of 3 daily))** Hey Ashutosh! It",
       "tag": "General",
       "pinned": false,
       "userPinned": false,
-      "messageCount": 0,
+      "messageCount": 2,
       "createdAt": "2026-11-21T10:17:05.025Z",
-      "updatedAt": "2026-11-21T10:17:05.025Z"
+      "updatedAt": "2026-11-22T14:59:16.66244+00:00"
     },
     {
       "chatId": 1048399619,
@@ -6397,13 +6515,13 @@
       "title": "MakeMyTrip Account Login",
       "customTitle": true,
       "aiGeneratedTitle": true,
-      "preview": "✨ **Proactive Check-In (Afternoon Check-In (2 of 3 daily))** Good afternoon",
+      "preview": "✨ **Proactive Check-In (Afternoon Check-In (2 of 3 daily))** Hey Ashutosh! ",
       "tag": "Auth",
       "pinned": false,
       "userPinned": false,
-      "messageCount": 2,
+      "messageCount": 3,
       "createdAt": "2026-11-21T07:31:21.465Z",
-      "updatedAt": "2026-11-21T09:00:54.721921+00:00"
+      "updatedAt": "2026-11-22T09:27:58.644892+00:00"
     },
     {
       "chatId": 1037258432,
@@ -6469,6 +6587,19 @@
       "messageCount": 2,
       "createdAt": "2026-11-21T04:44:01.642Z",
       "updatedAt": "2026-11-21T04:44:04.435Z"
+    },
+    {
+      "chatId": 1155799477,
+      "title": "Sign In To Zomato",
+      "customTitle": true,
+      "aiGeneratedTitle": true,
+      "preview": "✨ **Proactive Check-In (Evening Check-In (3 of 3 daily))** Hey Ashutosh! It",
+      "tag": "Auth",
+      "pinned": false,
+      "userPinned": false,
+      "messageCount": 2,
+      "createdAt": "2026-11-22T13:56:38.545Z",
+      "updatedAt": "2026-11-22T14:59:17.242638+00:00"
     }
   ],
   "activeWebChatId": 1056225786,
