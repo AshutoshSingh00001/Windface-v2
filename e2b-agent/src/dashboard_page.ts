@@ -9402,13 +9402,15 @@ export function renderWindfaceDashboardHtml(): string {
           const jsId = app.id.replace(/'/g, "\\\\'");
           const jsDomain = (loginRecord?.domain || app.domain).replace(/'/g, "\\\\'");
           const catalogIcon = {
-            'irctc': '/assets/irctc-catalog.png',
-            'amazon-in': '/assets/amazon-in-catalog.png',
-            'zepto': '/assets/zepto-catalog.png',
             'bigbasket': '/assets/bigbasket-catalog.jpg',
           }[app.id];
+          const catalogWordmark = {
+            'irctc': '/assets/irctc-logo.svg',
+            'amazon-in': '/assets/amazon-in-logo.svg',
+            'zepto': '/assets/zepto-logo.svg',
+          }[app.id];
           const primaryIconUrl =
-            catalogIcon || app.iconUrl ||
+            catalogWordmark || catalogIcon || app.iconUrl ||
             ('https://www.google.com/s2/favicons?domain=' + encodeURIComponent(app.iconDomain || app.domain) + '&sz=128');
           const fallbackIconUrl =
             app.fallbackIconUrl ||
@@ -9424,15 +9426,15 @@ export function renderWindfaceDashboardHtml(): string {
               <div class="flex items-start justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0 flex-1">
                   <div
-                    class="w-11 h-11 rounded-[12px] border border-zinc-200/80 flex items-center justify-center shrink-0 overflow-hidden \${isFullBleedIcon ? 'p-0 bg-white' : 'p-2'}"
-                    \${isFullBleedIcon ? '' : \`style="background-color: \${app.brandBg};"\`}
+                    class="w-11 h-11 rounded-[12px] border border-zinc-200/80 flex items-center justify-center shrink-0 overflow-hidden \${catalogWordmark ? 'p-1 bg-white' : isFullBleedIcon ? 'p-0 bg-white' : 'p-2'}"
+                    \${isFullBleedIcon || catalogWordmark ? '' : \`style="background-color: \${app.brandBg};"\`}
                   >
                     <img
                       src="\${escapeHtml(primaryIconUrl)}"
                       alt="\${escapeHtml(app.name)}"
                       referrerpolicy="no-referrer"
                       loading="lazy"
-                      class="\${isFullBleedIcon ? 'w-full h-full object-cover' : 'w-6 h-6 object-contain rounded-xs'}"
+                      class="\${catalogWordmark ? 'w-full h-full object-contain' : isFullBleedIcon ? 'w-full h-full object-cover' : 'w-6 h-6 object-contain rounded-xs'}"
                       onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.className='w-6 h-6 object-contain rounded-xs';this.src='\${escapeHtml(fallbackIconUrl)}';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
                     />
                     <span class="hidden text-xs font-bold" style="color: \${app.brandText};">\${escapeHtml(initials)}</span>
