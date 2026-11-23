@@ -9403,10 +9403,10 @@ export function renderWindfaceDashboardHtml(): string {
           const jsDomain = (loginRecord?.domain || app.domain).replace(/'/g, "\\\\'");
           const catalogIcon = {
             'bigbasket': '/assets/bigbasket-catalog.jpg',
+            'amazon-in': '/assets/amazon-in-orange.svg',
           }[app.id];
           const catalogWordmark = {
             'irctc': '/assets/irctc-logo.svg',
-            'amazon-in': '/assets/amazon-in-logo.png',
             'zepto': '/assets/zepto-logo.svg',
           }[app.id];
           const primaryIconUrl =
