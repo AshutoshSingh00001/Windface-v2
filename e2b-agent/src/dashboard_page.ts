@@ -9031,36 +9031,24 @@ export function renderWindfaceDashboardHtml(): string {
       'x-twitter': { url: 'https://cdn.simpleicons.org/x/000000', fit: 'contain' },
     };
 
-    const CONNECTION_BRAND_ASSETS = {
-      'dominos-india': '/assets/dominos-logo.png',
-      jiomart: '/assets/jiomart-logo.png',
-      myjio: '/assets/myjio-logo.png',
-      ola: '/assets/ola-logo.png',
-      redbus: '/assets/redbus-logo.png',
-    };
-    const CONNECTION_BRAND_SLUGS = {
-      airtel: 'airtel', bigbasket: 'bigbasket', bookmyshow: 'bookmyshow',
-      indigo: 'indigo', makemytrip: 'makemytrip', netflix: 'netflix',
-      paytm: 'paytm', phonepe: 'phonepe', spotify: 'spotify', swiggy: 'swiggy',
-      uber: 'uber', 'whatsapp-web': 'whatsapp', 'x-twitter': 'x', youtube: 'youtube',
-      zerodha: 'zerodha', zomato: 'zomato',
-    };
+    const CONSUMER_APP_VECTOR_ICONS = new Set([
+      'swiggy', 'zomato', 'bigbasket', 'indigo', 'airindia', 'paytm',
+      'phonepe', 'zerodha', 'hdfc', 'bookmyshow', 'netflix', 'spotify',
+      'uber', 'airtel', 'whatsapp-web', 'youtube', 'x-twitter',
+    ]);
 
     CONSUMER_APPS_CATALOG.forEach((app) => {
-      const brandSlug = CONNECTION_BRAND_SLUGS[app.id];
-      const brandUrl = CONNECTION_BRAND_ASSETS[app.id] || (brandSlug
-        ? 'https://thesvg.org/icons/' + brandSlug + '/default.svg'
-        : null);
-      const iconMeta = brandUrl ? { url: brandUrl, fit: 'contain' } : CONSUMER_APP_ICON_MAP[app.id];
-      const fallbackDom = app.iconDomain || app.domain;
-      app.fallbackIconUrl = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(fallbackDom) + '&sz=128';
-      if (iconMeta && iconMeta.url) {
-        app.iconUrl = iconMeta.url;
-        app.iconFit = iconMeta.fit || 'contain';
-      } else {
-        app.iconUrl = 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://' + encodeURIComponent(fallbackDom) + '&size=128';
-        app.iconFit = 'contain';
-      }
+      const extension = app.id === 'dominos-india'
+        ? 'png'
+        : app.id === 'epfo'
+          ? 'gif'
+          : CONSUMER_APP_VECTOR_ICONS.has(app.id)
+            ? 'svg'
+            : 'jpg';
+      const iconMeta = CONSUMER_APP_ICON_MAP[app.id];
+      app.iconUrl = '/assets/connections/' + app.id + '.' + extension;
+      app.fallbackIconUrl = app.iconUrl;
+      app.iconFit = extension === 'jpg' ? 'cover' : (iconMeta?.fit || 'contain');
     });
 
     function findConsumerAppByHost(rawHost) {
