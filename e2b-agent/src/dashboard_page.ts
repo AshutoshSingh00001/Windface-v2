@@ -9406,7 +9406,7 @@ export function renderWindfaceDashboardHtml(): string {
           }[app.id];
           const catalogWordmark = {
             'irctc': '/assets/irctc-logo.svg',
-            'amazon-in': '/assets/amazon-in-logo.svg',
+            'amazon-in': '/assets/amazon-in-logo.png',
             'zepto': '/assets/zepto-logo.svg',
           }[app.id];
           const primaryIconUrl =
