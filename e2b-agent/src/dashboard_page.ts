@@ -8979,10 +8979,10 @@ export function renderWindfaceDashboardHtml(): string {
       'zomato': { url: 'https://cdn.simpleicons.org/zomato/E23744', fit: 'contain' },
       'blinkit': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/49/b7/58/49b7587e-2457-2a8e-f18c-6a5bcb9add04/AppIcon-0-0-1x_U007ephone-0-1-0-sRGB-85-220.png/100x100bb.jpg', fit: 'cover' },
       'zepto': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/cb/c9/54/cbc95491-10f3-6171-be37-78d4a33aca86/Default-0-0-1x_U007emarketing-0-7-0-85-220.png/100x100bb.jpg', fit: 'cover' },
-      'bigbasket': { url: 'https://cdn.simpleicons.org/bigbasket/84C225', fit: 'contain' },
+      'bigbasket': { url: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-RhLcba0IEvXia93QAKA5rbya6TVgJP.png', fit: 'contain' },
       'dominos-india': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://dominos.co.in&size=128', fit: 'contain' },
       'eatsure': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cd/20/31/cd2031e8-1976-942c-34ce-f4e81a4b1755/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.jpg', fit: 'cover' },
-      'irctc': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/96/12/c4/9612c4a9-594c-492a-8e3d-2293ecba31c0/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'irctc': { url: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-JNsFWw015ArbCiMTLSMwo7COY9qqvZ.png', fit: 'contain' },
       'makemytrip': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://makemytrip.com&size=128', fit: 'contain' },
       'goibibo': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://goibibo.com&size=128', fit: 'contain' },
       'confirmtkt': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://confirmtkt.com&size=128', fit: 'contain' },
@@ -9003,7 +9003,7 @@ export function renderWindfaceDashboardHtml(): string {
       'groww': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d6/9e/50/d69e5032-7295-0087-922a-467f8ec44e8f/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'policybazaar': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/af/15/46/af1546ff-c161-8d75-e478-2450598fab78/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'hdfc': { url: 'https://cdn.simpleicons.org/hdfcbank/004C8F', fit: 'contain' },
-      'amazon-in': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/df/f0/dc/dff0dc57-57f9-c83e-9a0e-3bfcfcd80c05/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'amazon-in': { url: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-PhMyJViW9QEMd5a1yt5qA48yeNLHpB.png', fit: 'cover' },
       'flipkart': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ba/85/65/ba856547-a003-1403-defb-3b3dbf329769/AppIcon-fk-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'myntra': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/d1/71/0d/d1710d5e-a5d9-90d3-b5bd-ec8d67e08896/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'nykaa': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/28/af/87/28af874f-3334-2062-6c09-51ef69679523/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/100x100bb.jpg', fit: 'cover' },
@@ -10661,16 +10661,7 @@ export function renderWindfaceDashboardHtml(): string {
         String(item.category || '').toLowerCase().includes('google');
       const providerLabel = isGoogleProvider ? 'Google' : item.name;
 
-      const iconTileHtml = isGoogleProvider
-        ? \`
-          <svg class="w-6 h-6" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82Z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24Z"/>
-            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29A11.99 11.99 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.98-3.09Z"/>
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96Z"/>
-          </svg>
-        \`
-        : \`
+      const iconTileHtml = \`
           <img
             src="\${escapeHtml(primaryIcon)}"
             alt="\${escapeHtml(item.name)}"
