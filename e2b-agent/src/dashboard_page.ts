@@ -542,7 +542,7 @@ export function renderWindfaceDashboardHtml(): string {
         <!-- Chat Composer Dock (Bottom-docked in active chats; centered between hero & cards in New Chat state) -->
         <div id="chat-composer-wrapper" class="absolute bottom-0 inset-x-0 px-3 sm:px-6 pb-4 pt-6 pointer-events-none z-20 flex flex-col justify-end bg-gradient-to-t from-white via-white/90 to-transparent">
           <!-- Google AI Studio Style Floating Question Modal on Top of the Type Box -->
-          <div id="ask-user-floating-dock" class="pointer-events-auto hidden w-[896px] max-w-full mx-auto mb-2.5 z-30 transition-all duration-200"></div>
+          
 
           <!-- Attached Image Preview Bar -->
           <div id="chat-image-preview-bar" class="pointer-events-auto hidden w-[896px] max-w-full mx-auto mb-2 px-3 py-2 rounded-2xl glass-card flex items-center justify-between gap-3 shadow-md">
