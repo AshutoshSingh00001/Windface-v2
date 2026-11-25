@@ -571,18 +571,18 @@ export function renderWindfaceHomepageHtml(): string {
           <div class="upi-stage-aurora" aria-hidden="true"></div>
 
           <div class="relative z-10 flex w-full items-center justify-center px-5 py-8 sm:px-8 sm:py-12 lg:px-14 lg:py-14">
-            <!-- Right Column: Interactive Animated Phone Stage + Floating Windface Mascots -->
+            <!-- Centered Interactive Animated Phone Stage + Floating Windface Mascots -->
             <div
               id="upi-phone-stage"
-              class="md:col-span-6 relative flex min-h-[470px] sm:min-h-[530px] items-center justify-center py-8 select-none"
+              class="relative mx-auto flex w-full max-w-[360px] sm:max-w-[580px] md:max-w-[680px] lg:max-w-[740px] min-h-[520px] sm:min-h-[620px] md:min-h-[680px] items-center justify-center py-10 sm:py-12 select-none"
             >
               <!-- Decorative Orbit Rings -->
-              <div class="upi-orbit-ring h-[310px] w-[310px] sm:h-[370px] sm:w-[370px]" aria-hidden="true"></div>
-              <div class="upi-orbit-ring upi-orbit-ring-reverse h-[240px] w-[240px] sm:h-[290px] sm:w-[290px]" aria-hidden="true"></div>
+              <div class="upi-orbit-ring h-[300px] w-[300px] sm:h-[420px] sm:w-[420px] md:h-[490px] md:w-[490px]" aria-hidden="true"></div>
+              <div class="upi-orbit-ring upi-orbit-ring-reverse h-[230px] w-[230px] sm:h-[330px] sm:w-[330px] md:h-[380px] md:w-[380px]" aria-hidden="true"></div>
 
               <!-- Soft Center Glow Behind Phone -->
               <div
-                class="pointer-events-none absolute h-64 w-64 sm:h-72 sm:w-72 rounded-full blur-3xl opacity-60"
+                class="pointer-events-none absolute h-64 w-64 sm:h-80 sm:w-80 md:h-96 md:w-96 rounded-full blur-3xl opacity-60"
                 style="background: radial-gradient(circle, rgba(255, 138, 198, 0.55) 0%, rgba(182, 107, 255, 0.25) 55%, transparent 75%);"
                 aria-hidden="true"
               ></div>
@@ -590,7 +590,7 @@ export function renderWindfaceHomepageHtml(): string {
               <!-- Floating Mascot 1: Rose (Top Left) + Live QR Chip -->
               <button
                 type="button"
-                class="upi-mascot-floater absolute -left-2 sm:-left-1 lg:left-2 top-0 sm:top-2 z-20 flex flex-col items-start gap-1 rounded-2xl bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                class="upi-mascot-floater absolute left-0 sm:left-2 md:left-4 top-1 sm:top-6 md:top-10 z-20 flex flex-col items-start gap-1.5 rounded-2xl bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 style="--bob-dur: 4.2s; --bob-delay: 0s; --rest-rot: -6deg;"
                 onclick="boopShowcaseMascot(this)"
                 aria-label="Boop Rose Windface mascot"
@@ -599,11 +599,11 @@ export function renderWindfaceHomepageHtml(): string {
                 <img
                   src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015256-xigABOHKIATRxx7q7fwKvqSRjKIluk.png"
                   alt=""
-                  class="upi-mascot-img h-12 w-14 sm:h-14 sm:w-16 lg:h-16 lg:w-20 object-contain"
+                  class="upi-mascot-img h-11 w-13 sm:h-14 sm:w-16 lg:h-16 lg:w-20 object-contain"
                 />
                 <span
                   data-upi-chip="0"
-                  class="upi-chip-pill is-spotlight inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/90 bg-white/95 px-2.5 py-0.5 text-[10.5px] font-semibold text-foreground shadow-md backdrop-blur-md"
+                  class="upi-chip-pill is-spotlight inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/90 bg-white/95 px-2.5 py-0.5 text-[10.5px] sm:text-xs font-semibold text-foreground shadow-md backdrop-blur-md"
                 >
                   <span class="h-1.5 w-1.5 rounded-full bg-[#FF8AC6]"></span>
                   <span>Cart ready · ₹346</span>
@@ -613,7 +613,7 @@ export function renderWindfaceHomepageHtml(): string {
               <!-- Floating Mascot 2: Sunny (Top Right) + 1-Tap Badge -->
               <button
                 type="button"
-                class="upi-mascot-floater absolute -right-2 sm:-right-1 lg:right-2 top-2 sm:top-4 z-20 flex flex-col items-end gap-1 rounded-2xl bg-transparent border-0 p-0 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                class="upi-mascot-floater absolute right-0 sm:right-2 md:right-4 top-2 sm:top-8 md:top-14 z-20 flex flex-col items-end gap-1.5 rounded-2xl bg-transparent border-0 p-0 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 style="--bob-dur: 4.8s; --bob-delay: 0.7s; --rest-rot: 7deg;"
                 onclick="boopShowcaseMascot(this)"
                 aria-label="Boop Sunny Windface mascot"
@@ -622,11 +622,11 @@ export function renderWindfaceHomepageHtml(): string {
                 <img
                   src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015258-Abkrdxqz06meqSf30YXCnttEX1C6jp.png"
                   alt=""
-                  class="upi-mascot-img h-12 w-14 sm:h-14 sm:w-16 lg:h-16 lg:w-20 object-contain"
+                  class="upi-mascot-img h-11 w-13 sm:h-14 sm:w-16 lg:h-16 lg:w-20 object-contain"
                 />
                 <span
                   data-upi-chip="1"
-                  class="upi-chip-pill inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-border/90 bg-white/95 px-2.5 py-0.5 text-[10.5px] font-semibold text-foreground shadow-md backdrop-blur-md"
+                  class="upi-chip-pill inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-border/90 bg-white/95 px-2.5 py-0.5 text-[10.5px] sm:text-xs font-semibold text-foreground shadow-md backdrop-blur-md"
                 >
                   <svg class="h-2.5 w-2.5 text-primary" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 3L6 13h6l-1.5 8L18 11h-6l1.5-8z"/></svg>
                   <span>Live UPI QR</span>
@@ -639,7 +639,7 @@ export function renderWindfaceHomepageHtml(): string {
                   <img
                     src="/assets/upi-phone-mockup.png"
                     alt="Windface mobile app showing ConfirmTkt UPI Payment QR for ₹346.00 with Google Pay and PhonePe buttons"
-                    class="w-[195px] sm:w-[210px] lg:w-[248px] h-auto object-contain drop-shadow-[0_28px_46px_rgba(32,16,44,0.26)]"
+                    class="w-[215px] sm:w-[270px] md:w-[305px] lg:w-[335px] h-auto object-contain drop-shadow-[0_28px_46px_rgba(32,16,44,0.26)]"
                   />
                 </div>
               </div>
@@ -647,7 +647,7 @@ export function renderWindfaceHomepageHtml(): string {
               <!-- Floating Mascot 3: Sky (Bottom Left) -->
               <button
                 type="button"
-                class="upi-mascot-floater absolute -left-2 sm:-left-1 lg:left-2 bottom-1 sm:bottom-3 z-20 flex flex-col items-start gap-1 rounded-2xl bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                class="upi-mascot-floater absolute left-0 sm:left-2 md:left-4 bottom-1 sm:bottom-8 md:bottom-12 z-20 flex flex-col items-start gap-1.5 rounded-2xl bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 style="--bob-dur: 5.1s; --bob-delay: 1.2s; --rest-rot: -4deg;"
                 onclick="boopShowcaseMascot(this)"
                 aria-label="Boop Sky Windface mascot"
@@ -655,7 +655,7 @@ export function renderWindfaceHomepageHtml(): string {
               >
                 <span
                   data-upi-chip="1"
-                  class="upi-chip-pill inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/90 bg-white/95 px-2.5 py-0.5 text-[10.5px] font-semibold text-foreground shadow-md backdrop-blur-md"
+                  class="upi-chip-pill inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/90 bg-white/95 px-2.5 py-0.5 text-[10.5px] sm:text-xs font-semibold text-foreground shadow-md backdrop-blur-md"
                 >
                   <span class="h-1.5 w-1.5 rounded-full bg-[#4AB8FF]"></span>
                   <span>ConfirmTkt</span>
@@ -663,14 +663,14 @@ export function renderWindfaceHomepageHtml(): string {
                 <img
                   src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015261-oVS5HgpM0sQaq0BGeQieHvbWI3biaq.png"
                   alt=""
-                  class="upi-mascot-img h-12 w-14 sm:h-14 sm:w-16 lg:h-16 lg:w-20 object-contain"
+                  class="upi-mascot-img h-11 w-13 sm:h-14 sm:w-16 lg:h-16 lg:w-20 object-contain"
                 />
               </button>
 
               <!-- Floating Mascot 4: Matcha (Bottom Right) + Paid Chip -->
               <button
                 type="button"
-                class="upi-mascot-floater absolute -right-2 sm:-right-1 lg:right-2 bottom-0 sm:bottom-2 z-20 flex flex-col items-end gap-1 rounded-2xl bg-transparent border-0 p-0 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                class="upi-mascot-floater absolute right-0 sm:right-2 md:right-4 bottom-0 sm:bottom-6 md:bottom-10 z-20 flex flex-col items-end gap-1.5 rounded-2xl bg-transparent border-0 p-0 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 style="--bob-dur: 4.5s; --bob-delay: 0.4s; --rest-rot: 5deg;"
                 onclick="boopShowcaseMascot(this)"
                 aria-label="Boop Matcha Windface mascot"
@@ -678,7 +678,7 @@ export function renderWindfaceHomepageHtml(): string {
               >
                 <span
                   data-upi-chip="2"
-                  class="upi-chip-pill inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/90 bg-white/95 px-2.5 py-0.5 text-[10.5px] font-semibold text-foreground shadow-md backdrop-blur-md"
+                  class="upi-chip-pill inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/90 bg-white/95 px-2.5 py-0.5 text-[10.5px] sm:text-xs font-semibold text-foreground shadow-md backdrop-blur-md"
                 >
                   <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                   <span>1-Tap Approve</span>
@@ -686,7 +686,7 @@ export function renderWindfaceHomepageHtml(): string {
                 <img
                   src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015260-LAKLigbjhIWXPofEeIY1uIaIQMVYaA.png"
                   alt=""
-                  class="upi-mascot-img h-12 w-14 sm:h-14 sm:w-16 lg:h-16 lg:w-20 object-contain"
+                  class="upi-mascot-img h-11 w-13 sm:h-14 sm:w-16 lg:h-16 lg:w-20 object-contain"
                 />
               </button>
             </div>
