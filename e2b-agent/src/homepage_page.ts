@@ -782,28 +782,11 @@ export function renderWindfaceHomepageHtml(): string {
       </div>
     </section>
 
-    <!-- CTA + Windface Plushie Squad -->
+    <!-- CTA -->
     <section class="relative overflow-hidden">
       <div class="absolute inset-0 bg-hero"></div>
-      <div class="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24 text-center">
-        <span class="inline-block text-xs font-semibold uppercase tracking-widest text-muted-foreground">Pick your companion</span>
-        <h2 class="mt-2 font-display text-4xl sm:text-5xl md:text-7xl">Just ask it to do something!</h2>
-        <p class="mx-auto mt-3 max-w-xl text-sm sm:text-base text-muted-foreground">
-          Nine fluffy Windface moods, one relentless helper. Tap any friend below to customize your companion.
-        </p>
-
-        <!-- Interactive 9-Plushie Squad Parade -->
-        <div
-          id="homepage-plushie-squad"
-          class="mx-auto mt-8 sm:mt-10 grid max-w-4xl grid-cols-3 gap-2.5 sm:gap-3.5 md:grid-cols-9"
-          aria-label="Windface plushie companions"
-        ></div>
-
-        <div class="mt-5 inline-flex items-center gap-2 rounded-full border border-border/80 bg-card/85 px-4 py-1.5 text-xs font-medium text-foreground shadow-2xs backdrop-blur-md">
-          <span id="squad-active-dot" class="h-2.5 w-2.5 rounded-full shrink-0" style="background-color: #FF8AC6;"></span>
-          <span id="squad-active-caption"><strong>Rose</strong> · Your everyday Windface companion</span>
-        </div>
-
+      <div class="relative mx-auto max-w-4xl px-4 py-16 sm:px-6 md:py-24 text-center">
+        <h2 class="font-display text-4xl sm:text-5xl md:text-7xl">Just ask it to do something!</h2>
         <div class="mt-7 sm:mt-9">
           <a href="/dashboard" class="inline-block rounded-full bg-primary px-7 py-3.5 sm:px-8 sm:py-4 text-base sm:text-lg font-semibold text-primary-foreground shadow-composer hover:opacity-90 transition">Start talking to Windface</a>
         </div>
@@ -1464,7 +1447,6 @@ export function renderWindfaceHomepageHtml(): string {
       }
     ];
 
-    let activePlushieId = "rose";
     let heroSkyRafId = null;
 
     function initHeroPlushieSky() {
@@ -1531,7 +1513,6 @@ export function renderWindfaceHomepageHtml(): string {
           state.boopVel = -16;
           el.classList.add("is-booped");
           setTimeout(function () { el.classList.remove("is-booped"); }, 240);
-          selectHomepagePlushie(spec.plushie.id);
         });
 
         return state;
@@ -1625,44 +1606,7 @@ export function renderWindfaceHomepageHtml(): string {
       tick(performance.now());
     }
 
-    function renderHomepagePlushieUI() {
-      const active = WINDFACE_PLUSHIES.find(function (p) { return p.id === activePlushieId; }) || WINDFACE_PLUSHIES[0];
-
-      const squadDot = document.getElementById("squad-active-dot");
-      if (squadDot) {
-        squadDot.style.backgroundColor = active.swatch;
-      }
-
-      const squadCaption = document.getElementById("squad-active-caption");
-      if (squadCaption) {
-        squadCaption.innerHTML = "<strong>" + escapeHtml(active.name) + "</strong> · " + escapeHtml(active.vibe);
-      }
-
-      const squadEl = document.getElementById("homepage-plushie-squad");
-      if (squadEl) {
-        squadEl.innerHTML = WINDFACE_PLUSHIES.map(function (p) {
-          const isSelected = p.id === active.id;
-          return (
-            '<button type="button" onclick="selectHomepagePlushie(\\'' + p.id + '\\')" aria-pressed="' + (isSelected ? "true" : "false") + '" class="plushie-squad-card group flex flex-col items-center justify-center rounded-2xl border p-2.5 sm:p-3 cursor-pointer backdrop-blur-sm ' +
-            (isSelected
-              ? 'border-foreground/30 shadow-md ring-2 ring-primary/25'
-              : 'border-border/80 bg-card/75 hover:bg-card hover:border-foreground/20') +
-            '" style="' + (isSelected ? 'background-color: ' + p.tintBg + ';' : '') + '">' +
-            '<img src="' + p.src + '" alt="' + escapeHtml(p.name) + ' Windface" loading="lazy" class="h-12 w-16 sm:h-14 sm:w-20 object-contain select-none" />' +
-            '<span class="mt-1.5 text-[11px] font-semibold tracking-tight ' + (isSelected ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground') + '">' + escapeHtml(p.name) + '</span>' +
-            '</button>'
-          );
-        }).join("");
-      }
-    }
-
-    function selectHomepagePlushie(id) {
-      activePlushieId = id;
-      renderHomepagePlushieUI();
-    }
-
     initHeroPlushieSky();
-    renderHomepagePlushieUI();
     renderMarquee();
     setAgentMockupScenario(0);
     setCodMockupScenario(0);
