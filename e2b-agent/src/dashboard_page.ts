@@ -271,18 +271,29 @@ export function renderWindfaceDashboardHtml(): string {
     }
     .dashboard-mascot-choice:focus-visible {
       outline: 3px solid rgba(230, 0, 118, 0.28);
-      outline-offset: 2px;
+      outline-offset: 3px;
     }
     .dashboard-mascot-choice img {
       transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
     }
     .dashboard-mascot-choice:hover img,
     .dashboard-mascot-choice[aria-pressed="true"] img {
-      transform: scale(1.08) translateY(-2px);
+      transform: scale(1.06) translateY(-3px);
+    }
+    .dashboard-avatar-swatch {
+      transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease;
+    }
+    .dashboard-avatar-swatch:hover {
+      transform: translateY(-2px);
+    }
+    .dashboard-avatar-swatch:focus-visible {
+      outline: 3px solid rgba(230, 0, 118, 0.24);
+      outline-offset: 3px;
     }
     @media (prefers-reduced-motion: reduce) {
       .dashboard-mascot-choice,
-      .dashboard-mascot-choice img {
+      .dashboard-mascot-choice img,
+      .dashboard-avatar-swatch {
         transition: none;
       }
     }
@@ -2092,24 +2103,24 @@ export function renderWindfaceDashboardHtml(): string {
     onclick="if(event.target===this) closeDashboardMascotModal()"
     class="hidden fixed inset-0 z-50 bg-zinc-950/35 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
   >
-    <div class="w-full max-w-[600px] max-h-[92dvh] overflow-y-auto rounded-[28px] border border-zinc-200/90 bg-white p-4 sm:p-6 shadow-[0_24px_80px_rgba(24,24,27,0.18)]">
+      <div class="w-full max-w-[600px] max-h-[92dvh] overflow-y-auto rounded-[32px] border border-zinc-200/90 bg-white p-5 sm:p-7 shadow-[0_28px_90px_rgba(24,24,27,0.22)]">
       <div class="flex items-start justify-between gap-4">
         <div>
-          <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[#E60076]">Your companion</p>
-          <h2 class="mt-0.5 text-lg sm:text-xl font-bold tracking-[-0.03em] text-zinc-950">Choose your Windface</h2>
-          <p class="mt-0.5 text-xs sm:text-sm text-zinc-500">Pick a mascot and give it a name for this chat.</p>
+          <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-[#E60076]">Agent avatar</p>
+          <h2 class="mt-1 text-2xl sm:text-[28px] font-bold tracking-[-0.04em] text-zinc-950">Choose your Windface</h2>
+          <p class="mt-1.5 max-w-[420px] text-sm leading-5 text-zinc-500">Pick a colour to change your avatar, then give it a name for this chat.</p>
         </div>
-        <button type="button" onclick="closeDashboardMascotModal()" aria-label="Close mascot picker" class="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 flex items-center justify-center cursor-pointer shrink-0">
+        <button type="button" onclick="closeDashboardMascotModal()" aria-label="Close avatar picker" class="w-9 h-9 rounded-2xl bg-zinc-100 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 flex items-center justify-center cursor-pointer shrink-0 transition-colors">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
-      <div id="dashboard-mascot-choices" class="mt-4 grid grid-cols-3 gap-2 sm:gap-2.5"></div>
-      <form onsubmit="saveDashboardMascot(event)" class="mt-4 flex flex-col sm:flex-row gap-2.5 sm:items-end">
+      <div id="dashboard-mascot-choices" class="mt-6"></div>
+      <form onsubmit="saveDashboardMascot(event)" class="mt-5 rounded-2xl border border-zinc-200/80 bg-zinc-50/75 p-3 sm:p-4 flex flex-col sm:flex-row gap-3 sm:items-end shadow-[0_8px_24px_rgba(24,24,27,0.04)]">
         <label class="flex-1">
-          <span class="mb-1 block text-xs font-semibold text-zinc-700">Name your mascot</span>
-          <input id="dashboard-mascot-name-input" type="text" maxlength="32" required autocomplete="off" placeholder="e.g. Rose" class="w-full h-10 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-[#E60076] focus:ring-2 focus:ring-pink-100" />
+          <span class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-500">Avatar name</span>
+          <input id="dashboard-mascot-name-input" type="text" maxlength="32" required autocomplete="off" placeholder="e.g. Rose" class="w-full h-12 rounded-xl border border-zinc-200 bg-white px-4 text-[15px] font-medium text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-[#E60076] focus:ring-4 focus:ring-pink-100/80" />
         </label>
-        <button type="submit" class="h-10 rounded-xl bg-[#E60076] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#CC0069] active:scale-[0.98] cursor-pointer">Save mascot</button>
+        <button type="submit" class="h-12 rounded-xl bg-[#E60076] px-6 text-[15px] font-bold text-white shadow-[0_8px_18px_rgba(230,0,118,0.22)] transition hover:bg-[#CC0069] hover:shadow-[0_10px_22px_rgba(230,0,118,0.28)] active:scale-[0.98] cursor-pointer">Save Avatar</button>
       </form>
     </div>
   </div>
@@ -2830,14 +2841,21 @@ export function renderWindfaceDashboardHtml(): string {
     function renderDashboardMascotChoices() {
       const choices = document.getElementById('dashboard-mascot-choices');
       if (!choices) return;
-      choices.innerHTML = dashboardMascots.map((mascot) => {
-        const selected = mascot.id === selectedDashboardMascotId;
-        return '<button type="button" onclick="selectDashboardMascot(\\'' + mascot.id + '\\')" aria-pressed="' + String(selected) + '" class="dashboard-mascot-choice group flex min-h-[96px] flex-col items-center justify-center rounded-2xl border p-2.5 cursor-pointer" style="background:' + mascot.tint + ';border-color:' + (selected ? mascot.swatch : 'rgba(228, 228, 231, 0.9)') + ';box-shadow:' + (selected ? '0 0 0 3px ' + mascot.swatch + '2e' : 'none') + '">' +
-          '<img src="' + mascot.src + '" alt="' + mascot.name + ' Windface mascot" class="h-11 w-16 object-contain select-none" loading="lazy" />' +
-          '<span class="mt-1 text-xs sm:text-sm font-bold text-zinc-800">' + mascot.name + '</span>' +
-          '<span class="text-[10px] font-medium text-zinc-500 leading-tight">' + mascot.vibe + '</span>' +
-        '</button>';
-      }).join('');
+      const selected = dashboardMascots.find((mascot) => mascot.id === selectedDashboardMascotId) || dashboardMascots[0];
+      choices.innerHTML = '<div class="relative overflow-hidden rounded-[28px] border border-zinc-200/80 p-5 sm:p-7 text-center" style="background: radial-gradient(circle at 50% 18%, rgba(255,255,255,0.92), ' + selected.tint + ' 68%, rgba(255,255,255,0.9))">' +
+        '<div class="absolute inset-x-10 top-0 h-px bg-white/90"></div>' +
+        '<div class="mx-auto flex h-36 w-36 sm:h-44 sm:w-44 items-center justify-center rounded-full border border-white/90 bg-white/60 shadow-[0_18px_38px_rgba(24,24,27,0.12)] backdrop-blur-sm">' +
+          '<img src="' + selected.src + '" alt="' + selected.name + ' Windface avatar" class="h-[78%] w-[78%] object-contain select-none drop-shadow-[0_8px_10px_rgba(24,24,27,0.15)]" />' +
+        '</div>' +
+        '<p class="mt-4 text-lg font-bold tracking-[-0.02em] text-zinc-900">' + selected.name + '</p>' +
+        '<p class="mt-1 text-sm text-zinc-500">' + selected.vibe + '</p>' +
+        '<div class="mt-5 flex flex-wrap justify-center gap-2.5" role="group" aria-label="Choose avatar colour">' +
+          dashboardMascots.map((mascot) => {
+            const isSelected = mascot.id === selected.id;
+            return '<button type="button" onclick="selectDashboardMascot(\\'' + mascot.id + '\\')" aria-label="Choose ' + mascot.name + ' avatar colour" aria-pressed="' + String(isSelected) + '" class="dashboard-avatar-swatch relative h-10 w-10 rounded-full cursor-pointer" style="background:' + mascot.swatch + ';box-shadow:' + (isSelected ? '0 0 0 3px white, 0 0 0 5px ' + mascot.swatch : 'inset 0 1px 2px rgba(24,24,27,0.16)') + '"><span class="sr-only">' + mascot.name + '</span></button>';
+          }).join('') +
+        '</div>' +
+      '</div>';
     }
 
     function openDashboardMascotModal() {
@@ -2876,7 +2894,7 @@ export function renderWindfaceDashboardHtml(): string {
       dashboardMascotCustomName = nextName;
       applyDashboardMascot();
       closeDashboardMascotModal();
-      showToast(nextName + ' is now your Windface companion.');
+      showToast(nextName + ' is now your Windface avatar.');
     }
 
     document.addEventListener('keydown', (event) => {
