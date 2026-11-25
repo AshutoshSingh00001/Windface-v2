@@ -233,6 +233,96 @@ export function renderWindfaceHomepageHtml(): string {
         0 20px 38px -10px oklch(0.62 0.25 350 / 0.24),
         0 4px 10px -2px oklch(0.28 0.06 350 / 0.1);
     }
+
+    @keyframes plushie-float {
+      0%, 100% {
+        transform: translateY(0px) rotate(0deg);
+      }
+      50% {
+        transform: translateY(-9px) rotate(1.4deg);
+      }
+    }
+
+    @keyframes plushie-float-alt {
+      0%, 100% {
+        transform: translateY(0px) rotate(0deg);
+      }
+      50% {
+        transform: translateY(-11px) rotate(-1.8deg);
+      }
+    }
+
+    @keyframes plushie-pop {
+      0% {
+        transform: scale(0.84) translateY(6px);
+        opacity: 0.65;
+      }
+      60% {
+        transform: scale(1.07) translateY(-4px);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(1) translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .plushie-hero-float {
+      animation: plushie-float 4.8s ease-in-out infinite;
+      filter: drop-shadow(0 18px 24px rgba(24, 24, 27, 0.14));
+      transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .plushie-hero-float:hover {
+      transform: scale(1.07) translateY(-4px);
+    }
+
+    .plushie-ambient-float {
+      animation: plushie-float 6.2s ease-in-out infinite;
+      filter: drop-shadow(0 14px 20px rgba(24, 24, 27, 0.11));
+      transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 220ms ease;
+    }
+
+    .plushie-ambient-float-alt {
+      animation: plushie-float-alt 7.1s ease-in-out infinite;
+      filter: drop-shadow(0 14px 20px rgba(24, 24, 27, 0.11));
+      transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 220ms ease;
+    }
+
+    .plushie-ambient-float:hover,
+    .plushie-ambient-float-alt:hover {
+      transform: scale(1.14) translateY(-6px) rotate(0deg);
+    }
+
+    .plushie-pop {
+      animation: plushie-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .plushie-squad-card {
+      transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 220ms ease, border-color 200ms ease, background-color 200ms ease;
+    }
+
+    .plushie-squad-card:hover {
+      transform: translateY(-5px) scale(1.03);
+    }
+
+    .plushie-squad-card:hover img {
+      transform: scale(1.09) translateY(-2px);
+    }
+
+    .plushie-squad-card img {
+      transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      filter: drop-shadow(0 8px 12px rgba(24, 24, 27, 0.12));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .plushie-hero-float,
+      .plushie-ambient-float,
+      .plushie-ambient-float-alt,
+      .plushie-pop {
+        animation: none !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -241,8 +331,8 @@ export function renderWindfaceHomepageHtml(): string {
     <header class="sticky top-0 z-30 border-b border-border/60 bg-background/70 backdrop-blur">
       <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4">
         <a href="/" class="flex items-center gap-2.5">
-          <span class="grid h-9 w-9 aspect-square shrink-0 place-items-center overflow-hidden rounded-[8px] bg-primary">
-            <img src="/assets/aistudio/bgrvl__1__91c6b4d1.png" alt="Windface logo" class="h-8 w-8 aspect-square object-contain" />
+          <span class="grid h-9 w-9 aspect-square shrink-0 place-items-center overflow-hidden rounded-[10px] border border-border/80 bg-card shadow-2xs">
+            <img id="homepage-nav-mascot" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015256-xigABOHKIATRxx7q7fwKvqSRjKIluk.png" alt="Windface logo" class="h-8 w-8 object-contain" />
           </span>
           <span class="text-lg font-bold tracking-tight">Windface</span>
         </a>
@@ -259,9 +349,53 @@ export function renderWindfaceHomepageHtml(): string {
     <!-- Hero -->
     <section id="start" class="relative overflow-hidden">
       <div class="absolute inset-0 bg-hero"></div>
-      <div class="relative mx-auto max-w-7xl px-4 pb-16 pt-14 text-center sm:px-6 md:pb-24 md:pt-28">
+      <div id="hero-plushie-ambient-glow" class="pointer-events-none absolute inset-x-0 top-0 h-[420px] opacity-65 transition-all duration-500" style="background: radial-gradient(38% 50% at 50% 18%, rgba(255, 138, 198, 0.34), transparent 72%);"></div>
+
+      <!-- Ambient Floating Plushie Friends (Desktop Only) -->
+      <div class="pointer-events-none absolute inset-0 mx-auto hidden max-w-7xl lg:block" aria-hidden="true">
+        <button type="button" onclick="selectHomepagePlushie('sky')" tabindex="-1" title="Switch to Sky Windface" class="pointer-events-auto absolute left-8 top-24 cursor-pointer border-0 bg-transparent p-0 focus:outline-none">
+          <img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015261-oVS5HgpM0sQaq0BGeQieHvbWI3biaq.png" alt="" class="plushie-ambient-float w-24 xl:w-28 object-contain -rotate-6 opacity-95" style="animation-delay: -0.6s;" />
+        </button>
+        <button type="button" onclick="selectHomepagePlushie('sunny')" tabindex="-1" title="Switch to Sunny Windface" class="pointer-events-auto absolute right-10 top-20 cursor-pointer border-0 bg-transparent p-0 focus:outline-none">
+          <img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015258-Abkrdxqz06meqSf30YXCnttEX1C6jp.png" alt="" class="plushie-ambient-float-alt w-24 xl:w-28 object-contain rotate-6 opacity-95" style="animation-delay: -1.8s;" />
+        </button>
+        <button type="button" onclick="selectHomepagePlushie('mint')" tabindex="-1" title="Switch to Mint Windface" class="pointer-events-auto absolute left-14 bottom-24 cursor-pointer border-0 bg-transparent p-0 focus:outline-none">
+          <img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015276-RcQ5Hu78gdyEb6dbDjmO9rsbZsaN7m.png" alt="" class="plushie-ambient-float-alt w-20 xl:w-24 object-contain rotate-3 opacity-90" style="animation-delay: -3.1s;" />
+        </button>
+        <button type="button" onclick="selectHomepagePlushie('violet')" tabindex="-1" title="Switch to Violet Windface" class="pointer-events-auto absolute right-14 bottom-24 cursor-pointer border-0 bg-transparent p-0 focus:outline-none">
+          <img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015263-SIegBuAQ0mmMEyKvkn60hO5w8UU1Z2.png" alt="" class="plushie-ambient-float w-20 xl:w-24 object-contain -rotate-6 opacity-90" style="animation-delay: -2.4s;" />
+        </button>
+      </div>
+
+      <div class="relative mx-auto max-w-7xl px-4 pb-16 pt-10 text-center sm:px-6 md:pb-24 md:pt-20">
+        <!-- Interactive Hero Plushie Companion -->
+        <div class="mx-auto mb-5 sm:mb-7 flex flex-col items-center">
+          <button
+            type="button"
+            id="hero-plushie-trigger"
+            onclick="cycleHomepagePlushie()"
+            aria-label="Switch Windface companion color"
+            class="group relative cursor-pointer border-0 bg-transparent p-0 focus:outline-none"
+          >
+            <div id="hero-plushie-halo" class="pointer-events-none absolute -inset-3 rounded-full blur-2xl opacity-55 transition-colors duration-500" style="background: rgba(255, 138, 198, 0.48);"></div>
+            <img
+              id="hero-plushie-img"
+              src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015256-xigABOHKIATRxx7q7fwKvqSRjKIluk.png"
+              alt="Windface plush cloud companion"
+              class="plushie-hero-float relative h-24 w-32 sm:h-28 sm:w-40 md:h-32 md:w-44 object-contain select-none"
+            />
+          </button>
+
+          <!-- Compact 9-Plushie Mood Switcher Pill -->
+          <div class="mt-2.5 inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-border/80 bg-card/85 px-2.5 py-1.5 shadow-xs backdrop-blur-md">
+            <div id="hero-plushie-swatches" class="flex items-center gap-1.5" role="radiogroup" aria-label="Choose Windface companion"></div>
+            <span class="hidden sm:inline-block h-3.5 w-px bg-border/80 mx-0.5"></span>
+            <span id="hero-plushie-label" class="hidden sm:inline-block text-[11px] font-semibold text-muted-foreground pr-1">Rose · Tap to switch</span>
+          </div>
+        </div>
+
         <h1 class="mx-auto max-w-4xl font-display text-5xl leading-[0.96] tracking-tight sm:text-6xl md:text-8xl">
-          Say it. <em class="text-lavender-ink">Windface</em> gets it done.
+          Say it. <em id="hero-brand-emphasis" class="text-lavender-ink transition-colors duration-300">Windface</em> gets it done.
         </h1>
         <p class="mx-auto mt-4 sm:mt-6 max-w-2xl text-base text-muted-foreground sm:text-lg md:text-xl">
           One AI agent for every Indian app — groceries, trains, cabs, hotels and bills. You talk, it orders, you pay with one tap.
@@ -690,12 +824,31 @@ export function renderWindfaceHomepageHtml(): string {
       </div>
     </section>
 
-    <!-- CTA -->
+    <!-- CTA + Windface Plushie Squad -->
     <section class="relative overflow-hidden">
       <div class="absolute inset-0 bg-hero"></div>
-      <div class="relative mx-auto max-w-4xl px-4 py-20 sm:px-6 md:py-28 text-center">
-        <h2 class="font-display text-4xl sm:text-5xl md:text-7xl">Just ask it to do something!</h2>
-        <a href="/dashboard" class="mt-8 sm:mt-10 inline-block rounded-full bg-primary px-7 py-3.5 sm:px-8 sm:py-4 text-base sm:text-lg font-semibold text-primary-foreground hover:opacity-90">Start talking to Windface</a>
+      <div class="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24 text-center">
+        <span class="inline-block text-xs font-semibold uppercase tracking-widest text-muted-foreground">Pick your companion</span>
+        <h2 class="mt-2 font-display text-4xl sm:text-5xl md:text-7xl">Just ask it to do something!</h2>
+        <p class="mx-auto mt-3 max-w-xl text-sm sm:text-base text-muted-foreground">
+          Nine fluffy Windface moods, one relentless helper. Tap any friend below to customize your companion.
+        </p>
+
+        <!-- Interactive 9-Plushie Squad Parade -->
+        <div
+          id="homepage-plushie-squad"
+          class="mx-auto mt-8 sm:mt-10 grid max-w-4xl grid-cols-3 gap-2.5 sm:gap-3.5 md:grid-cols-9"
+          aria-label="Windface plushie companions"
+        ></div>
+
+        <div class="mt-5 inline-flex items-center gap-2 rounded-full border border-border/80 bg-card/85 px-4 py-1.5 text-xs font-medium text-foreground shadow-2xs backdrop-blur-md">
+          <span id="squad-active-dot" class="h-2.5 w-2.5 rounded-full shrink-0" style="background-color: #FF8AC6;"></span>
+          <span id="squad-active-caption"><strong>Rose</strong> · Your everyday Windface companion</span>
+        </div>
+
+        <div class="mt-7 sm:mt-9">
+          <a href="/dashboard" class="inline-block rounded-full bg-primary px-7 py-3.5 sm:px-8 sm:py-4 text-base sm:text-lg font-semibold text-primary-foreground shadow-composer hover:opacity-90 transition">Start talking to Windface</a>
+        </div>
       </div>
     </section>
 
@@ -1260,6 +1413,187 @@ export function renderWindfaceHomepageHtml(): string {
       }
     }
 
+    const WINDFACE_PLUSHIES = [
+      {
+        id: "rose",
+        name: "Rose",
+        vibe: "Your everyday Windface companion",
+        swatch: "#FF8AC6",
+        glow: "rgba(255, 138, 198, 0.36)",
+        halo: "rgba(255, 138, 198, 0.52)",
+        tintBg: "rgba(255, 232, 244, 0.72)",
+        src: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015256-xigABOHKIATRxx7q7fwKvqSRjKIluk.png"
+      },
+      {
+        id: "sunny",
+        name: "Sunny",
+        vibe: "Morning groceries & instant reorders",
+        swatch: "#FFC928",
+        glow: "rgba(255, 201, 40, 0.30)",
+        halo: "rgba(255, 201, 40, 0.48)",
+        tintBg: "rgba(255, 247, 214, 0.76)",
+        src: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015258-Abkrdxqz06meqSf30YXCnttEX1C6jp.png"
+      },
+      {
+        id: "tangerine",
+        name: "Tangerine",
+        vibe: "Hot food orders & dinner cravings",
+        swatch: "#FF7A29",
+        glow: "rgba(255, 122, 41, 0.30)",
+        halo: "rgba(255, 122, 41, 0.46)",
+        tintBg: "rgba(255, 236, 222, 0.76)",
+        src: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015259-ZodY17tdGQbEygBtunsh6d9hulN9BG.png"
+      },
+      {
+        id: "sky",
+        name: "Sky",
+        vibe: "Trains, flights & effortless travel",
+        swatch: "#4AB8FF",
+        glow: "rgba(74, 184, 255, 0.30)",
+        halo: "rgba(74, 184, 255, 0.48)",
+        tintBg: "rgba(226, 244, 255, 0.76)",
+        src: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015261-oVS5HgpM0sQaq0BGeQieHvbWI3biaq.png"
+      },
+      {
+        id: "violet",
+        name: "Violet",
+        vibe: "Late-night errands & smart nudges",
+        swatch: "#B66BFF",
+        glow: "rgba(182, 107, 255, 0.32)",
+        halo: "rgba(182, 107, 255, 0.48)",
+        tintBg: "rgba(241, 231, 255, 0.76)",
+        src: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015263-SIegBuAQ0mmMEyKvkn60hO5w8UU1Z2.png"
+      },
+      {
+        id: "lemon",
+        name: "Lemon",
+        vibe: "Quick bill pay & flash deals",
+        swatch: "#D8F268",
+        glow: "rgba(216, 242, 104, 0.34)",
+        halo: "rgba(216, 242, 104, 0.52)",
+        tintBg: "rgba(247, 252, 220, 0.80)",
+        src: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015281-vf2mIBmkfZW2523QJeeGa0eIgrLeEe.png"
+      },
+      {
+        id: "mint",
+        name: "Mint",
+        vibe: "Calm checkouts & saved sessions",
+        swatch: "#6BE7F0",
+        glow: "rgba(107, 231, 240, 0.32)",
+        halo: "rgba(107, 231, 240, 0.50)",
+        tintBg: "rgba(224, 252, 254, 0.78)",
+        src: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015276-RcQ5Hu78gdyEb6dbDjmO9rsbZsaN7m.png"
+      },
+      {
+        id: "matcha",
+        name: "Matcha",
+        vibe: "Fresh staples & daily essentials",
+        swatch: "#59E66A",
+        glow: "rgba(89, 230, 106, 0.28)",
+        halo: "rgba(89, 230, 106, 0.46)",
+        tintBg: "rgba(226, 252, 230, 0.78)",
+        src: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015260-LAKLigbjhIWXPofEeIY1uIaIQMVYaA.png"
+      },
+      {
+        id: "peach",
+        name: "Peach",
+        vibe: "Weekend bookings & cozy plans",
+        swatch: "#F6958E",
+        glow: "rgba(246, 149, 142, 0.32)",
+        halo: "rgba(246, 149, 142, 0.50)",
+        tintBg: "rgba(254, 235, 232, 0.78)",
+        src: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015269-rvfxUHLXL1FXFNvHur0j3nCdeaWmuG.png"
+      }
+    ];
+
+    let activePlushieId = "rose";
+
+    function renderHomepagePlushieUI(animateHero) {
+      const active = WINDFACE_PLUSHIES.find(function (p) { return p.id === activePlushieId; }) || WINDFACE_PLUSHIES[0];
+
+      const heroImg = document.getElementById("hero-plushie-img");
+      if (heroImg) {
+        heroImg.src = active.src;
+        heroImg.alt = active.name + " Windface plush cloud companion";
+        if (animateHero) {
+          heroImg.classList.remove("plushie-pop");
+          void heroImg.offsetWidth;
+          heroImg.classList.add("plushie-pop");
+        }
+      }
+
+      const navImg = document.getElementById("homepage-nav-mascot");
+      if (navImg) {
+        navImg.src = active.src;
+      }
+
+      const heroGlow = document.getElementById("hero-plushie-ambient-glow");
+      if (heroGlow) {
+        heroGlow.style.background = "radial-gradient(38% 50% at 50% 18%, " + active.glow + ", transparent 72%)";
+      }
+
+      const heroHalo = document.getElementById("hero-plushie-halo");
+      if (heroHalo) {
+        heroHalo.style.background = active.halo;
+      }
+
+      const heroLabel = document.getElementById("hero-plushie-label");
+      if (heroLabel) {
+        heroLabel.textContent = active.name + " · Tap to switch";
+      }
+
+      const squadDot = document.getElementById("squad-active-dot");
+      if (squadDot) {
+        squadDot.style.backgroundColor = active.swatch;
+      }
+
+      const squadCaption = document.getElementById("squad-active-caption");
+      if (squadCaption) {
+        squadCaption.innerHTML = "<strong>" + escapeHtml(active.name) + "</strong> · " + escapeHtml(active.vibe);
+      }
+
+      const swatchesEl = document.getElementById("hero-plushie-swatches");
+      if (swatchesEl) {
+        swatchesEl.innerHTML = WINDFACE_PLUSHIES.map(function (p) {
+          const isSelected = p.id === active.id;
+          return (
+            '<button type="button" role="radio" aria-checked="' + (isSelected ? "true" : "false") + '" aria-label="Choose ' + escapeHtml(p.name) + ' Windface" title="' + escapeHtml(p.name) + '" onclick="selectHomepagePlushie(\\'' + p.id + '\\')" class="h-4 w-4 sm:h-4.5 sm:w-4.5 rounded-full transition-transform duration-200 cursor-pointer border ' +
+            (isSelected ? 'scale-125 ring-2 ring-foreground/25 border-white shadow-xs' : 'border-black/10 opacity-80 hover:opacity-100 hover:scale-110') +
+            '" style="background-color: ' + p.swatch + ';"></button>'
+          );
+        }).join("");
+      }
+
+      const squadEl = document.getElementById("homepage-plushie-squad");
+      if (squadEl) {
+        squadEl.innerHTML = WINDFACE_PLUSHIES.map(function (p) {
+          const isSelected = p.id === active.id;
+          return (
+            '<button type="button" onclick="selectHomepagePlushie(\\'' + p.id + '\\')" aria-pressed="' + (isSelected ? "true" : "false") + '" class="plushie-squad-card group flex flex-col items-center justify-center rounded-2xl border p-2.5 sm:p-3 cursor-pointer backdrop-blur-sm ' +
+            (isSelected
+              ? 'border-foreground/30 shadow-md ring-2 ring-primary/25'
+              : 'border-border/80 bg-card/75 hover:bg-card hover:border-foreground/20') +
+            '" style="' + (isSelected ? 'background-color: ' + p.tintBg + ';' : '') + '">' +
+            '<img src="' + p.src + '" alt="' + escapeHtml(p.name) + ' Windface" loading="lazy" class="h-12 w-16 sm:h-14 sm:w-20 object-contain select-none" />' +
+            '<span class="mt-1.5 text-[11px] font-semibold tracking-tight ' + (isSelected ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground') + '">' + escapeHtml(p.name) + '</span>' +
+            '</button>'
+          );
+        }).join("");
+      }
+    }
+
+    function selectHomepagePlushie(id) {
+      activePlushieId = id;
+      renderHomepagePlushieUI(true);
+    }
+
+    function cycleHomepagePlushie() {
+      const idx = WINDFACE_PLUSHIES.findIndex(function (p) { return p.id === activePlushieId; });
+      const next = WINDFACE_PLUSHIES[(idx + 1) % WINDFACE_PLUSHIES.length];
+      selectHomepagePlushie(next.id);
+    }
+
+    renderHomepagePlushieUI(false);
     renderMarquee();
     setAgentMockupScenario(0);
     setCodMockupScenario(0);
