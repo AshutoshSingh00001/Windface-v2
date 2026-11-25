@@ -234,68 +234,61 @@ export function renderWindfaceHomepageHtml(): string {
         0 4px 10px -2px oklch(0.28 0.06 350 / 0.1);
     }
 
-    @keyframes plushie-float {
-      0%, 100% {
-        transform: translateY(0px) rotate(0deg);
-      }
-      50% {
-        transform: translateY(-9px) rotate(1.4deg);
-      }
+    .hero-sky-stage {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
     }
 
-    @keyframes plushie-float-alt {
-      0%, 100% {
-        transform: translateY(0px) rotate(0deg);
-      }
-      50% {
-        transform: translateY(-11px) rotate(-1.8deg);
-      }
+    .hero-sky-cloud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      will-change: transform;
+      pointer-events: auto;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
-    @keyframes plushie-pop {
+    .hero-sky-cloud-inner {
+      display: block;
+      transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 260ms ease;
+    }
+
+    .hero-sky-cloud:hover .hero-sky-cloud-inner {
+      transform: scale(1.16) translateY(-8px) rotate(-4deg);
+    }
+
+    .hero-sky-cloud.is-booped .hero-sky-cloud-inner {
+      transform: scale(1.24, 0.88) translateY(-14px);
+    }
+
+    .hero-sky-aurora {
+      position: absolute;
+      inset: -12%;
+      pointer-events: none;
+      opacity: 0.62;
+      animation: hero-aurora-drift 18s ease-in-out infinite alternate;
+      background:
+        radial-gradient(36% 38% at 18% 24%, rgba(255, 138, 198, 0.34), transparent 72%),
+        radial-gradient(34% 36% at 82% 20%, rgba(74, 184, 255, 0.32), transparent 72%),
+        radial-gradient(38% 40% at 74% 82%, rgba(182, 107, 255, 0.30), transparent 72%),
+        radial-gradient(34% 36% at 24% 84%, rgba(107, 231, 240, 0.30), transparent 72%),
+        radial-gradient(30% 30% at 50% 48%, rgba(255, 201, 40, 0.22), transparent 70%);
+    }
+
+    @keyframes hero-aurora-drift {
       0% {
-        transform: scale(0.84) translateY(6px);
-        opacity: 0.65;
+        transform: translate3d(-2%, -1.5%, 0) scale(1);
       }
-      60% {
-        transform: scale(1.07) translateY(-4px);
-        opacity: 1;
+      50% {
+        transform: translate3d(2%, 1.5%, 0) scale(1.04);
       }
       100% {
-        transform: scale(1) translateY(0);
-        opacity: 1;
+        transform: translate3d(-1.5%, 2%, 0) scale(1.02);
       }
-    }
-
-    .plushie-hero-float {
-      animation: plushie-float 4.8s ease-in-out infinite;
-      filter: drop-shadow(0 18px 24px rgba(24, 24, 27, 0.14));
-      transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    .plushie-hero-float:hover {
-      transform: scale(1.07) translateY(-4px);
-    }
-
-    .plushie-ambient-float {
-      animation: plushie-float 6.2s ease-in-out infinite;
-      filter: drop-shadow(0 14px 20px rgba(24, 24, 27, 0.11));
-      transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 220ms ease;
-    }
-
-    .plushie-ambient-float-alt {
-      animation: plushie-float-alt 7.1s ease-in-out infinite;
-      filter: drop-shadow(0 14px 20px rgba(24, 24, 27, 0.11));
-      transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 220ms ease;
-    }
-
-    .plushie-ambient-float:hover,
-    .plushie-ambient-float-alt:hover {
-      transform: scale(1.14) translateY(-6px) rotate(0deg);
-    }
-
-    .plushie-pop {
-      animation: plushie-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     .plushie-squad-card {
@@ -316,10 +309,7 @@ export function renderWindfaceHomepageHtml(): string {
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .plushie-hero-float,
-      .plushie-ambient-float,
-      .plushie-ambient-float-alt,
-      .plushie-pop {
+      .hero-sky-aurora {
         animation: none !important;
       }
     }
@@ -331,8 +321,8 @@ export function renderWindfaceHomepageHtml(): string {
     <header class="sticky top-0 z-30 border-b border-border/60 bg-background/70 backdrop-blur">
       <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4">
         <a href="/" class="flex items-center gap-2.5">
-          <span class="grid h-9 w-9 aspect-square shrink-0 place-items-center overflow-hidden rounded-[10px] border border-border/80 bg-card shadow-2xs">
-            <img id="homepage-nav-mascot" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015256-xigABOHKIATRxx7q7fwKvqSRjKIluk.png" alt="Windface logo" class="h-8 w-8 object-contain" />
+          <span class="grid h-9 w-9 aspect-square shrink-0 place-items-center overflow-hidden rounded-[8px] bg-primary">
+            <img src="/assets/aistudio/bgrvl__1__91c6b4d1.png" alt="Windface logo" class="h-8 w-8 aspect-square object-contain" />
           </span>
           <span class="text-lg font-bold tracking-tight">Windface</span>
         </a>
@@ -349,53 +339,21 @@ export function renderWindfaceHomepageHtml(): string {
     <!-- Hero -->
     <section id="start" class="relative overflow-hidden">
       <div class="absolute inset-0 bg-hero"></div>
-      <div id="hero-plushie-ambient-glow" class="pointer-events-none absolute inset-x-0 top-0 h-[420px] opacity-65 transition-all duration-500" style="background: radial-gradient(38% 50% at 50% 18%, rgba(255, 138, 198, 0.34), transparent 72%);"></div>
+      <div class="hero-sky-aurora" aria-hidden="true"></div>
 
-      <!-- Ambient Floating Plushie Friends (Desktop Only) -->
-      <div class="pointer-events-none absolute inset-0 mx-auto hidden max-w-7xl lg:block" aria-hidden="true">
-        <button type="button" onclick="selectHomepagePlushie('sky')" tabindex="-1" title="Switch to Sky Windface" class="pointer-events-auto absolute left-8 top-24 cursor-pointer border-0 bg-transparent p-0 focus:outline-none">
-          <img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015261-oVS5HgpM0sQaq0BGeQieHvbWI3biaq.png" alt="" class="plushie-ambient-float w-24 xl:w-28 object-contain -rotate-6 opacity-95" style="animation-delay: -0.6s;" />
-        </button>
-        <button type="button" onclick="selectHomepagePlushie('sunny')" tabindex="-1" title="Switch to Sunny Windface" class="pointer-events-auto absolute right-10 top-20 cursor-pointer border-0 bg-transparent p-0 focus:outline-none">
-          <img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015258-Abkrdxqz06meqSf30YXCnttEX1C6jp.png" alt="" class="plushie-ambient-float-alt w-24 xl:w-28 object-contain rotate-6 opacity-95" style="animation-delay: -1.8s;" />
-        </button>
-        <button type="button" onclick="selectHomepagePlushie('mint')" tabindex="-1" title="Switch to Mint Windface" class="pointer-events-auto absolute left-14 bottom-24 cursor-pointer border-0 bg-transparent p-0 focus:outline-none">
-          <img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015276-RcQ5Hu78gdyEb6dbDjmO9rsbZsaN7m.png" alt="" class="plushie-ambient-float-alt w-20 xl:w-24 object-contain rotate-3 opacity-90" style="animation-delay: -3.1s;" />
-        </button>
-        <button type="button" onclick="selectHomepagePlushie('violet')" tabindex="-1" title="Switch to Violet Windface" class="pointer-events-auto absolute right-14 bottom-24 cursor-pointer border-0 bg-transparent p-0 focus:outline-none">
-          <img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015263-SIegBuAQ0mmMEyKvkn60hO5w8UU1Z2.png" alt="" class="plushie-ambient-float w-20 xl:w-24 object-contain -rotate-6 opacity-90" style="animation-delay: -2.4s;" />
-        </button>
-      </div>
+      <!-- Kinetic Multi-Depth Colorful Plushie Cloud Sky Background -->
+      <div id="hero-plushie-sky" class="hero-sky-stage" aria-hidden="true"></div>
 
-      <div class="relative mx-auto max-w-7xl px-4 pb-16 pt-10 text-center sm:px-6 md:pb-24 md:pt-20">
-        <!-- Interactive Hero Plushie Companion -->
-        <div class="mx-auto mb-5 sm:mb-7 flex flex-col items-center">
-          <button
-            type="button"
-            id="hero-plushie-trigger"
-            onclick="cycleHomepagePlushie()"
-            aria-label="Switch Windface companion color"
-            class="group relative cursor-pointer border-0 bg-transparent p-0 focus:outline-none"
-          >
-            <div id="hero-plushie-halo" class="pointer-events-none absolute -inset-3 rounded-full blur-2xl opacity-55 transition-colors duration-500" style="background: rgba(255, 138, 198, 0.48);"></div>
-            <img
-              id="hero-plushie-img"
-              src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015256-xigABOHKIATRxx7q7fwKvqSRjKIluk.png"
-              alt="Windface plush cloud companion"
-              class="plushie-hero-float relative h-24 w-32 sm:h-28 sm:w-40 md:h-32 md:w-44 object-contain select-none"
-            />
-          </button>
+      <!-- Soft Center Readability Veil so Headline & Composer Stay Crisp -->
+      <div
+        class="pointer-events-none absolute inset-0"
+        style="background: radial-gradient(56% 52% at 50% 48%, rgba(254, 248, 250, 0.52) 0%, rgba(254, 248, 250, 0.14) 68%, transparent 100%);"
+        aria-hidden="true"
+      ></div>
 
-          <!-- Compact 9-Plushie Mood Switcher Pill -->
-          <div class="mt-2.5 inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-border/80 bg-card/85 px-2.5 py-1.5 shadow-xs backdrop-blur-md">
-            <div id="hero-plushie-swatches" class="flex items-center gap-1.5" role="radiogroup" aria-label="Choose Windface companion"></div>
-            <span class="hidden sm:inline-block h-3.5 w-px bg-border/80 mx-0.5"></span>
-            <span id="hero-plushie-label" class="hidden sm:inline-block text-[11px] font-semibold text-muted-foreground pr-1">Rose · Tap to switch</span>
-          </div>
-        </div>
-
+      <div class="relative z-10 mx-auto max-w-7xl px-4 pb-16 pt-14 text-center sm:px-6 md:pb-24 md:pt-28">
         <h1 class="mx-auto max-w-4xl font-display text-5xl leading-[0.96] tracking-tight sm:text-6xl md:text-8xl">
-          Say it. <em id="hero-brand-emphasis" class="text-lavender-ink transition-colors duration-300">Windface</em> gets it done.
+          Say it. <em class="text-lavender-ink">Windface</em> gets it done.
         </h1>
         <p class="mx-auto mt-4 sm:mt-6 max-w-2xl text-base text-muted-foreground sm:text-lg md:text-xl">
           One AI agent for every Indian app — groceries, trains, cabs, hotels and bills. You talk, it orders, you pay with one tap.
@@ -1507,40 +1465,168 @@ export function renderWindfaceHomepageHtml(): string {
     ];
 
     let activePlushieId = "rose";
+    let heroSkyRafId = null;
 
-    function renderHomepagePlushieUI(animateHero) {
-      const active = WINDFACE_PLUSHIES.find(function (p) { return p.id === activePlushieId; }) || WINDFACE_PLUSHIES[0];
+    function initHeroPlushieSky() {
+      const stage = document.getElementById("hero-plushie-sky");
+      const heroSection = document.getElementById("start");
+      if (!stage || !heroSection) return;
 
-      const heroImg = document.getElementById("hero-plushie-img");
-      if (heroImg) {
-        heroImg.src = active.src;
-        heroImg.alt = active.name + " Windface plush cloud companion";
-        if (animateHero) {
-          heroImg.classList.remove("plushie-pop");
-          void heroImg.offsetWidth;
-          heroImg.classList.add("plushie-pop");
+      if (heroSkyRafId) {
+        cancelAnimationFrame(heroSkyRafId);
+        heroSkyRafId = null;
+      }
+
+      // 9 colorful plushie clouds choreographed across top sky, mid-flanks, and bottom horizon
+      const cloudSpecs = [
+        // Top sky band (above headline — crisp & colorful)
+        { plushie: WINDFACE_PLUSHIES[0], xFrac: 0.08, yFrac: 0.03, size: 96,  speed:  16, amp: 9,  freq: 0.95, phase: 0.0, depth: 0.95, opacity: 0.92, tilt: -5 },
+        { plushie: WINDFACE_PLUSHIES[1], xFrac: 0.34, yFrac: 0.02, size: 78,  speed: -12, amp: 8,  freq: 1.10, phase: 1.4, depth: 0.65, opacity: 0.85, tilt:  4 },
+        { plushie: WINDFACE_PLUSHIES[3], xFrac: 0.64, yFrac: 0.03, size: 92,  speed:  14, amp: 10, freq: 0.86, phase: 2.6, depth: 0.90, opacity: 0.90, tilt: -4 },
+        { plushie: WINDFACE_PLUSHIES[2], xFrac: 0.86, yFrac: 0.06, size: 84,  speed: -15, amp: 9,  freq: 1.02, phase: 3.8, depth: 0.80, opacity: 0.88, tilt:  6 },
+        // Mid-sky dreamy parallax layer
+        { plushie: WINDFACE_PLUSHIES[4], xFrac: 0.03, yFrac: 0.44, size: 108, speed:  19, amp: 14, freq: 0.78, phase: 1.9, depth: 1.10, opacity: 0.68, tilt: -6 },
+        { plushie: WINDFACE_PLUSHIES[6], xFrac: 0.88, yFrac: 0.46, size: 104, speed: -17, amp: 13, freq: 0.84, phase: 4.5, depth: 1.05, opacity: 0.68, tilt:  5 },
+        // Lower horizon band (around suggestion chips)
+        { plushie: WINDFACE_PLUSHIES[7], xFrac: 0.14, yFrac: 0.82, size: 94,  speed:  15, amp: 10, freq: 0.90, phase: 2.2, depth: 0.88, opacity: 0.88, tilt: -4 },
+        { plushie: WINDFACE_PLUSHIES[5], xFrac: 0.48, yFrac: 0.86, size: 80,  speed: -13, amp: 8,  freq: 1.04, phase: 0.7, depth: 0.70, opacity: 0.84, tilt:  4 },
+        { plushie: WINDFACE_PLUSHIES[8], xFrac: 0.79, yFrac: 0.81, size: 98,  speed:  17, amp: 11, freq: 0.82, phase: 3.3, depth: 0.95, opacity: 0.90, tilt:  5 }
+      ];
+
+      stage.innerHTML = "";
+      let stageW = Math.max(stage.clientWidth || window.innerWidth, 320);
+      let stageH = Math.max(stage.clientHeight || 580, 420);
+      let isCompact = stageW < 640;
+
+      const nodes = cloudSpecs.map(function (spec) {
+        const el = document.createElement("div");
+        el.className = "hero-sky-cloud";
+        el.setAttribute("title", spec.plushie.name + " Windface");
+
+        const inner = document.createElement("span");
+        inner.className = "hero-sky-cloud-inner";
+
+        const img = document.createElement("img");
+        img.src = spec.plushie.src;
+        img.alt = "";
+        img.draggable = false;
+        img.style.width = "100%";
+        img.style.height = "auto";
+        img.style.display = "block";
+        img.style.filter = "drop-shadow(0 14px 20px " + spec.plushie.glow + ")";
+
+        inner.appendChild(img);
+        el.appendChild(inner);
+        stage.appendChild(el);
+
+        const state = {
+          spec: spec,
+          el: el,
+          x: spec.xFrac * stageW,
+          boopVel: 0,
+          boopOffset: 0
+        };
+
+        el.addEventListener("click", function () {
+          state.boopVel = -16;
+          el.classList.add("is-booped");
+          setTimeout(function () { el.classList.remove("is-booped"); }, 240);
+          selectHomepagePlushie(spec.plushie.id);
+        });
+
+        return state;
+      });
+
+      function applySizes() {
+        stageW = Math.max(stage.clientWidth || window.innerWidth, 320);
+        stageH = Math.max(stage.clientHeight || 580, 420);
+        isCompact = stageW < 640;
+        const scale = isCompact ? 0.62 : stageW < 1024 ? 0.82 : 1;
+        nodes.forEach(function (n) {
+          const w = Math.round(n.spec.size * scale);
+          n.el.style.width = w + "px";
+          n.el.style.opacity = String(isCompact ? Math.max(0.5, n.spec.opacity - 0.14) : n.spec.opacity);
+          n.el.style.zIndex = n.spec.depth > 0.85 ? "2" : "1";
+        });
+      }
+
+      applySizes();
+      window.addEventListener("resize", applySizes);
+
+      let targetPtrX = 0;
+      let targetPtrY = 0;
+      let ptrX = 0;
+      let ptrY = 0;
+
+      heroSection.addEventListener("mousemove", function (e) {
+        const rect = heroSection.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        targetPtrX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+        targetPtrY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      });
+
+      heroSection.addEventListener("mouseleave", function () {
+        targetPtrX = 0;
+        targetPtrY = 0;
+      });
+
+      const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let lastTs = performance.now();
+
+      function tick(now) {
+        const dt = Math.min((now - lastTs) / 1000, 0.05);
+        lastTs = now;
+        const t = now / 1000;
+
+        ptrX += (targetPtrX - ptrX) * 0.06;
+        ptrY += (targetPtrY - ptrY) * 0.06;
+
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          const s = n.spec;
+          const pad = s.size + 40;
+
+          if (!reduceMotion) {
+            n.x += s.speed * (isCompact ? 0.72 : 1) * dt;
+            if (s.speed > 0 && n.x > stageW + pad) {
+              n.x = -pad;
+            } else if (s.speed < 0 && n.x < -pad) {
+              n.x = stageW + pad;
+            }
+          }
+
+          // Spring bounce when clicked
+          if (Math.abs(n.boopOffset) > 0.05 || Math.abs(n.boopVel) > 0.05) {
+            n.boopOffset += n.boopVel;
+            n.boopVel += -n.boopOffset * 0.22;
+            n.boopVel *= 0.82;
+          } else {
+            n.boopOffset = 0;
+            n.boopVel = 0;
+          }
+
+          const bobY = reduceMotion ? 0 : Math.sin(t * s.freq + s.phase) * s.amp;
+          const swayRot = reduceMotion ? s.tilt : s.tilt + Math.sin(t * (s.freq * 0.75) + s.phase) * 4.5;
+          const parX = ptrX * 26 * s.depth;
+          const parY = ptrY * 18 * s.depth;
+
+          const drawX = n.x + parX;
+          const drawY = s.yFrac * stageH + bobY + parY + n.boopOffset;
+
+          n.el.style.transform =
+            "translate3d(" + drawX.toFixed(1) + "px, " + drawY.toFixed(1) + "px, 0) rotate(" + swayRot.toFixed(2) + "deg)";
+        }
+
+        if (!reduceMotion) {
+          heroSkyRafId = requestAnimationFrame(tick);
         }
       }
 
-      const navImg = document.getElementById("homepage-nav-mascot");
-      if (navImg) {
-        navImg.src = active.src;
-      }
+      tick(performance.now());
+    }
 
-      const heroGlow = document.getElementById("hero-plushie-ambient-glow");
-      if (heroGlow) {
-        heroGlow.style.background = "radial-gradient(38% 50% at 50% 18%, " + active.glow + ", transparent 72%)";
-      }
-
-      const heroHalo = document.getElementById("hero-plushie-halo");
-      if (heroHalo) {
-        heroHalo.style.background = active.halo;
-      }
-
-      const heroLabel = document.getElementById("hero-plushie-label");
-      if (heroLabel) {
-        heroLabel.textContent = active.name + " · Tap to switch";
-      }
+    function renderHomepagePlushieUI() {
+      const active = WINDFACE_PLUSHIES.find(function (p) { return p.id === activePlushieId; }) || WINDFACE_PLUSHIES[0];
 
       const squadDot = document.getElementById("squad-active-dot");
       if (squadDot) {
@@ -1550,18 +1636,6 @@ export function renderWindfaceHomepageHtml(): string {
       const squadCaption = document.getElementById("squad-active-caption");
       if (squadCaption) {
         squadCaption.innerHTML = "<strong>" + escapeHtml(active.name) + "</strong> · " + escapeHtml(active.vibe);
-      }
-
-      const swatchesEl = document.getElementById("hero-plushie-swatches");
-      if (swatchesEl) {
-        swatchesEl.innerHTML = WINDFACE_PLUSHIES.map(function (p) {
-          const isSelected = p.id === active.id;
-          return (
-            '<button type="button" role="radio" aria-checked="' + (isSelected ? "true" : "false") + '" aria-label="Choose ' + escapeHtml(p.name) + ' Windface" title="' + escapeHtml(p.name) + '" onclick="selectHomepagePlushie(\\'' + p.id + '\\')" class="h-4 w-4 sm:h-4.5 sm:w-4.5 rounded-full transition-transform duration-200 cursor-pointer border ' +
-            (isSelected ? 'scale-125 ring-2 ring-foreground/25 border-white shadow-xs' : 'border-black/10 opacity-80 hover:opacity-100 hover:scale-110') +
-            '" style="background-color: ' + p.swatch + ';"></button>'
-          );
-        }).join("");
       }
 
       const squadEl = document.getElementById("homepage-plushie-squad");
@@ -1584,16 +1658,11 @@ export function renderWindfaceHomepageHtml(): string {
 
     function selectHomepagePlushie(id) {
       activePlushieId = id;
-      renderHomepagePlushieUI(true);
+      renderHomepagePlushieUI();
     }
 
-    function cycleHomepagePlushie() {
-      const idx = WINDFACE_PLUSHIES.findIndex(function (p) { return p.id === activePlushieId; });
-      const next = WINDFACE_PLUSHIES[(idx + 1) % WINDFACE_PLUSHIES.length];
-      selectHomepagePlushie(next.id);
-    }
-
-    renderHomepagePlushieUI(false);
+    initHeroPlushieSky();
+    renderHomepagePlushieUI();
     renderMarquee();
     setAgentMockupScenario(0);
     setCodMockupScenario(0);
