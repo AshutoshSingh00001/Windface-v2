@@ -558,9 +558,9 @@ export function renderWindfaceHomepageHtml(): string {
 
     <!-- Pillars -->
     <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 md:py-24">
-      <h2 class="max-w-3xl font-display text-4xl leading-tight sm:text-5xl md:text-6xl">
-        A friend who knows you <em class="text-muted-foreground">— and your taste.</em>
-      </h2>
+              <h2 class="max-w-3xl font-display text-4xl leading-tight sm:text-5xl md:text-6xl">
+                One tap on your phone <em class="text-muted-foreground">— when the cart is ready.</em>
+              </h2>
 
       <!-- Redesigned Instant UPI Checkout Phone & Mascots Showcase -->
       <div class="mt-8 sm:mt-12">
