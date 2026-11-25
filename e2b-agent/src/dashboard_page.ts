@@ -2041,7 +2041,7 @@ export function renderWindfaceDashboardHtml(): string {
 
   <!-- MODAL: COMPOSIO OFFICIAL AUTH CONNECTION -->
   <div id="oauth-modal" onclick="if(event.target===this) closeOAuthModal()" class="hidden fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div id="oauth-modal-body" class="bg-white rounded-[28px] border border-zinc-200/80 shadow-[0_28px_90px_rgba(0,0,0,0.22)] max-w-[480px] w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+    <div id="oauth-modal-body" class="bg-white rounded-[28px] border border-zinc-200/70 shadow-[0_24px_80px_rgba(15,23,42,0.16)] max-w-[460px] w-full max-h-[90dvh] overflow-y-auto p-6 sm:p-7 space-y-5 animate-in fade-in zoom-in-95 duration-150">
     </div>
   </div>
 
@@ -8979,10 +8979,10 @@ export function renderWindfaceDashboardHtml(): string {
       'zomato': { url: 'https://cdn.simpleicons.org/zomato/E23744', fit: 'contain' },
       'blinkit': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/49/b7/58/49b7587e-2457-2a8e-f18c-6a5bcb9add04/AppIcon-0-0-1x_U007ephone-0-1-0-sRGB-85-220.png/100x100bb.jpg', fit: 'cover' },
       'zepto': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/cb/c9/54/cbc95491-10f3-6171-be37-78d4a33aca86/Default-0-0-1x_U007emarketing-0-7-0-85-220.png/100x100bb.jpg', fit: 'cover' },
-      'bigbasket': { url: 'https://cdn.simpleicons.org/bigbasket/84C225', fit: 'contain' },
+      'bigbasket': { url: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-RhLcba0IEvXia93QAKA5rbya6TVgJP.png', fit: 'contain' },
       'dominos-india': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://dominos.co.in&size=128', fit: 'contain' },
       'eatsure': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cd/20/31/cd2031e8-1976-942c-34ce-f4e81a4b1755/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.jpg', fit: 'cover' },
-      'irctc': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/96/12/c4/9612c4a9-594c-492a-8e3d-2293ecba31c0/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'irctc': { url: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-JNsFWw015ArbCiMTLSMwo7COY9qqvZ.png', fit: 'contain' },
       'makemytrip': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://makemytrip.com&size=128', fit: 'contain' },
       'goibibo': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://goibibo.com&size=128', fit: 'contain' },
       'confirmtkt': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://confirmtkt.com&size=128', fit: 'contain' },
@@ -9003,7 +9003,7 @@ export function renderWindfaceDashboardHtml(): string {
       'groww': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d6/9e/50/d69e5032-7295-0087-922a-467f8ec44e8f/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'policybazaar': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/af/15/46/af1546ff-c161-8d75-e478-2450598fab78/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'hdfc': { url: 'https://cdn.simpleicons.org/hdfcbank/004C8F', fit: 'contain' },
-      'amazon-in': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/df/f0/dc/dff0dc57-57f9-c83e-9a0e-3bfcfcd80c05/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/100x100bb.jpg', fit: 'cover' },
+      'amazon-in': { url: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-PhMyJViW9QEMd5a1yt5qA48yeNLHpB.png', fit: 'cover' },
       'flipkart': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ba/85/65/ba856547-a003-1403-defb-3b3dbf329769/AppIcon-fk-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'myntra': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/d1/71/0d/d1710d5e-a5d9-90d3-b5bd-ec8d67e08896/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'nykaa': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/28/af/87/28af874f-3334-2062-6c09-51ef69679523/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/100x100bb.jpg', fit: 'cover' },
@@ -10577,6 +10577,74 @@ export function renderWindfaceDashboardHtml(): string {
         .join('');
     }
 
+    function getComposioPermissionIconSvg(kind) {
+      if (kind === 'eye') {
+        return '<svg class="w-4 h-4 text-zinc-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+      }
+      if (kind === 'calendar-plus') {
+        return '<svg class="w-4 h-4 text-zinc-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M12 13v4"/><path d="M10 15h4"/></svg>';
+      }
+      if (kind === 'edit') {
+        return '<svg class="w-4 h-4 text-zinc-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+      }
+      if (kind === 'trash') {
+        return '<svg class="w-4 h-4 text-zinc-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
+      }
+      if (kind === 'send') {
+        return '<svg class="w-4 h-4 text-zinc-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>';
+      }
+      if (kind === 'plus') {
+        return '<svg class="w-4 h-4 text-zinc-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>';
+      }
+      return '<svg class="w-4 h-4 text-zinc-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
+    }
+
+    function buildComposioPermissionRows(item) {
+      const scopesList = Array.isArray(item.scopes) ? item.scopes : [];
+      if (item.id === 'googlecalendar') {
+        return [
+          { icon: 'eye', label: 'View your events', scope: 'calendar.readonly' },
+          { icon: 'calendar-plus', label: 'Create events', scope: 'calendar.events' },
+          { icon: 'edit', label: 'Edit events', scope: 'calendar.events' },
+          { icon: 'trash', label: 'Delete events', scope: 'calendar.events' },
+        ];
+      }
+      if (item.id === 'gmail') {
+        return [
+          { icon: 'eye', label: 'Read your emails', scope: 'gmail.readonly' },
+          { icon: 'send', label: 'Send emails', scope: 'gmail.send' },
+          { icon: 'edit', label: 'Organize and modify emails', scope: 'gmail.modify' },
+        ];
+      }
+      return scopesList.map((scope) => {
+        const rawScope = String(scope || '');
+        const lower = rawScope.toLowerCase();
+        const withoutUrl = rawScope.includes('://') ? rawScope.slice(rawScope.lastIndexOf('/') + 1) : rawScope;
+        const prettyBase = withoutUrl
+          .replace(/[._:/-]+/g, ' ')
+          .trim();
+        const capLabel = prettyBase
+          ? prettyBase.charAt(0).toUpperCase() + prettyBase.slice(1)
+          : 'Access workspace data';
+        if (lower.includes('readonly') || lower.includes('read') || lower.includes('view')) {
+          return { icon: 'eye', label: capLabel, scope };
+        }
+        if (lower.includes('delete') || lower.includes('remove')) {
+          return { icon: 'trash', label: capLabel, scope };
+        }
+        if (lower.includes('send') || lower.includes('publish')) {
+          return { icon: 'send', label: capLabel, scope };
+        }
+        if (lower.includes('create') || lower.includes('add') || lower.includes('insert')) {
+          return { icon: 'plus', label: capLabel, scope };
+        }
+        if (lower.includes('write') || lower.includes('edit') || lower.includes('modify') || lower.includes('update')) {
+          return { icon: 'edit', label: capLabel, scope };
+        }
+        return { icon: 'shield', label: capLabel, scope };
+      });
+    }
+
     function renderComposioConnectModalState(item, state) {
       const container = document.getElementById('oauth-modal-body');
       if (!container || !item) return;
@@ -10588,13 +10656,27 @@ export function renderWindfaceDashboardHtml(): string {
       const initials = String(item.name || item.id || 'AP')
         .slice(0, 2)
         .toUpperCase();
+      const isGoogleProvider =
+        item.provider === 'google' ||
+        String(item.category || '').toLowerCase().includes('google');
+      const providerLabel = isGoogleProvider ? 'Google' : item.name;
+
+      const iconTileHtml = \`
+          <img
+            src="\${escapeHtml(primaryIcon)}"
+            alt="\${escapeHtml(item.name)}"
+            class="w-7 h-7 object-contain"
+            onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='\${escapeHtml(fallbackIcon)}';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
+          />
+          <span class="hidden text-xs font-bold text-[#E60076]">\${escapeHtml(initials)}</span>
+        \`;
 
       let bodySectionHtml = '';
 
       if (state.stage === 'loading') {
         bodySectionHtml = \`
-          <div class="p-7 rounded-2xl bg-zinc-50/80 border border-zinc-200/80 flex flex-col items-center justify-center text-center space-y-3">
-            <div class="w-11 h-11 rounded-2xl bg-white border border-zinc-200/80 shadow-2xs flex items-center justify-center">
+          <div class="p-6 rounded-[20px] bg-[#F4F4F6] flex flex-col items-center justify-center text-center space-y-3">
+            <div class="w-10 h-10 rounded-2xl bg-white border border-zinc-200/70 shadow-2xs flex items-center justify-center">
               <svg class="w-5 h-5 text-[#E60076] animate-spin" viewBox="0 0 24 24" fill="none">
                 <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.5"></circle>
                 <path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
@@ -10608,7 +10690,7 @@ export function renderWindfaceDashboardHtml(): string {
         \`;
       } else if (state.stage === 'error') {
         bodySectionHtml = \`
-          <div class="p-4 rounded-2xl bg-red-50/80 border border-red-200/80 text-xs text-red-700 space-y-3">
+          <div class="p-4 rounded-[20px] bg-red-50/80 border border-red-200/80 text-xs text-red-700 space-y-3">
             <div class="flex items-center gap-2 font-semibold text-red-900 text-[13.5px]">
               <svg class="w-4 h-4 text-red-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="10"></circle>
@@ -10621,7 +10703,7 @@ export function renderWindfaceDashboardHtml(): string {
             <button
               type="button"
               onclick="launchComposioPopupOAuth('\${escapeHtml(item.id)}', true)"
-              class="h-8 px-4 rounded-full bg-zinc-950 hover:bg-zinc-800 text-xs font-semibold text-white transition-colors cursor-pointer"
+              class="h-9 px-4 rounded-full bg-[#111113] hover:bg-zinc-800 text-xs font-semibold text-white transition-colors cursor-pointer"
             >
               Retry connection
             </button>
@@ -10629,136 +10711,134 @@ export function renderWindfaceDashboardHtml(): string {
         \`;
       } else if (state.stage === 'ready') {
         bodySectionHtml = \`
-          <div class="p-4 rounded-2xl bg-white border border-zinc-200/85 space-y-3.5">
-            <div class="flex items-center gap-2">
-              <span class="w-5 h-5 rounded-full bg-zinc-950 text-white text-[10.5px] font-bold flex items-center justify-center shrink-0">1</span>
-              <h3 class="text-[13.5px] font-semibold text-zinc-950 tracking-[-0.01em]">Authorize access</h3>
-            </div>
-            <p class="text-xs text-zinc-500 leading-relaxed">
-              Open the official authorization page for <strong class="font-semibold text-zinc-800">\${escapeHtml(item.name)}</strong> in a new tab.
-              \${item.authMode === 'API_KEY' ? 'Enter your API key or credentials on the secure page.' : 'Sign in and approve access with your provider.'}
-            </p>
-
-            <a
-              href="\${escapeHtml(state.authUrl)}"
-              target="_blank"
-              rel="noopener noreferrer"
-              onclick="onComposioAuthLinkClicked('\${escapeHtml(item.id)}')"
-              class="w-full h-10 px-4 rounded-full bg-zinc-950 hover:bg-zinc-800 active:scale-[0.99] text-white font-semibold text-[13px] flex items-center justify-center gap-2 text-center shadow-2xs cursor-pointer transition-all"
-            >
-              <span>Continue with \${escapeHtml(item.name)}</span>
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                <polyline points="15 3 21 3 21 9"></polyline>
-                <line x1="10" y1="14" x2="21" y2="3"></line>
-              </svg>
-            </a>
-
-            <div class="flex items-center gap-2">
-              <input
-                type="text"
-                readonly
-                value="\${escapeHtml(state.authUrl)}"
-                class="flex-1 min-w-0 h-9 px-3 text-[11px] font-mono bg-zinc-50 text-zinc-500 border border-zinc-200/80 rounded-xl focus:outline-none tabular-nums truncate"
-              />
-              <button
-                type="button"
-                onclick="copyComposioAuthLink('\${escapeHtml(state.authUrl)}')"
-                class="h-9 px-3.5 rounded-full bg-white hover:bg-zinc-50 border border-zinc-200/90 text-xs font-semibold text-zinc-700 hover:text-zinc-950 transition-colors shrink-0 cursor-pointer"
+          <div class="space-y-4">
+            <div class="space-y-2.5">
+              <a
+                href="\${escapeHtml(state.authUrl)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                onclick="onComposioAuthLinkClicked('\${escapeHtml(item.id)}')"
+                class="w-full h-[50px] px-5 rounded-full bg-[#111113] hover:bg-zinc-800 active:scale-[0.99] text-white font-semibold text-[15px] flex items-center justify-center gap-2 text-center cursor-pointer transition-all"
               >
-                Copy link
-              </button>
+                <span>Continue with \${escapeHtml(providerLabel)}</span>
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  <polyline points="15 3 21 3 21 9"></polyline>
+                  <line x1="10" y1="14" x2="21" y2="3"></line>
+                </svg>
+              </a>
+              <p class="text-center text-[12.5px] text-zinc-400">
+                Opens \${escapeHtml(providerLabel)} in a new tab. \${item.authMode === 'API_KEY' ? 'Enter your credentials, then come back.' : 'Approve access, then come back.'}
+              </p>
             </div>
-          </div>
 
-          <div class="p-4 rounded-2xl bg-zinc-50/80 border border-zinc-200/80 space-y-3">
-            <div class="flex items-start gap-2.5 min-w-0">
-              <span class="w-5 h-5 mt-0.5 rounded-full bg-[#FCE7F3] border border-[#E60076]/25 text-[#BE185D] text-[10.5px] font-bold flex items-center justify-center shrink-0">2</span>
-              <div class="min-w-0 flex-1 space-y-1">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-[13.5px] font-semibold text-zinc-950 leading-snug">Waiting for authorization</span>
-                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#FCE7F3] text-[#BE185D] text-[10.5px] font-semibold leading-none">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#E60076] animate-pulse"></span>
-                    <span>Auto-detect</span>
-                  </span>
-                </div>
-                <p id="oauth-modal-poll-status" class="text-xs text-zinc-500 leading-relaxed">
-                  \${escapeHtml(state.statusText || 'Complete sign-in in the new tab — we will connect automatically.')}
-                </p>
+            <div class="rounded-[18px] bg-[#F4F4F6] px-4 py-3.5 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-6 h-6 rounded-full bg-[#FCE7F3] flex items-center justify-center shrink-0">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#E60076] animate-pulse"></span>
+                </span>
+                <span id="oauth-modal-poll-status" class="text-[13.5px] text-zinc-600 truncate">
+                  \${escapeHtml(state.statusText || 'Waiting for approval...')}
+                </span>
               </div>
-            </div>
-            <div class="flex items-center justify-between gap-3 pt-2.5 border-t border-zinc-200/70">
-              <span class="text-[11px] text-zinc-400">Already finished signing in?</span>
               <button
                 type="button"
                 id="btn-verify-composio-now"
                 onclick="verifyComposioConnectionNow('\${escapeHtml(item.id)}', false)"
-                class="h-8 px-3.5 rounded-full bg-white hover:bg-zinc-100 active:scale-[0.98] border border-zinc-200/90 text-xs font-semibold text-zinc-800 hover:text-zinc-950 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs transition-all"
+                class="text-[13.5px] font-semibold text-zinc-900 hover:text-black transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 Verify now
+              </button>
+            </div>
+
+            <div class="flex items-center justify-center gap-1.5 text-[13px] pt-0.5">
+              <span class="text-zinc-400">Or share this link</span>
+              <button
+                type="button"
+                onclick="copyComposioAuthLink('\${escapeHtml(state.authUrl)}')"
+                class="inline-flex items-center gap-1.5 font-medium text-zinc-900 hover:text-black transition-colors cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5 text-zinc-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="11" height="11" x="9" y="9" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span>Copy link</span>
               </button>
             </div>
           </div>
         \`;
       }
 
-      const scopesList = Array.isArray(item.scopes) ? item.scopes : [];
+      const permissionRows = buildComposioPermissionRows(item);
+      const actionsCount =
+        typeof item.actionCount === 'number' && item.actionCount > permissionRows.length
+          ? item.actionCount
+          : permissionRows.length;
       let scopesHtml = '';
-      if (scopesList.length > 0) {
-        const badges = scopesList
-          .map((s) => '<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-mono bg-white border border-zinc-200/85 text-zinc-600">' + escapeHtml(s) + '</span>')
+      if (permissionRows.length > 0) {
+        const rowsHtml = permissionRows
+          .map((row) => \`
+            <div class="px-3.5 py-3 flex items-center justify-between gap-3">
+              <span class="flex items-center gap-3 min-w-0">
+                \${getComposioPermissionIconSvg(row.icon)}
+                <span class="text-[13.5px] font-medium text-zinc-900 truncate">\${escapeHtml(row.label)}</span>
+              </span>
+              <span class="text-[12px] font-mono text-zinc-400 shrink-0">\${escapeHtml(row.scope)}</span>
+            </div>
+          \`)
           .join('');
         scopesHtml = \`
-          <details class="group rounded-2xl bg-zinc-100/80 border border-zinc-100 overflow-hidden">
-            <summary class="list-none cursor-pointer px-4 py-3 flex items-center justify-between gap-3 text-xs text-zinc-700 [&::-webkit-details-marker]:hidden">
-              <span class="flex items-center gap-2 font-medium">
-                <svg class="w-4 h-4 text-zinc-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
-                Permissions <span class="text-zinc-400">· \${scopesList.length} \${scopesList.length === 1 ? 'access item' : 'access items'}</span>
+          <details open class="group rounded-[20px] bg-[#F4F4F6] p-1.5">
+            <summary class="list-none cursor-pointer px-3 py-2.5 flex items-center justify-between gap-3 select-none [&::-webkit-details-marker]:hidden">
+              <span class="flex items-center gap-2 text-[13.5px]">
+                <svg class="w-4 h-4 text-zinc-800 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  <path d="M12 22V2L4 5v7c0 6 8 10 8 10z" fill="currentColor"/>
+                </svg>
+                <span class="font-semibold text-zinc-900">Permissions</span>
+                <span class="text-zinc-400">· \${actionsCount} \${actionsCount === 1 ? 'action' : 'actions'}</span>
               </span>
-              <span class="flex items-center gap-1 text-zinc-500">Review <svg class="w-3.5 h-3.5 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" /></svg></span>
+              <svg class="w-4 h-4 text-zinc-500 transition-transform duration-150 group-open:rotate-180 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
             </summary>
-            <div class="px-4 pb-3 flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">\${badges}</div>
+            <div class="mt-1 rounded-[14px] bg-white border border-zinc-200/50 divide-y divide-zinc-100 max-h-[216px] overflow-y-auto">
+              \${rowsHtml}
+            </div>
           </details>
         \`;
       }
 
       container.innerHTML = \`
-        <div class="flex items-center justify-between gap-3.5 border-b border-zinc-100 pb-4">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-12 h-12 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex items-center justify-center p-2.5 shrink-0">
-              <img
-                src="\${escapeHtml(primaryIcon)}"
-                alt="\${escapeHtml(item.name)}"
-                class="w-7 h-7 object-contain"
-                onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='\${escapeHtml(fallbackIcon)}';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
-              />
-              <span class="hidden text-xs font-bold text-[#E60076]">\${escapeHtml(initials)}</span>
+        <div class="flex items-center justify-between gap-3.5">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="w-12 h-12 rounded-2xl bg-white border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex items-center justify-center p-2.5 shrink-0">
+              \${iconTileHtml}
             </div>
             <div class="min-w-0">
-              <p class="text-xs text-zinc-500 truncate">\${escapeHtml(item.category)}</p>
-              <h2 class="text-[18px] font-semibold text-zinc-950 tracking-[-0.02em] truncate">Connect \${escapeHtml(item.name)}</h2>
+              <p class="text-[13px] text-zinc-500 truncate">\${escapeHtml(item.category)}</p>
+              <h2 class="text-[20px] font-bold text-zinc-950 tracking-[-0.025em] leading-tight truncate">Connect \${escapeHtml(item.name)}</h2>
             </div>
           </div>
-          <button type="button" onclick="closeOAuthModal()" aria-label="Close dialog" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors shrink-0 cursor-pointer">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <button type="button" onclick="closeOAuthModal()" aria-label="Close dialog" class="w-9 h-9 rounded-full bg-white border border-zinc-200/90 hover:bg-zinc-50 flex items-center justify-center text-zinc-800 hover:text-zinc-950 transition-colors shrink-0 cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
           </button>
         </div>
 
-        <p class="text-[13px] text-zinc-500 leading-relaxed">\${escapeHtml(item.description)}</p>
+        <p class="text-[14px] text-zinc-500 leading-[1.55]">\${escapeHtml(item.description)}</p>
 
         \${scopesHtml}
 
         \${bodySectionHtml}
 
-        <div class="pt-1">
-          <p class="text-center text-[11px] text-zinc-400">Opens the official \${escapeHtml(item.name)} page in a new tab. Approve access there, then come back here.</p>
-        </div>
-        <div class="pt-3 border-t border-zinc-100 flex items-start gap-2 text-[11px] leading-relaxed text-zinc-400">
-          <svg class="w-3.5 h-3.5 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4Zm0 4.18 5 2.22v3.6c0 3.8-2.34 7.4-5 8.55-2.66-1.15-5-4.75-5-8.55V7.4l5-2.22Z"/></svg>
-          <span>You can disconnect anytime. Connecting alone won&apos;t send messages or book meetings — we&apos;re an assistant, not an overexcited intern.</span>
+        <div class="pt-4 border-t border-zinc-100 flex items-start gap-2.5 text-[12px] leading-relaxed text-zinc-400">
+          <svg class="w-3.5 h-3.5 mt-0.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M17 10h-1V7a4 4 0 0 0-8 0v3H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-3a2 2 0 1 1 4 0v3h-4V7Z"/>
+          </svg>
+          <span>You can disconnect anytime. Windface never sees your \${escapeHtml(providerLabel)} password.</span>
         </div>
       \`;
     }
@@ -10775,7 +10855,7 @@ export function renderWindfaceDashboardHtml(): string {
     function onComposioAuthLinkClicked(appId) {
       const statusEl = document.getElementById('oauth-modal-poll-status');
       if (statusEl) {
-        statusEl.textContent = 'Opened authorization tab — listening for completion...';
+        statusEl.textContent = 'Waiting for approval...';
       }
       startComposioStatusPolling(appId);
     }
@@ -10821,7 +10901,7 @@ export function renderWindfaceDashboardHtml(): string {
 
         if (!isSilentPoll) {
           if (statusEl) {
-            statusEl.textContent = 'Still waiting for authorization — complete sign-in in the opened tab.';
+            statusEl.textContent = 'Still waiting for approval...';
           }
           showToast('Authorization not completed yet. Finish signing in on the opened tab and click Verify again.');
         }
@@ -10832,7 +10912,7 @@ export function renderWindfaceDashboardHtml(): string {
       } finally {
         if (!isSilentPoll && btn) {
           btn.disabled = false;
-          btn.textContent = 'Verify Connection Now';
+          btn.textContent = 'Verify now';
         }
       }
     }
@@ -10886,7 +10966,7 @@ export function renderWindfaceDashboardHtml(): string {
           renderComposioConnectModalState(item, {
             stage: 'ready',
             authUrl: data.redirectUrl,
-            statusText: 'Click "Continue with ' + item.name + '" above to finish connecting.',
+            statusText: 'Waiting for approval...',
           });
           startComposioStatusPolling(appId);
           return;
