@@ -5507,21 +5507,12 @@ export function renderWindfaceDashboardHtml(): string {
       }
 
       const composed = getComposedAskModalAnswer();
-      const eyebrowLabel = allowMultiple
-        ? 'Select one or more'
-        : options.length > 0
-        ? 'Choose an option'
-        : 'Input needed';
 
       dock.innerHTML = \`
         <div class="w-full rounded-[22px] bg-white border border-zinc-200/90 shadow-[0_14px_38px_-8px_rgba(24,24,27,0.12),0_2px_8px_rgba(24,24,27,0.04)] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-150">
           <!-- Question Header -->
           <div class="px-4 sm:px-5 pt-3.5 pb-3 border-b border-zinc-100 flex items-start justify-between gap-3">
-            <div class="min-w-0 flex-1 space-y-1">
-              <div class="flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#E60076] animate-pulse shrink-0"></span>
-                <span class="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#BE185D]">\${eyebrowLabel}</span>
-              </div>
+            <div class="min-w-0 flex-1">
               <div class="text-[14px] sm:text-[14.5px] font-semibold text-zinc-950 leading-snug tracking-[-0.01em] break-words">
                 \${escapeHtml(questionText)}
               </div>
@@ -8979,7 +8970,7 @@ export function renderWindfaceDashboardHtml(): string {
       'zomato': { url: 'https://cdn.simpleicons.org/zomato/E23744', fit: 'contain' },
       'blinkit': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/49/b7/58/49b7587e-2457-2a8e-f18c-6a5bcb9add04/AppIcon-0-0-1x_U007ephone-0-1-0-sRGB-85-220.png/100x100bb.jpg', fit: 'cover' },
       'zepto': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/cb/c9/54/cbc95491-10f3-6171-be37-78d4a33aca86/Default-0-0-1x_U007emarketing-0-7-0-85-220.png/100x100bb.jpg', fit: 'cover' },
-      'bigbasket': { url: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-RhLcba0IEvXia93QAKA5rbya6TVgJP.png', fit: 'contain' },
+      'bigbasket': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/47/3b/d0/473bd031-42cf-4e3c-3a60-65a8005dbf56/AppIcon-0-0-1x_U007emarketing-0-9-0-sRGB-85-220.png/512x512bb.jpg', fit: 'cover' },
       'dominos-india': { url: 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://dominos.co.in&size=128', fit: 'contain' },
       'eatsure': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cd/20/31/cd2031e8-1976-942c-34ce-f4e81a4b1755/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'irctc': { url: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-JNsFWw015ArbCiMTLSMwo7COY9qqvZ.png', fit: 'contain' },
@@ -9003,7 +8994,7 @@ export function renderWindfaceDashboardHtml(): string {
       'groww': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d6/9e/50/d69e5032-7295-0087-922a-467f8ec44e8f/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'policybazaar': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/af/15/46/af1546ff-c161-8d75-e478-2450598fab78/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'hdfc': { url: 'https://cdn.simpleicons.org/hdfcbank/004C8F', fit: 'contain' },
-      'amazon-in': { url: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-PhMyJViW9QEMd5a1yt5qA48yeNLHpB.png', fit: 'cover' },
+      'amazon-in': { url: 'https://cdn.jsdelivr.net/gh/glincker/thesvg@main/public/icons/amazon/default.svg', fit: 'contain' },
       'flipkart': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ba/85/65/ba856547-a003-1403-defb-3b3dbf329769/AppIcon-fk-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'myntra': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/d1/71/0d/d1710d5e-a5d9-90d3-b5bd-ec8d67e08896/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.jpg', fit: 'cover' },
       'nykaa': { url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/28/af/87/28af874f-3334-2062-6c09-51ef69679523/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/100x100bb.jpg', fit: 'cover' },
