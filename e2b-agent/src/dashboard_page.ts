@@ -517,12 +517,21 @@ export function renderWindfaceDashboardHtml(): string {
           </div>
 
           <!-- Windface mascot and label shown during active conversations -->
-          <div id="chat-header-mascot" class="hidden pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 flex-col items-center z-20 select-none">
-            <img src="/assets/aistudio/windface-mascot-header.jpg" alt="Windface" class="w-[64px] h-[64px] sm:w-[72px] sm:h-[72px] object-contain rounded-full bg-white shrink-0" />
-            <span class="-mt-2 relative z-10 inline-flex items-center px-3 py-0.5 rounded-full bg-white border border-zinc-200/80 shadow-[0_2px_8px_rgba(24,24,27,0.06)] text-[11px] font-semibold text-zinc-900 tracking-[-0.01em]">
-              Windface
+          <button
+            type="button"
+            id="chat-header-mascot"
+            onclick="openDashboardMascotModal()"
+            aria-label="Choose your Windface mascot"
+            title="Choose your Windface mascot"
+            class="hidden pointer-events-auto absolute left-1/2 top-2 -translate-x-1/2 flex-col items-center z-20 select-none cursor-pointer group focus:outline-none"
+          >
+            <span class="relative w-[64px] h-[64px] sm:w-[72px] sm:h-[72px] rounded-full bg-white border border-zinc-200/70 shadow-[0_2px_10px_rgba(24,24,27,0.06)] overflow-hidden flex items-center justify-center transition-transform duration-200 group-hover:scale-[1.04] shrink-0">
+              <img id="chat-header-mascot-image" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015256-xigABOHKIATRxx7q7fwKvqSRjKIluk.png" alt="Rose Windface mascot" class="w-[82%] h-[82%] object-contain translate-y-[4%] drop-shadow-[0_2px_4px_rgba(24,24,27,0.12)]" />
             </span>
-          </div>
+            <span id="chat-header-mascot-name" class="-mt-2 relative z-10 inline-flex items-center px-3 py-0.5 rounded-full bg-white border border-zinc-200/80 shadow-[0_2px_8px_rgba(24,24,27,0.06)] text-[11px] font-semibold text-zinc-900 tracking-[-0.01em]">
+              Rose
+            </span>
+          </button>
 
           <!-- Action Buttons Capsule -->
           <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -2083,24 +2092,24 @@ export function renderWindfaceDashboardHtml(): string {
     onclick="if(event.target===this) closeDashboardMascotModal()"
     class="hidden fixed inset-0 z-50 bg-zinc-950/35 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
   >
-    <div class="w-full max-w-[620px] max-h-[90dvh] overflow-y-auto rounded-[28px] border border-zinc-200/90 bg-white p-5 sm:p-7 shadow-[0_24px_80px_rgba(24,24,27,0.18)]">
+    <div class="w-full max-w-[600px] max-h-[92dvh] overflow-y-auto rounded-[28px] border border-zinc-200/90 bg-white p-4 sm:p-6 shadow-[0_24px_80px_rgba(24,24,27,0.18)]">
       <div class="flex items-start justify-between gap-4">
         <div>
           <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[#E60076]">Your companion</p>
-          <h2 class="mt-1 text-xl sm:text-2xl font-bold tracking-[-0.03em] text-zinc-950">Choose your Windface</h2>
-          <p class="mt-1 text-sm text-zinc-500">Pick a mascot and give it a name for this chat.</p>
+          <h2 class="mt-0.5 text-lg sm:text-xl font-bold tracking-[-0.03em] text-zinc-950">Choose your Windface</h2>
+          <p class="mt-0.5 text-xs sm:text-sm text-zinc-500">Pick a mascot and give it a name for this chat.</p>
         </div>
-        <button type="button" onclick="closeDashboardMascotModal()" aria-label="Close mascot picker" class="w-9 h-9 rounded-xl bg-zinc-100 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 flex items-center justify-center cursor-pointer shrink-0">
+        <button type="button" onclick="closeDashboardMascotModal()" aria-label="Close mascot picker" class="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 flex items-center justify-center cursor-pointer shrink-0">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
-      <div id="dashboard-mascot-choices" class="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3"></div>
-      <form onsubmit="saveDashboardMascot(event)" class="mt-5 flex flex-col sm:flex-row gap-3 sm:items-end">
+      <div id="dashboard-mascot-choices" class="mt-4 grid grid-cols-3 gap-2 sm:gap-2.5"></div>
+      <form onsubmit="saveDashboardMascot(event)" class="mt-4 flex flex-col sm:flex-row gap-2.5 sm:items-end">
         <label class="flex-1">
-          <span class="mb-1.5 block text-xs font-semibold text-zinc-700">Name your mascot</span>
-          <input id="dashboard-mascot-name-input" type="text" maxlength="32" required autocomplete="off" placeholder="e.g. Rose" class="w-full h-11 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-[#E60076] focus:ring-2 focus:ring-pink-100" />
+          <span class="mb-1 block text-xs font-semibold text-zinc-700">Name your mascot</span>
+          <input id="dashboard-mascot-name-input" type="text" maxlength="32" required autocomplete="off" placeholder="e.g. Rose" class="w-full h-10 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-[#E60076] focus:ring-2 focus:ring-pink-100" />
         </label>
-        <button type="submit" class="h-11 rounded-xl bg-[#E60076] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#CC0069] active:scale-[0.98] cursor-pointer">Save mascot</button>
+        <button type="submit" class="h-10 rounded-xl bg-[#E60076] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#CC0069] active:scale-[0.98] cursor-pointer">Save mascot</button>
       </form>
     </div>
   </div>
@@ -2793,19 +2802,40 @@ export function renderWindfaceDashboardHtml(): string {
       { id: 'sky', name: 'Sky', vibe: 'Travel plans', swatch: '#4AB8FF', tint: 'rgba(226, 244, 255, 0.76)', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015261-oVS5HgpM0sQaq0BGeQieHvbWI3biaq.png' },
       { id: 'violet', name: 'Violet', vibe: 'Smart nudges', swatch: '#B66BFF', tint: 'rgba(241, 231, 255, 0.76)', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015263-SIegBuAQ0mmMEyKvkn60hO5w8UU1Z2.png' },
       { id: 'lemon', name: 'Lemon', vibe: 'Quick bill pay', swatch: '#D8F268', tint: 'rgba(247, 252, 220, 0.80)', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015281-vf2mIBmkfZW2523QJeeGa0eIgrLeEe.png' },
+      { id: 'mint', name: 'Mint', vibe: 'Calm checkouts', swatch: '#6BE7F0', tint: 'rgba(224, 252, 254, 0.78)', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015276-RcQ5Hu78gdyEb6dbDjmO9rsbZsaN7m.png' },
+      { id: 'matcha', name: 'Matcha', vibe: 'Daily essentials', swatch: '#59E66A', tint: 'rgba(226, 252, 230, 0.78)', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015260-LAKLigbjhIWXPofEeIY1uIaIQMVYaA.png' },
+      { id: 'peach', name: 'Peach', vibe: 'Weekend plans', swatch: '#F6958E', tint: 'rgba(254, 235, 232, 0.78)', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015269-rvfxUHLXL1FXFNvHur0j3nCdeaWmuG.png' },
     ];
     let selectedDashboardMascotId = 'rose';
     let dashboardMascotCustomName = 'Rose';
+
+    function applyDashboardMascot() {
+      const selected = dashboardMascots.find((mascot) => mascot.id === selectedDashboardMascotId) || dashboardMascots[0];
+      const name = dashboardMascotCustomName || selected.name;
+      const targets = [
+        { imgId: 'chat-empty-mascot-image', labelId: 'chat-empty-mascot-name' },
+        { imgId: 'chat-header-mascot-image', labelId: 'chat-header-mascot-name' },
+      ];
+      targets.forEach(({ imgId, labelId }) => {
+        const img = document.getElementById(imgId);
+        const label = document.getElementById(labelId);
+        if (img) {
+          img.src = selected.src;
+          img.alt = name + ' Windface mascot';
+        }
+        if (label) label.textContent = name;
+      });
+    }
 
     function renderDashboardMascotChoices() {
       const choices = document.getElementById('dashboard-mascot-choices');
       if (!choices) return;
       choices.innerHTML = dashboardMascots.map((mascot) => {
         const selected = mascot.id === selectedDashboardMascotId;
-        return '<button type="button" onclick="selectDashboardMascot(\\'' + mascot.id + '\\')" aria-pressed="' + String(selected) + '" class="dashboard-mascot-choice group flex min-h-[132px] flex-col items-center justify-center rounded-2xl border p-3 cursor-pointer" style="background:' + mascot.tint + ';border-color:' + (selected ? mascot.swatch : 'rgba(228, 228, 231, 0.9)') + ';box-shadow:' + (selected ? '0 0 0 3px ' + mascot.swatch + '2e' : 'none') + '">' +
-          '<img src="' + mascot.src + '" alt="' + mascot.name + ' Windface mascot" class="h-16 w-24 object-contain select-none" loading="lazy" />' +
-          '<span class="mt-2 text-sm font-bold text-zinc-800">' + mascot.name + '</span>' +
-          '<span class="mt-0.5 text-[10px] font-medium text-zinc-500">' + mascot.vibe + '</span>' +
+        return '<button type="button" onclick="selectDashboardMascot(\\'' + mascot.id + '\\')" aria-pressed="' + String(selected) + '" class="dashboard-mascot-choice group flex min-h-[96px] flex-col items-center justify-center rounded-2xl border p-2.5 cursor-pointer" style="background:' + mascot.tint + ';border-color:' + (selected ? mascot.swatch : 'rgba(228, 228, 231, 0.9)') + ';box-shadow:' + (selected ? '0 0 0 3px ' + mascot.swatch + '2e' : 'none') + '">' +
+          '<img src="' + mascot.src + '" alt="' + mascot.name + ' Windface mascot" class="h-11 w-16 object-contain select-none" loading="lazy" />' +
+          '<span class="mt-1 text-xs sm:text-sm font-bold text-zinc-800">' + mascot.name + '</span>' +
+          '<span class="text-[10px] font-medium text-zinc-500 leading-tight">' + mascot.vibe + '</span>' +
         '</button>';
       }).join('');
     }
@@ -2830,27 +2860,33 @@ export function renderWindfaceDashboardHtml(): string {
       if (!selected) return;
       selectedDashboardMascotId = selected.id;
       const input = document.getElementById('dashboard-mascot-name-input');
-      if (input && (!input.value.trim() || input.value.trim() === dashboardMascotCustomName)) input.value = selected.name;
+      if (input) {
+        const currentVal = input.value.trim();
+        const isDefaultName = !currentVal || dashboardMascots.some((m) => m.name === currentVal);
+        if (isDefaultName) input.value = selected.name;
+      }
       renderDashboardMascotChoices();
     }
 
     function saveDashboardMascot(event) {
       event.preventDefault();
-      const selected = dashboardMascots.find((mascot) => mascot.id === selectedDashboardMascotId) || dashboardMascots[0];
       const input = document.getElementById('dashboard-mascot-name-input');
       const nextName = input ? input.value.trim().replace(/\\s+/g, ' ').slice(0, 32) : '';
       if (!nextName) return;
       dashboardMascotCustomName = nextName;
-      const image = document.getElementById('chat-empty-mascot-image');
-      const label = document.getElementById('chat-empty-mascot-name');
-      if (image) {
-        image.src = selected.src;
-        image.alt = nextName + ' Windface mascot';
-      }
-      if (label) label.textContent = nextName;
+      applyDashboardMascot();
       closeDashboardMascotModal();
       showToast(nextName + ' is now your Windface companion.');
     }
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        const modal = document.getElementById('dashboard-mascot-modal');
+        if (modal && !modal.classList.contains('hidden')) closeDashboardMascotModal();
+      }
+    });
+
+    applyDashboardMascot();
 
     let activeProfileModalTab = 'memory';
 
