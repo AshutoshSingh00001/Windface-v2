@@ -570,7 +570,7 @@ export function renderWindfaceHomepageHtml(): string {
         >
           <div class="upi-stage-aurora" aria-hidden="true"></div>
 
-          <div class="relative z-10 grid grid-cols-1 items-center gap-10 px-5 py-8 sm:px-8 sm:py-12 md:grid-cols-12 md:gap-8 lg:px-14 lg:py-14">
+          <div class="relative z-10 flex w-full items-center justify-center px-5 py-8 sm:px-8 sm:py-12 lg:px-14 lg:py-14">
             <!-- Right Column: Interactive Animated Phone Stage + Floating Windface Mascots -->
             <div
               id="upi-phone-stage"
