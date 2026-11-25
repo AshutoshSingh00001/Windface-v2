@@ -2106,7 +2106,7 @@ export function renderWindfaceDashboardHtml(): string {
       <div class="w-full max-w-[600px] max-h-[92dvh] overflow-y-auto rounded-[32px] border border-zinc-200/90 bg-white p-5 sm:p-7 shadow-[0_28px_90px_rgba(24,24,27,0.22)]">
       <div class="flex items-start justify-between gap-4">
         <div>
-          <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-[#E60076]">Your personal avatar</p>
+          <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-[#E60076]">Agent avatar</p>
           <h2 class="mt-1 text-2xl sm:text-[28px] font-bold tracking-[-0.04em] text-zinc-950">Choose your Windface</h2>
           <p class="mt-1.5 max-w-[420px] text-sm leading-5 text-zinc-500">Pick a colour to change your avatar, then give it a name for this chat.</p>
         </div>
