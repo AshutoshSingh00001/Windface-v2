@@ -637,8 +637,8 @@ export function renderWindfaceHomepageHtml(): string {
               <div class="upi-phone-float relative z-10 flex items-center justify-center">
                 <div id="upi-phone-tilt" class="upi-phone-tilt">
                   <img
-                    src="/assets/upi-phone-mockup.png"
-                    alt="Windface mobile app showing ConfirmTkt UPI Payment QR for ₹346.00 with Google Pay and PhonePe buttons"
+                    src="/assets/upi-phone-mockup.png?v=2"
+                    alt="Windface mobile app on iPhone Safari showing ConfirmTkt UPI Payment QR for ₹366.00 with Google Pay and PhonePe buttons"
                     class="w-[215px] sm:w-[270px] md:w-[305px] lg:w-[335px] h-auto object-contain drop-shadow-[0_28px_46px_rgba(32,16,44,0.26)]"
                   />
                 </div>
