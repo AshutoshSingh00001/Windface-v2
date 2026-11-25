@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { generateQrSvg } from './upi_page';
 
 export interface HomepageIntegrationApp {
   name: string;
@@ -38,10 +37,6 @@ export function renderWindfaceHomepageHtml(): string {
   const integrations = loadHomepageIntegrations();
   const total = integrations.reduce((n, c) => n + (Array.isArray(c.apps) ? c.apps.length : 0), 0) || 100;
   const integrationsJsonStr = JSON.stringify(integrations);
-  const blinkitQrSvg = generateQrSvg('upi://pay?pa=blinkit.payu@axisbank&pn=Blinkit%20Commerce%20Pvt%20Ltd&am=163.00&cu=INR&tr=BLK202611018942');
-  const dominosQrSvg = generateQrSvg('upi://pay?pa=dominos.paytm@icici&pn=Jubilant%20FoodWorks%20Ltd&am=549.00&cu=INR&tr=DOM202611014410');
-  const confirmtktQrSvg = generateQrSvg('upi://pay?pa=confirmtkt.rzp@hdfcbank&pn=ConfirmTkt%20IRCTC&am=1145.00&cu=INR&tr=CTKT202611019921');
-  const mockupQrsJsonStr = JSON.stringify([blinkitQrSvg, dominosQrSvg, confirmtktQrSvg]);
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -291,25 +286,128 @@ export function renderWindfaceHomepageHtml(): string {
       }
     }
 
-    .plushie-squad-card {
-      transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 220ms ease, border-color 200ms ease, background-color 200ms ease;
+    .upi-stage-aurora {
+      position: absolute;
+      inset: -15%;
+      pointer-events: none;
+      opacity: 0.78;
+      animation: hero-aurora-drift 16s ease-in-out infinite alternate;
+      background:
+        radial-gradient(42% 44% at 72% 32%, rgba(255, 138, 198, 0.34), transparent 70%),
+        radial-gradient(38% 40% at 84% 74%, rgba(74, 184, 255, 0.28), transparent 70%),
+        radial-gradient(36% 36% at 54% 78%, rgba(89, 230, 106, 0.22), transparent 72%),
+        radial-gradient(34% 34% at 62% 20%, rgba(255, 201, 40, 0.22), transparent 70%);
     }
 
-    .plushie-squad-card:hover {
-      transform: translateY(-5px) scale(1.03);
+    .upi-orbit-ring {
+      position: absolute;
+      border-radius: 9999px;
+      border: 1.5px dashed oklch(0.62 0.25 350 / 0.18);
+      pointer-events: none;
+      animation: upi-orbit-spin 42s linear infinite;
     }
 
-    .plushie-squad-card:hover img {
-      transform: scale(1.09) translateY(-2px);
+    .upi-orbit-ring-reverse {
+      border-color: rgba(74, 184, 255, 0.22);
+      animation-direction: reverse;
+      animation-duration: 56s;
     }
 
-    .plushie-squad-card img {
-      transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
-      filter: drop-shadow(0 8px 12px rgba(24, 24, 27, 0.12));
+    @keyframes upi-orbit-spin {
+      from {
+        transform: rotate(0deg);
+      }
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .upi-phone-float {
+      animation: upi-phone-bob 5.6s ease-in-out infinite;
+      will-change: transform;
+    }
+
+    @keyframes upi-phone-bob {
+      0%, 100% {
+        transform: translate3d(0, 0px, 0);
+      }
+      50% {
+        transform: translate3d(0, -10px, 0);
+      }
+    }
+
+    .upi-phone-tilt {
+      transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .upi-mascot-floater {
+      animation: upi-mascot-bob var(--bob-dur, 4.4s) ease-in-out var(--bob-delay, 0s) infinite;
+      will-change: transform;
+      cursor: pointer;
+    }
+
+    @keyframes upi-mascot-bob {
+      0%, 100% {
+        transform: translate3d(0, 0px, 0) rotate(var(--rest-rot, 0deg));
+      }
+      50% {
+        transform: translate3d(0, -9px, 0) rotate(calc(var(--rest-rot, 0deg) + 4deg));
+      }
+    }
+
+    .upi-mascot-img {
+      transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 220ms ease;
+      filter: drop-shadow(0 12px 18px rgba(32, 16, 44, 0.18));
+    }
+
+    .upi-mascot-floater:hover .upi-mascot-img {
+      transform: scale(1.16) translateY(-4px) rotate(-5deg);
+    }
+
+    .upi-mascot-floater.is-booped .upi-mascot-img {
+      transform: scale(1.24, 0.86) translateY(-10px);
+    }
+
+    .upi-chip-pill {
+      transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease, border-color 260ms ease;
+    }
+
+    .upi-chip-pill.is-spotlight {
+      transform: scale(1.06) translateY(-2px);
+      border-color: oklch(0.62 0.25 350 / 0.55);
+      box-shadow: 0 14px 32px -10px oklch(0.62 0.25 350 / 0.34), 0 0 0 3px oklch(0.62 0.25 350 / 0.12);
+    }
+
+    .upi-step-card {
+      transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+    }
+
+    .upi-step-card.is-active {
+      background-color: rgba(255, 255, 255, 0.94);
+      border-color: oklch(0.62 0.25 350 / 0.35);
+      box-shadow: 0 14px 32px -16px oklch(0.28 0.06 350 / 0.18), 0 0 0 1px oklch(0.62 0.25 350 / 0.08);
+    }
+
+    .upi-pulse-dot {
+      animation: upi-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    @keyframes upi-ping {
+      75%, 100% {
+        transform: scale(2.1);
+        opacity: 0;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .hero-sky-aurora {
+      .hero-sky-aurora,
+      .upi-stage-aurora,
+      .upi-orbit-ring,
+      .upi-phone-float,
+      .upi-mascot-floater,
+      .upi-pulse-dot {
         animation: none !important;
       }
     }
@@ -460,220 +558,140 @@ export function renderWindfaceHomepageHtml(): string {
 
     <!-- Pillars -->
     <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 md:py-24">
-      <h2 class="max-w-3xl font-display text-4xl leading-tight sm:text-5xl md:text-6xl">
-        A friend who knows you <em class="text-muted-foreground">— and your taste.</em>
-      </h2>
-
-      <!-- Compact 2-Column Feature Showcases (UPI 1-Tap Checkout + Automatic COD) -->
-      <div class="mt-8 sm:mt-12 grid grid-cols-1 gap-6 lg:grid-cols-2 items-stretch">
-
-        <!-- FEATURE 1: INSTANT UPI CHECKOUT -->
-        <div class="min-w-0 w-full overflow-hidden rounded-3xl border border-border bg-card p-4 sm:p-6 flex flex-col justify-between">
-          <!-- Editorial Card Header + App Logo Switcher -->
-          <div class="mb-4 sm:mb-5 flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-              <span class="text-xs uppercase tracking-widest text-muted-foreground">Instant UPI Checkout</span>
-              <h3 class="mt-1 font-display text-3xl leading-tight md:text-4xl">
+              <h2 class="max-w-3xl font-display text-4xl leading-tight sm:text-5xl md:text-6xl">
                 One tap on your phone <em class="text-muted-foreground">— when the cart is ready.</em>
-              </h3>
-            </div>
-            <div class="inline-flex items-center gap-1 rounded-xl bg-muted/70 border border-border p-1 shrink-0 max-w-full overflow-x-auto no-scrollbar" id="agent-mockup-tabs" style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif;">
-              <button type="button" onclick="setAgentMockupScenario(0)" class="mockup-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all cursor-pointer shrink-0">
-                <img src="https://www.google.com/s2/favicons?sz=64&amp;domain=blinkit.com" alt="" class="w-3.5 h-3.5 rounded-xs object-contain" />
-                <span>Blinkit</span>
-              </button>
-              <button type="button" onclick="setAgentMockupScenario(1)" class="mockup-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer shrink-0">
-                <img src="https://www.google.com/s2/favicons?sz=64&amp;domain=dominos.co.in" alt="" class="w-3.5 h-3.5 rounded-xs object-contain" />
-                <span>Domino&apos;s</span>
-              </button>
-              <button type="button" onclick="setAgentMockupScenario(2)" class="mockup-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer shrink-0">
-                <img src="https://www.google.com/s2/favicons?sz=64&amp;domain=confirmtkt.com" alt="" class="w-3.5 h-3.5 rounded-xs object-contain" />
-                <span>ConfirmTkt</span>
-              </button>
-            </div>
-          </div>
+              </h2>
 
-          <!-- Authentic Windface Chat Stream Viewport -->
-          <div class="flex-1 min-w-0 w-full overflow-hidden rounded-2xl border border-zinc-200/90 bg-[#F4F4F5] p-3 sm:p-4 flex flex-col justify-between space-y-3 text-zinc-900" style="font-family: 'Plus Jakarta Sans', 'Manrope', system-ui, sans-serif;">
-            <div class="space-y-3 min-w-0 w-full">
-              <!-- User Message Bubble -->
-              <div class="flex flex-col items-end min-w-0">
-                <div class="max-w-[92%] px-3 sm:px-3.5 py-2 rounded-2xl rounded-tr-xs bg-white text-zinc-900 border border-zinc-200/90 shadow-2xs relative break-words">
-                  <div class="absolute -top-2 -left-1.5 z-10">
-                    <span class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-white text-zinc-900 border border-zinc-200 text-[10px] shadow-2xs font-semibold">👍</span>
-                  </div>
-                  <div id="mockup-user-prompt" class="text-xs leading-relaxed text-zinc-900 break-words">
-                    Order my usual 2L Amul milk and brown bread on Blinkit, deliver home.
-                  </div>
+      <!-- Redesigned Instant UPI Checkout Phone & Mascots Showcase -->
+      <div class="mt-8 sm:mt-12">
+        <div
+          id="upi-phone-showcase"
+          class="relative overflow-hidden rounded-[32px] border border-border/90 bg-card shadow-[0_24px_70px_-34px_rgba(32,16,44,0.16)]"
+        >
+          <div class="upi-stage-aurora" aria-hidden="true"></div>
+
+          <div class="relative z-10 flex w-full items-center justify-center px-5 py-8 sm:px-8 sm:py-12 lg:px-14 lg:py-14">
+            <!-- Centered Interactive Animated Phone Stage + Floating Windface Mascots -->
+            <div
+              id="upi-phone-stage"
+              class="relative mx-auto flex w-full max-w-[360px] sm:max-w-[580px] md:max-w-[680px] lg:max-w-[740px] min-h-[520px] sm:min-h-[620px] md:min-h-[680px] items-center justify-center py-10 sm:py-12 select-none"
+            >
+              <!-- Decorative Orbit Rings -->
+              <div class="upi-orbit-ring h-[300px] w-[300px] sm:h-[420px] sm:w-[420px] md:h-[490px] md:w-[490px]" aria-hidden="true"></div>
+              <div class="upi-orbit-ring upi-orbit-ring-reverse h-[230px] w-[230px] sm:h-[330px] sm:w-[330px] md:h-[380px] md:w-[380px]" aria-hidden="true"></div>
+
+              <!-- Soft Center Glow Behind Phone -->
+              <div
+                class="pointer-events-none absolute h-64 w-64 sm:h-80 sm:w-80 md:h-96 md:w-96 rounded-full blur-3xl opacity-60"
+                style="background: radial-gradient(circle, rgba(255, 138, 198, 0.55) 0%, rgba(182, 107, 255, 0.25) 55%, transparent 75%);"
+                aria-hidden="true"
+              ></div>
+
+              <!-- Floating Mascot 1: Rose (Top Left) + Live QR Chip -->
+              <button
+                type="button"
+                class="upi-mascot-floater absolute left-0 sm:left-2 md:left-4 top-1 sm:top-6 md:top-10 z-20 flex flex-col items-start gap-1.5 rounded-2xl bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                style="--bob-dur: 4.2s; --bob-delay: 0s; --rest-rot: -6deg;"
+                onclick="boopShowcaseMascot(this)"
+                aria-label="Boop Rose Windface mascot"
+                title="Boop Rose!"
+              >
+                <img
+                  src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015256-xigABOHKIATRxx7q7fwKvqSRjKIluk.png"
+                  alt=""
+                  class="upi-mascot-img h-11 w-13 sm:h-14 sm:w-16 lg:h-16 lg:w-20 object-contain"
+                />
+                <span
+                  data-upi-chip="0"
+                  class="upi-chip-pill is-spotlight inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/90 bg-white/95 px-2.5 py-0.5 text-[10.5px] sm:text-xs font-semibold text-foreground shadow-md backdrop-blur-md"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full bg-[#FF8AC6]"></span>
+                  <span>Cart ready · ₹346</span>
+                </span>
+              </button>
+
+              <!-- Floating Mascot 2: Sunny (Top Right) + 1-Tap Badge -->
+              <button
+                type="button"
+                class="upi-mascot-floater absolute right-0 sm:right-2 md:right-4 top-2 sm:top-8 md:top-14 z-20 flex flex-col items-end gap-1.5 rounded-2xl bg-transparent border-0 p-0 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                style="--bob-dur: 4.8s; --bob-delay: 0.7s; --rest-rot: 7deg;"
+                onclick="boopShowcaseMascot(this)"
+                aria-label="Boop Sunny Windface mascot"
+                title="Boop Sunny!"
+              >
+                <img
+                  src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015258-Abkrdxqz06meqSf30YXCnttEX1C6jp.png"
+                  alt=""
+                  class="upi-mascot-img h-11 w-13 sm:h-14 sm:w-16 lg:h-16 lg:w-20 object-contain"
+                />
+                <span
+                  data-upi-chip="1"
+                  class="upi-chip-pill inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-border/90 bg-white/95 px-2.5 py-0.5 text-[10.5px] sm:text-xs font-semibold text-foreground shadow-md backdrop-blur-md"
+                >
+                  <svg class="h-2.5 w-2.5 text-primary" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 3L6 13h6l-1.5 8L18 11h-6l1.5-8z"/></svg>
+                  <span>Live UPI QR</span>
+                </span>
+              </button>
+
+              <!-- Centerpiece Real Phone Mockup -->
+              <div class="upi-phone-float relative z-10 flex items-center justify-center">
+                <div id="upi-phone-tilt" class="upi-phone-tilt">
+                  <img
+                    src="/assets/upi-phone-mockup.png?v=2"
+                    alt="Windface mobile app on iPhone Safari showing ConfirmTkt UPI Payment QR for ₹366.00 with Google Pay and PhonePe buttons"
+                    class="w-[215px] sm:w-[270px] md:w-[305px] lg:w-[335px] h-auto object-contain drop-shadow-[0_28px_46px_rgba(32,16,44,0.26)]"
+                  />
                 </div>
-                <div class="text-[10px] text-zinc-400 mt-1 mr-1 font-mono">10:41 AM</div>
               </div>
 
-              <!-- Assistant Turn -->
-              <div class="flex flex-col items-start space-y-2 min-w-0 w-full">
-                <!-- Collapsible Steps Pill (Exact replica of renderCollapsibleStepsPill) -->
-                <button type="button" onclick="toggleUpiStepsDrawer()" class="group flex w-full max-w-full overflow-hidden items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 border border-[#E60076]/55 ring-2 ring-[#E60076]/12 shadow-2xs text-xs font-medium text-zinc-700 transition-all cursor-pointer text-left">
-                  <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                    <span id="mockup-steps-count" class="font-semibold text-zinc-900 shrink-0 font-mono text-[11px] sm:text-xs">4 actions taken</span>
-                    <span class="text-zinc-300 shrink-0">·</span>
-                    <span id="mockup-steps-trail" class="truncate min-w-0 flex-1 text-zinc-500 text-[11px] sm:text-xs">Opened blinkit.com · Captured UPI QR</span>
-                  </div>
-                  <div class="flex items-center gap-1 shrink-0 pl-1">
-                    <span id="mockup-steps-toggle-label" class="text-[11px] font-semibold text-[#E60076] group-hover:underline">View</span>
-                    <svg class="w-3.5 h-3.5 text-[#E60076] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg>
-                  </div>
-                </button>
-
-                <!-- Collapsible Inline Steps List (Toggles when clicking View) -->
-                <div id="mockup-steps-list" class="hidden w-full grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5">
-                  <!-- Populated dynamically by script -->
-                </div>
-
-                <!-- Assistant Summary Text -->
-                <div id="mockup-assistant-text" class="text-xs text-zinc-900 leading-relaxed break-words w-full">
-                  I opened Blinkit, restored your saved session for <strong>Flat 402, Indiranagar</strong>, and added <strong>4 × Amul Taaza Milk (500ml)</strong> and <strong>1 × Harvest Gold Atta Bread</strong>. Your UPI Payment QR is ready below:
-                </div>
-
-                <!-- Authentic UPI Payment QR Card -->
-                <div class="w-full min-w-0 overflow-hidden p-3 sm:p-3.5 rounded-2xl bg-white/95 border border-zinc-200/90 shadow-xs space-y-2.5 text-zinc-900">
-                  <div class="flex items-center justify-between border-b border-zinc-200/80 pb-2">
-                    <span class="text-xs font-bold text-zinc-900">UPI Payment QR</span>
-                    <span id="mockup-qr-top-amount" class="text-xs font-bold text-[#E60076] font-mono">₹163.00</span>
-                  </div>
-
-                  <!-- Side-by-side QR + Payee Details -->
-                  <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <div id="mockup-qr-box" class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl border border-zinc-200/80 p-1.5 bg-white shadow-2xs">
-                    </div>
-                    <div class="flex-1 min-w-0 text-[11px] sm:text-xs space-y-1 bg-zinc-50/90 p-2 sm:p-2.5 rounded-xl border border-zinc-200/80 overflow-hidden">
-                      <div class="truncate"><span class="font-semibold text-zinc-600">Payee:</span> <span id="mockup-qr-payee">Blinkit Commerce Pvt Ltd</span></div>
-                      <div class="font-mono truncate"><span class="font-semibold text-zinc-600 font-sans">UPI ID:</span> <span id="mockup-qr-vpa">blinkit.payu@axisbank</span></div>
-                      <div class="font-mono truncate"><span class="font-semibold text-zinc-600 font-sans">Amount:</span> <span id="mockup-qr-amount">₹163.00</span></div>
-                    </div>
-                  </div>
-
-                  <!-- 2-Col UPI Action Buttons Grid -->
-                  <div class="grid grid-cols-2 gap-1.5 pt-0.5">
-                    <a href="/dashboard" class="col-span-2 text-center py-2 px-3 rounded-xl bg-gradient-to-b from-[#F23896] to-[#E60076] hover:from-[#E60076] hover:to-[#CC0069] font-semibold text-xs text-white flex items-center justify-center gap-1.5 shadow-xs transition-all">
-                      <svg class="w-3.5 h-3.5 shrink-0 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 3L6 13h6l-1.5 8L18 11h-6l1.5-8z"/></svg>
-                      <span>Tap to Pay with Any UPI App</span>
-                    </a>
-                    <a href="/dashboard" class="text-center py-1.5 px-2 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200/90 text-zinc-800 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all">
-                      <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 10.04 0 12s.45 3.82 1.25 5.42l4.03-3.15Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98Z"/></svg>
-                      <span>Google Pay</span>
-                    </a>
-                    <a href="/dashboard" class="text-center py-1.5 px-2 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200/90 text-zinc-800 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all">
-                      <svg class="w-3.5 h-3.5 shrink-0 rounded-full" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#ffffff"/><path fill="#5F259F" d="M10.206 9.941h2.949v4.692c-.402.201-.938.268-1.34.268-1.072 0-1.609-.536-1.609-1.743V9.941zm13.47 4.816c-1.523 6.449-7.985 10.442-14.433 8.919C2.794 22.154-1.199 15.691.324 9.243C1.847 2.794 8.309-1.199 14.757.324c6.449 1.523 10.442 7.985 8.919 14.433m-6.231-5.888a.887.887 0 0 0-.871-.871h-1.609l-3.686-4.222c-.335-.402-.871-.536-1.407-.402l-1.274.401c-.201.067-.268.335-.134.469l4.021 3.82H6.386c-.201 0-.335.134-.335.335v.67c0 .469.402.871.871.871h.938v3.217c0 2.413 1.273 3.82 3.418 3.82.67 0 1.206-.067 1.877-.335v2.145c0 .603.469 1.072 1.072 1.072h.938a.432.432 0 0 0 .402-.402V9.874h1.542c.201 0 .335-.134.335-.335v-.67z"/></svg>
-                      <span>PhonePe</span>
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Timestamp + Listen -->
-            <div class="flex items-center gap-2 ml-1 pt-1">
-              <span class="text-[10px] text-zinc-400 font-mono">10:42 AM</span>
-              <span class="text-[10px] text-zinc-400 flex items-center gap-1">
-                <svg class="w-3 h-3 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
-                <span>Listen</span>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- FEATURE 2: AUTOMATIC CASH ON DELIVERY (COD) -->
-        <div id="cod-dashboard-mockup" class="min-w-0 w-full overflow-hidden rounded-3xl border border-border bg-card p-4 sm:p-6 flex flex-col justify-between">
-          <!-- Editorial Card Header + App Logo Switcher -->
-          <div class="mb-4 sm:mb-5 flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-              <span class="text-xs uppercase tracking-widest text-muted-foreground">Cash on Delivery</span>
-              <h3 class="mt-1 font-display text-3xl leading-tight md:text-4xl">
-                Or just say “COD” <em class="text-muted-foreground">— and it orders for you.</em>
-              </h3>
-            </div>
-            <div class="inline-flex items-center gap-1 rounded-xl bg-muted/70 border border-border p-1 shrink-0 max-w-full overflow-x-auto no-scrollbar" id="cod-mockup-tabs" style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif;">
-              <button type="button" onclick="setCodMockupScenario(0)" class="cod-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all cursor-pointer shrink-0">
-                <img src="https://www.google.com/s2/favicons?sz=64&amp;domain=blinkit.com" alt="" class="w-3.5 h-3.5 rounded-xs object-contain" />
-                <span>Blinkit</span>
+              <!-- Floating Mascot 3: Sky (Bottom Left) -->
+              <button
+                type="button"
+                class="upi-mascot-floater absolute left-0 sm:left-2 md:left-4 bottom-1 sm:bottom-8 md:bottom-12 z-20 flex flex-col items-start gap-1.5 rounded-2xl bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                style="--bob-dur: 5.1s; --bob-delay: 1.2s; --rest-rot: -4deg;"
+                onclick="boopShowcaseMascot(this)"
+                aria-label="Boop Sky Windface mascot"
+                title="Boop Sky!"
+              >
+                <span
+                  data-upi-chip="1"
+                  class="upi-chip-pill inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/90 bg-white/95 px-2.5 py-0.5 text-[10.5px] sm:text-xs font-semibold text-foreground shadow-md backdrop-blur-md"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full bg-[#4AB8FF]"></span>
+                  <span>ConfirmTkt</span>
+                </span>
+                <img
+                  src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015261-oVS5HgpM0sQaq0BGeQieHvbWI3biaq.png"
+                  alt=""
+                  class="upi-mascot-img h-11 w-13 sm:h-14 sm:w-16 lg:h-16 lg:w-20 object-contain"
+                />
               </button>
-              <button type="button" onclick="setCodMockupScenario(1)" class="cod-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer shrink-0">
-                <img src="https://www.google.com/s2/favicons?sz=64&amp;domain=dominos.co.in" alt="" class="w-3.5 h-3.5 rounded-xs object-contain" />
-                <span>Domino&apos;s</span>
+
+              <!-- Floating Mascot 4: Matcha (Bottom Right) + Paid Chip -->
+              <button
+                type="button"
+                class="upi-mascot-floater absolute right-0 sm:right-2 md:right-4 bottom-0 sm:bottom-6 md:bottom-10 z-20 flex flex-col items-end gap-1.5 rounded-2xl bg-transparent border-0 p-0 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                style="--bob-dur: 4.5s; --bob-delay: 0.4s; --rest-rot: 5deg;"
+                onclick="boopShowcaseMascot(this)"
+                aria-label="Boop Matcha Windface mascot"
+                title="Boop Matcha!"
+              >
+                <span
+                  data-upi-chip="2"
+                  class="upi-chip-pill inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/90 bg-white/95 px-2.5 py-0.5 text-[10.5px] sm:text-xs font-semibold text-foreground shadow-md backdrop-blur-md"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                  <span>1-Tap Approve</span>
+                </span>
+                <img
+                  src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015260-LAKLigbjhIWXPofEeIY1uIaIQMVYaA.png"
+                  alt=""
+                  class="upi-mascot-img h-11 w-13 sm:h-14 sm:w-16 lg:h-16 lg:w-20 object-contain"
+                />
               </button>
-              <button type="button" onclick="setCodMockupScenario(2)" class="cod-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer shrink-0">
-                <img src="https://www.google.com/s2/favicons?sz=64&amp;domain=amazon.in" alt="" class="w-3.5 h-3.5 rounded-xs object-contain" />
-                <span>Amazon</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Authentic Windface Chat Stream Viewport -->
-          <div class="flex-1 min-w-0 w-full overflow-hidden rounded-2xl border border-zinc-200/90 bg-[#F4F4F5] p-3 sm:p-4 flex flex-col justify-between space-y-3 text-zinc-900" style="font-family: 'Plus Jakarta Sans', 'Manrope', system-ui, sans-serif;">
-            <div class="space-y-3 min-w-0 w-full">
-              <!-- User Message Bubble (Plain text COD prompt) -->
-              <div class="flex flex-col items-end min-w-0">
-                <div class="max-w-[92%] px-3 sm:px-3.5 py-2 rounded-2xl rounded-tr-xs bg-white text-zinc-900 border border-zinc-200/90 shadow-2xs relative break-words">
-                  <div class="absolute -top-2 -left-1.5 z-10">
-                    <span class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-white text-zinc-900 border border-zinc-200 text-[10px] shadow-2xs font-semibold">👍</span>
-                  </div>
-                  <div id="cod-mockup-user-prompt" class="text-xs leading-relaxed text-zinc-900 break-words">
-                    Order my usual 2L Amul milk and brown bread on Blinkit with COD, deliver home.
-                  </div>
-                </div>
-                <div class="text-[10px] text-zinc-400 mt-1 mr-1 font-mono">08:14 AM</div>
-              </div>
-
-              <!-- Assistant Turn -->
-              <div class="flex flex-col items-start space-y-2 min-w-0 w-full">
-                <!-- Collapsible Steps Pill (Exact replica of renderCollapsibleStepsPill) -->
-                <button type="button" onclick="toggleCodStepsDrawer()" class="group flex w-full max-w-full overflow-hidden items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 border border-[#E60076]/55 ring-2 ring-[#E60076]/12 shadow-2xs text-xs font-medium text-zinc-700 transition-all cursor-pointer text-left">
-                  <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                    <span id="cod-mockup-steps-count" class="font-semibold text-zinc-900 shrink-0 font-mono text-[11px] sm:text-xs">4 actions taken</span>
-                    <span class="text-zinc-300 shrink-0">·</span>
-                    <span id="cod-mockup-steps-trail" class="truncate min-w-0 flex-1 text-zinc-500 text-[11px] sm:text-xs">Selected Cash on Delivery · Order Placed</span>
-                  </div>
-                  <div class="flex items-center gap-1 shrink-0 pl-1">
-                    <span id="cod-steps-toggle-label" class="text-[11px] font-semibold text-[#E60076] group-hover:underline">Hide</span>
-                    <svg class="w-3.5 h-3.5 text-[#E60076] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg>
-                  </div>
-                </button>
-
-                <!-- Natural Assistant Markdown Text -->
-                <div id="cod-mockup-assistant-text" class="text-xs text-zinc-900 leading-relaxed space-y-1.5 w-full break-words">
-                  <p>Done! Since you asked for <strong>COD</strong>, I selected <strong>Cash on Delivery</strong> on Blinkit and placed your order automatically.</p>
-                  <p><strong>Order Summary:</strong><br/>• <strong>Items:</strong> 4 × Amul Taaza Milk (500ml), 1 × Harvest Gold Atta Bread<br/>• <strong>Delivering to:</strong> Flat 402, 12th Main, Indiranagar<br/>• <strong>Payment:</strong> ₹163.00 via Cash on Delivery<br/>• <strong>Status:</strong> Order #BLK-984120 confirmed — arriving in ~11 mins.</p>
-                </div>
-
-                <!-- Authentic Steps & Screen Inspector Preview (Toggles via View/Hide on Steps Pill) -->
-                <div id="cod-steps-inspector-box" class="w-full min-w-0 overflow-hidden p-2.5 sm:p-3 rounded-2xl bg-[#FAF9F6] border border-zinc-200/90 space-y-2">
-                  <div class="flex items-center justify-between border-b border-zinc-200/80 pb-1.5">
-                    <div class="flex items-center gap-1.5 min-w-0">
-                      <span class="w-2 h-2 rounded-full bg-[#E60076] shrink-0"></span>
-                      <span class="text-[11px] font-bold text-zinc-900 truncate">Steps &amp; Screen Inspector</span>
-                    </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-zinc-200/70 text-zinc-700 shrink-0">4 steps</span>
-                  </div>
-                  <div id="cod-mockup-steps-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <!-- Populated dynamically by script -->
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Timestamp + Listen -->
-            <div class="flex items-center gap-2 ml-1 pt-1">
-              <span class="text-[10px] text-zinc-400 font-mono">08:14 AM</span>
-              <span class="text-[10px] text-zinc-400 flex items-center gap-1">
-                <svg class="w-3 h-3 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
-                <span>Listen</span>
-              </span>
             </div>
           </div>
         </div>
-
       </div>
     </section>
 
@@ -1013,344 +1031,67 @@ export function renderWindfaceHomepageHtml(): string {
       window.location.href = "/dashboard?prompt=" + encodeURIComponent(val);
     }
 
-    const MOCKUP_QRS = ${mockupQrsJsonStr};
+    let upiShowcaseStepIdx = 0;
+    let upiShowcaseTimer = null;
 
-    const AGENT_MOCKUP_SCENARIOS = [
-      {
-        threadTitle: "Order Amul milk on Blinkit",
-        prompt: "Order my usual 2L Amul milk and brown bread on Blinkit, deliver home.",
-        stepsCount: "4 actions taken",
-        stepsTrail: "Opened blinkit.com · Captured UPI QR",
-        assistantHtml: "I opened Blinkit, restored your saved session for <strong>Flat 402, Indiranagar</strong>, and added <strong>4 × Amul Taaza Milk (500ml)</strong> and <strong>1 × Harvest Gold Atta Bread</strong>. Your UPI Payment QR and instant intent links are ready below:",
-        payee: "Blinkit Commerce Pvt Ltd",
-        vpa: "blinkit.payu@axisbank",
-        amount: "₹163.00",
-        refId: "BLK202611018942",
-        steps: [
-          {
-            badge: "Opened Page",
-            badgeClass: "bg-sky-50 text-sky-700 border-sky-200/80",
-            title: "Opened blinkit.com & restored active session",
-            detail: "Loaded saved cookies and verified delivery address: Flat 402, Indiranagar."
-          },
-          {
-            badge: "Memory Recall",
-            badgeClass: "bg-purple-50 text-purple-700 border-purple-200/80",
-            title: "Matched usual milk & bread preferences",
-            detail: "Selected Amul Taaza Toned Milk (4 × 500ml) + Harvest Gold 100% Atta Bread."
-          },
-          {
-            badge: "Clicked",
-            badgeClass: "bg-amber-50 text-amber-700 border-amber-200/80",
-            title: "Proceeded to Checkout & selected UPI QR",
-            detail: "Verified item total ₹163.00 and triggered merchant dynamic UPI QR."
-          },
-          {
-            badge: "UPI Checkout",
-            badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
-            title: "Extracted NPCI UPI Intent & QR Code",
-            detail: "Generated 1-tap payment links for Google Pay, PhonePe, Paytm, and Any UPI App."
-          }
-        ]
-      },
-      {
-        threadTitle: "Domino's Farmhouse pizza",
-        prompt: "Order a medium Farmhouse Cheese Burst pizza and Garlic Bread from Domino's.",
-        stepsCount: "4 actions taken",
-        stepsTrail: "Opened dominos.co.in · Applied DOM80",
-        assistantHtml: "I customized a <strong>Medium Farmhouse Pizza (Cheese Burst)</strong> and <strong>Classic Stuffed Garlic Bread</strong> from Domino's Indiranagar, and applied coupon <strong>DOM80 (-₹80)</strong>. Scan or tap below to pay via UPI:",
-        payee: "Jubilant FoodWorks Ltd",
-        vpa: "dominos.paytm@icici",
-        amount: "₹549.00",
-        refId: "DOM202611014410",
-        steps: [
-          {
-            badge: "Opened Page",
-            badgeClass: "bg-sky-50 text-sky-700 border-sky-200/80",
-            title: "Opened dominos.co.in & selected Indiranagar store",
-            detail: "Set delivery mode to Home (Flat 402, 12th Main, Indiranagar)."
-          },
-          {
-            badge: "Clicked",
-            badgeClass: "bg-amber-50 text-amber-700 border-amber-200/80",
-            title: "Added Med Farmhouse (Cheese Burst) & Garlic Bread",
-            detail: "Recalled your crust preference from Memory and added sides to cart."
-          },
-          {
-            badge: "Typed Text",
-            badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
-            title: "Applied promo code DOM80 at checkout",
-            detail: "Saved ₹80.00 on total bill; final payable amount updated to ₹549.00."
-          },
-          {
-            badge: "UPI Checkout",
-            badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
-            title: "Generated UPI Payment QR & Intent Links",
-            detail: "Ready for 1-tap approval via Google Pay, PhonePe, or Paytm."
-          }
-        ]
-      },
-      {
-        threadTitle: "ConfirmTkt Tatkal NDLS–LKO",
-        prompt: "Book 3A Tatkal ticket from New Delhi to Lucknow tomorrow morning using my saved profile.",
-        stepsCount: "4 actions taken",
-        stepsTrail: "Filled Saved Profile · Locked Seat B4-17",
-        assistantHtml: "I locked <strong>1 Confirmed 3A Seat (Coach B4, Seat 17 Lower)</strong> on <strong>12430 NDLS–LKO AC Express</strong> for Ashutosh Singh using your saved profile. Approve the UPI payment below to issue your PNR:",
-        payee: "ConfirmTkt IRCTC Authorized",
-        vpa: "confirmtkt.rzp@hdfcbank",
-        amount: "₹1,145.00",
-        refId: "CTKT202611019921",
-        steps: [
-          {
-            badge: "Opened Page",
-            badgeClass: "bg-sky-50 text-sky-700 border-sky-200/80",
-            title: "Searched NDLS → LKO trains on confirmtkt.com",
-            detail: "Selected 12430 AC Express (3A Tatkal · Available)."
-          },
-          {
-            badge: "Memory Autofill",
-            badgeClass: "bg-purple-50 text-purple-700 border-purple-200/80",
-            title: "Auto-filled passenger details from Agent Memory",
-            detail: "Filled Ashutosh Singh (Age 24, Lower Berth) & IRCTC credentials."
-          },
-          {
-            badge: "Clicked",
-            badgeClass: "bg-amber-50 text-amber-700 border-amber-200/80",
-            title: "Proceeded to IRCTC UPI payment gateway",
-            detail: "Locked seat allocation and selected Instant UPI QR option."
-          },
-          {
-            badge: "UPI Checkout",
-            badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
-            title: "Captured ₹1,145.00 UPI QR & Deep Links",
-            detail: "Waiting for your 1-tap UPI approval to generate final ticket PDF."
-          }
-        ]
-      }
-    ];
-
-    let activeMockupIdx = 0;
-
-    function toggleUpiStepsDrawer() {
-      const list = document.getElementById("mockup-steps-list");
-      const label = document.getElementById("mockup-steps-toggle-label");
-      if (!list) return;
-      if (list.classList.contains("hidden")) {
-        list.classList.remove("hidden");
-        list.classList.add("grid");
-        if (label) label.textContent = "Hide";
-      } else {
-        list.classList.add("hidden");
-        list.classList.remove("grid");
-        if (label) label.textContent = "View";
-      }
-    }
-
-    function toggleCodStepsDrawer() {
-      const box = document.getElementById("cod-steps-inspector-box");
-      const label = document.getElementById("cod-steps-toggle-label");
-      if (!box) return;
-      if (box.classList.contains("hidden")) {
-        box.classList.remove("hidden");
-        if (label) label.textContent = "Hide";
-      } else {
-        box.classList.add("hidden");
-        if (label) label.textContent = "View";
-      }
-    }
-
-    function setAgentMockupScenario(idx) {
-      activeMockupIdx = idx;
-      const sc = AGENT_MOCKUP_SCENARIOS[idx] || AGENT_MOCKUP_SCENARIOS[0];
-
-      const tabBtns = document.querySelectorAll(".mockup-tab-btn");
-      tabBtns.forEach(function (btn, i) {
-        if (i === idx) {
-          btn.className = "mockup-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all cursor-pointer";
-        } else {
-          btn.className = "mockup-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer";
-        }
+    function setUpiShowcaseStep(idx, fromUser) {
+      upiShowcaseStepIdx = idx;
+      const stepCards = document.querySelectorAll("#upi-showcase-steps .upi-step-card");
+      stepCards.forEach(function (card, i) {
+        const active = i === idx;
+        card.classList.toggle("is-active", active);
+        card.setAttribute("aria-selected", active ? "true" : "false");
       });
 
-      const setTxt = function (id, val) {
-        const el = document.getElementById(id);
-        if (el) el.textContent = val;
-      };
+      const chips = document.querySelectorAll("#upi-phone-stage [data-upi-chip]");
+      chips.forEach(function (chip) {
+        const target = Number(chip.getAttribute("data-upi-chip"));
+        chip.classList.toggle("is-spotlight", target === idx);
+      });
 
-      setTxt("mockup-user-prompt", sc.prompt);
-      setTxt("mockup-steps-count", sc.stepsCount);
-      setTxt("mockup-steps-trail", sc.stepsTrail);
-      setTxt("mockup-qr-top-amount", sc.amount);
-      setTxt("mockup-qr-payee", sc.payee);
-      setTxt("mockup-qr-vpa", sc.vpa);
-      setTxt("mockup-qr-amount", sc.amount);
-
-      const asstEl = document.getElementById("mockup-assistant-text");
-      if (asstEl) asstEl.innerHTML = sc.assistantHtml;
-
-      const qrBox = document.getElementById("mockup-qr-box");
-      if (qrBox && MOCKUP_QRS[idx]) {
-        qrBox.innerHTML = MOCKUP_QRS[idx];
-      }
-
-      const stepsEl = document.getElementById("mockup-steps-list");
-      if (stepsEl) {
-        stepsEl.innerHTML = sc.steps.map(function (st, sIdx) {
-          return (
-            '<div class="rounded-xl bg-white border border-zinc-200/90 p-2.5 shadow-2xs space-y-1">' +
-            '<div class="flex items-center justify-between gap-1.5">' +
-            '<div class="flex items-center gap-1.5 min-w-0">' +
-            '<span class="w-4 h-4 rounded-full bg-zinc-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0 font-mono">' + (sIdx + 1) + '</span>' +
-            '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ' + st.badgeClass + ' shrink-0">' + escapeHtml(st.badge) + '</span>' +
-            '</div>' +
-            '<span class="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600 shrink-0">' +
-            '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>' +
-            '<span>Done</span>' +
-            '</span>' +
-            '</div>' +
-            '<div class="text-[11px] font-semibold text-zinc-900 leading-snug truncate">' + escapeHtml(st.title) + '</div>' +
-            '</div>'
-          );
-        }).join("");
+      if (fromUser && upiShowcaseTimer) {
+        clearInterval(upiShowcaseTimer);
+        upiShowcaseTimer = setInterval(function () {
+          setUpiShowcaseStep((upiShowcaseStepIdx + 1) % 3, false);
+        }, 4200);
       }
     }
 
-    const COD_MOCKUP_SCENARIOS = [
-      {
-        threadTitle: "Blinkit Milk & Bread (COD)",
-        prompt: "Order my usual 2L Amul milk and brown bread on Blinkit with COD, deliver home.",
-        stepsCount: "4 actions taken",
-        stepsTrail: "Selected Cash on Delivery · Order Placed",
-        assistantHtml: "<p>Done! Since you asked for <strong>COD</strong>, I selected <strong>Cash on Delivery</strong> on Blinkit and placed your order automatically.</p><p><strong>Order Summary:</strong><br/>• <strong>Items:</strong> 4 × Amul Taaza Milk (500ml), 1 × Harvest Gold Atta Bread<br/>• <strong>Delivering to:</strong> Flat 402, 12th Main, Indiranagar<br/>• <strong>Payment:</strong> ₹163.00 via Cash on Delivery<br/>• <strong>Status:</strong> Order #BLK-984120 confirmed — arriving in ~11 mins.</p>",
-        steps: [
-          {
-            badge: "Opened Page",
-            badgeClass: "bg-sky-50 text-sky-700 border-sky-200/80",
-            title: "Opened blinkit.com & restored session"
-          },
-          {
-            badge: "Memory Recall",
-            badgeClass: "bg-purple-50 text-purple-700 border-purple-200/80",
-            title: "Added usual milk & bread to cart"
-          },
-          {
-            badge: "COD Detected",
-            badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
-            title: "Selected Cash on Delivery option"
-          },
-          {
-            badge: "Auto-Placed",
-            badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
-            title: "Placed Order #BLK-984120 (₹163)"
-          }
-        ]
-      },
-      {
-        threadTitle: "Domino's Farmhouse (COD)",
-        prompt: "Order a Medium Farmhouse Cheese Burst pizza & Garlic Bread from Domino's on Cash on Delivery.",
-        stepsCount: "4 actions taken",
-        stepsTrail: "Applied DOM80 · Auto-Placed via COD",
-        assistantHtml: "<p>Done! I customized your <strong>Medium Farmhouse (Cheese Burst)</strong> + <strong>Stuffed Garlic Bread</strong>, applied coupon <strong>DOM80 (-₹80)</strong>, selected <strong>Cash on Delivery</strong>, and placed the order automatically.</p><p><strong>Order Summary:</strong><br/>• <strong>Outlet:</strong> Domino&apos;s Pizza (100 Ft Rd Indiranagar)<br/>• <strong>Items:</strong> 1 × Med Farmhouse Cheese Burst, 1 × Stuffed Garlic Bread<br/>• <strong>Payment:</strong> ₹549.00 via Cash on Delivery<br/>• <strong>Status:</strong> Order #DOM-77319 is baking now — arriving in ~24 mins.</p>",
-        steps: [
-          {
-            badge: "Opened Page",
-            badgeClass: "bg-sky-50 text-sky-700 border-sky-200/80",
-            title: "Opened dominos.co.in (Indiranagar)"
-          },
-          {
-            badge: "Clicked",
-            badgeClass: "bg-amber-50 text-amber-700 border-amber-200/80",
-            title: "Added Farmhouse & applied DOM80"
-          },
-          {
-            badge: "COD Detected",
-            badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
-            title: "Selected Pay at Doorstep (COD)"
-          },
-          {
-            badge: "Auto-Placed",
-            badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
-            title: "Confirmed Order #DOM-77319 (₹549)"
-          }
-        ]
-      },
-      {
-        threadTitle: "Amazon Kitchen Scale (COD)",
-        prompt: "Buy the HealthSense Chef-Mate Digital Kitchen Scale on Amazon with COD.",
-        stepsCount: "4 actions taken",
-        stepsTrail: "Selected Pay on Delivery · Order Placed",
-        assistantHtml: "<p>Done! I found the <strong>HealthSense Chef-Mate Digital Kitchen Scale</strong> on Amazon.in, selected your saved Indiranagar address, chose <strong>Pay on Delivery (COD)</strong>, and completed your order automatically.</p><p><strong>Order Summary:</strong><br/>• <strong>Item:</strong> 1 × HealthSense Chef-Mate Digital Kitchen Scale<br/>• <strong>Delivering to:</strong> Flat 402, 12th Main, Indiranagar<br/>• <strong>Payment:</strong> ₹699.00 via Pay on Delivery<br/>• <strong>Status:</strong> Order #408-9921401 confirmed — arriving tomorrow by 10 AM.</p>",
-        steps: [
-          {
-            badge: "Opened Page",
-            badgeClass: "bg-sky-50 text-sky-700 border-sky-200/80",
-            title: "Selected Prime listing on amazon.in"
-          },
-          {
-            badge: "Clicked",
-            badgeClass: "bg-amber-50 text-amber-700 border-amber-200/80",
-            title: "Selected saved Indiranagar address"
-          },
-          {
-            badge: "COD Detected",
-            badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
-            title: "Chose Cash / Pay on Delivery"
-          },
-          {
-            badge: "Auto-Placed",
-            badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
-            title: "Placed Order #408-9921401 (₹699)"
-          }
-        ]
+    function boopShowcaseMascot(el) {
+      if (!el) return;
+      el.classList.remove("is-booped");
+      void el.offsetWidth;
+      el.classList.add("is-booped");
+      setTimeout(function () { el.classList.remove("is-booped"); }, 260);
+    }
+
+    function initUpiPhoneShowcase() {
+      const stage = document.getElementById("upi-phone-stage");
+      const phoneTilt = document.getElementById("upi-phone-tilt");
+      const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      setUpiShowcaseStep(0, false);
+
+      if (!reduceMotion) {
+        upiShowcaseTimer = setInterval(function () {
+          setUpiShowcaseStep((upiShowcaseStepIdx + 1) % 3, false);
+        }, 3600);
       }
-    ];
 
-    let activeCodMockupIdx = 0;
+      if (stage && phoneTilt && !reduceMotion) {
+        stage.addEventListener("pointermove", function (e) {
+          const rect = stage.getBoundingClientRect();
+          const nx = (e.clientX - rect.left) / Math.max(rect.width, 1) - 0.5;
+          const ny = (e.clientY - rect.top) / Math.max(rect.height, 1) - 0.5;
+          const rotY = nx * 12;
+          const rotX = -ny * 8;
+          phoneTilt.style.transform =
+            "perspective(900px) rotateX(" + rotX.toFixed(2) + "deg) rotateY(" + rotY.toFixed(2) + "deg) scale(1.02)";
+        }, { passive: true });
 
-    function setCodMockupScenario(idx) {
-      activeCodMockupIdx = idx;
-      const sc = COD_MOCKUP_SCENARIOS[idx] || COD_MOCKUP_SCENARIOS[0];
-
-      const tabBtns = document.querySelectorAll(".cod-tab-btn");
-      tabBtns.forEach(function (btn, i) {
-        if (i === idx) {
-          btn.className = "cod-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all cursor-pointer";
-        } else {
-          btn.className = "cod-tab-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-all cursor-pointer";
-        }
-      });
-
-      const setTxt = function (id, val) {
-        const el = document.getElementById(id);
-        if (el) el.textContent = val;
-      };
-
-      setTxt("cod-mockup-user-prompt", sc.prompt);
-      setTxt("cod-mockup-steps-count", sc.stepsCount);
-      setTxt("cod-mockup-steps-trail", sc.stepsTrail);
-
-      const asstEl = document.getElementById("cod-mockup-assistant-text");
-      if (asstEl) asstEl.innerHTML = sc.assistantHtml;
-
-      const stepsEl = document.getElementById("cod-mockup-steps-list");
-      if (stepsEl) {
-        stepsEl.innerHTML = sc.steps.map(function (st, sIdx) {
-          return (
-            '<div class="rounded-xl bg-white border border-zinc-200/90 p-2.5 shadow-2xs space-y-1">' +
-            '<div class="flex items-center justify-between gap-1.5">' +
-            '<div class="flex items-center gap-1.5 min-w-0">' +
-            '<span class="w-4 h-4 rounded-full bg-zinc-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0 font-mono">' + (sIdx + 1) + '</span>' +
-            '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ' + st.badgeClass + ' shrink-0">' + escapeHtml(st.badge) + '</span>' +
-            '</div>' +
-            '<span class="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600 shrink-0">' +
-            '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>' +
-            '<span>Done</span>' +
-            '</span>' +
-            '</div>' +
-            '<div class="text-[11px] font-semibold text-zinc-900 leading-snug truncate">' + escapeHtml(st.title) + '</div>' +
-            '</div>'
-          );
-        }).join("");
+        stage.addEventListener("pointerleave", function () {
+          phoneTilt.style.transform = "perspective(900px) rotateX(0deg) rotateY(0deg) scale(1)";
+        });
       }
     }
 
@@ -1608,8 +1349,7 @@ export function renderWindfaceHomepageHtml(): string {
 
     initHeroPlushieSky();
     renderMarquee();
-    setAgentMockupScenario(0);
-    setCodMockupScenario(0);
+    initUpiPhoneShowcase();
     renderNudges();
     renderIntegrations();
   </script>
