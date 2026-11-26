@@ -2292,14 +2292,41 @@ export function startIdleTimeout(chatId: number): void {
     return;
   }
   const tid = setTimeout(async () => {
-    console.log(`[Idle] 10 minutes reached without activity for chatId ${chatId}. Checkpointing browser & pausing sandbox.`);
     const b = activeBrowsers.get(chatId);
+    const d = activeDesktops.get(chatId);
+    const sharedWithOtherChat = Boolean(
+      (d &&
+        Array.from(activeDesktops.entries()).some(
+          ([otherId, otherDesktop]) => otherId !== chatId && otherDesktop?.sandboxId === d.sandboxId
+        )) ||
+        (b &&
+          Array.from(activeBrowsers.entries()).some(
+            ([otherId, otherBrowser]) => otherId !== chatId && otherBrowser === b
+          ))
+    );
+
+    if (sharedWithOtherChat) {
+      console.log(
+        `[Idle] 10 minutes reached for chatId ${chatId}, but sandbox is still shared with another active chat. Detaching chatId ${chatId} without pausing sandbox.`
+      );
+      if (b) {
+        try { await b.checkpointSessionBeforePause(); } catch (e) {}
+        activeBrowsers.delete(chatId);
+      }
+      if (d) {
+        activeDesktops.delete(chatId);
+      }
+      stopHeartbeat(chatId);
+      idleTimeouts.delete(chatId);
+      return;
+    }
+
+    console.log(`[Idle] 10 minutes reached without activity for chatId ${chatId}. Checkpointing browser & pausing sandbox.`);
     if (b) {
       try { await b.checkpointSessionBeforePause(); } catch (e) {}
       try { await b.disconnect(); } catch (e) {}
       activeBrowsers.delete(chatId);
     }
-    const d = activeDesktops.get(chatId);
     if (d) {
       await safeSendMessage(bot, chatId, 'Session paused due to 10 minutes of inactivity to save compute costs. Send a message anytime to resume.');
       try { await d.pause(); } catch (e) {}

@@ -120,6 +120,7 @@ Available Tool Categories:
        * If 'authMethod' is 'password' and a saved identifier + password exist: automatically fill the username/email/phone and password and submit the login form without asking the user!
        * If 'authMethod' is 'otp_only' and a saved phone/email/username exists: automatically fill the saved phone/email/username and click "Send OTP" / "Get OTP" first, then call 'ask_user' ONLY for the live OTP code!
      - NEVER call 'register_website_login' if a login attempt failed, was aborted, or is still waiting on the OTP/login prompt.
+     - SHORT WEBSITE SIGN-IN / CONNECT PROMPTS: When the user asks to sign in to or reconnect a website (e.g. "Sign in to Flipkart (https://www.flipkart.com/) and save the session."), immediately navigate to the URL with 'browser_navigate', check if already signed in, reuse saved credentials or Agent Memory (phone/email) if available, ask the user in chat via 'ask_user' only for live inputs you do not have (OTP, password, QR scan, captcha, or missing phone/email), and call 'register_website_login' once signed in.
 
 3. Interactive User Question, Choice Selection & Roadblock Tool ('ask_user') — WITH UNIVERSAL REAL-OPTIONS VERIFICATION (NO FAKE OPTIONS ANYWHERE), MEMORY-FIRST LOOKUP, PAYMENT PAGE RULE & COD CONFIRMATION:
    - 🎨 SPECIAL INTERACTIVE ASK-USER UI COMPONENT: Calling 'ask_user' renders a dedicated interactive question modal right above the user's Chat composer with clickable option rows AND a custom free-text response box.
@@ -958,6 +959,29 @@ export async function runAgentStep(
   let lastTurnUsedComposio = false;
   let lastTurnUsedCliOrIntegrations = false;
   let paymentPageAskedInRun = false;
+  const webTaskKeywordRegex =
+    /https?:\/\/|\b(?:blinkit|flipkart|amazon|zepto|swiggy|zomato|makemytrip|irctc|myntra|ajio|nykaa|uber|ola|rapido|bigbasket|jiomart|paytm|phonepe|bookmyshow|netflix|youtube|whatsapp|live\s+browser|sign\s+in\s+to|log\s*in\s+to|website|webpage|browser)\b/i;
+  const recentHistoryMentionsWebTask = rawHistory.slice(-12).some((histMsg: any) => {
+    if (!histMsg) return false;
+    if (typeof histMsg.content === 'string') {
+      return webTaskKeywordRegex.test(histMsg.content);
+    }
+    if (Array.isArray(histMsg.content)) {
+      return histMsg.content.some((part: any) => {
+        if (!part) return false;
+        if (part.type === 'tool-call' && typeof part.toolName === 'string' && part.toolName.startsWith('browser_')) {
+          return true;
+        }
+        if (typeof part.text === 'string' && webTaskKeywordRegex.test(part.text)) {
+          return true;
+        }
+        return false;
+      });
+    }
+    return false;
+  });
+  let webBrowserTaskActive =
+    browser.isOpen() || webTaskKeywordRegex.test(task) || recentHistoryMentionsWebTask;
 
   while (!context.stop) {
     if (Number.isFinite(MAX_STEPS) && steps >= MAX_STEPS) {
@@ -1009,10 +1033,10 @@ export async function runAgentStep(
     let latestActiveUrl = isBrowserActive ? browser.getCurrentUrl() || '' : '';
 
     const needVisualScreenshot =
-      (!isBrowserActive && steps > 1 && !lastTurnUsedComposio && !lastTurnUsedCliOrIntegrations) ||
-      lastActionHadError ||
+      (!isBrowserActive && steps > 1 && !lastTurnUsedComposio && !lastTurnUsedCliOrIntegrations && !webBrowserTaskActive) ||
+      (lastActionHadError && (isBrowserActive || !webBrowserTaskActive)) ||
       forceVisualInspection ||
-      loopReflectionInjected ||
+      (loopReflectionInjected && (isBrowserActive || !webBrowserTaskActive)) ||
       (steps === 1 && requestsExplicitDesktopScreenshot);
 
     if (needVisualScreenshot) {
@@ -1080,6 +1104,8 @@ export async function runAgentStep(
             text:
               steps === 1
                 ? `${integrationAssessment.routingDirective}\n\n[Memory-First Reminder]: Check your pre-loaded Persistent Agent Memory in the system prompt (or call \`memory_read\`) for any phone number, address, PIN code, email, or name before calling \`ask_user\`.`
+                : webBrowserTaskActive
+                ? '[Browser State]: The Playwright web browser is not attached yet (Chrome may still be warming up or the previous navigation timed out). Do NOT use desktop mouse_move or left_click—call "browser_navigate" with the target URL to attach and load the page.'
                 : '[Workspace State]: Composio Integration Tools, Memory Tools, and E2B VM (Playwright Browser & Linux Bash) are ready. Proceed with the next action or call finish if complete.',
           },
         ],
@@ -1186,11 +1212,19 @@ export async function runAgentStep(
     for (let llmAttempt = 1; llmAttempt <= 2; llmAttempt++) {
       try {
         const activeModel = llmAttempt === 2 && !modelOverride ? fallbackModel : (modelOverride || model);
+        const activeToolsForTurn =
+          isBrowserActive || webBrowserTaskActive
+            ? Object.fromEntries(
+                Object.entries(toolsForModel).filter(
+                  ([name]) => name !== 'mouse_move' && name !== 'left_click'
+                )
+              )
+            : toolsForModel;
         response = await generateText({
           model: activeModel,
           system: getSystemPrompt(isBrowserActive ? browser.getCurrentUrl() : undefined, stealthMode),
           messages: messagesForLlm,
-          tools: toolsForModel,
+          tools: activeToolsForTurn,
           maxOutputTokens: 4096,
           abortSignal: AbortSignal.timeout(45000),
         });
@@ -1469,18 +1503,29 @@ export async function runAgentStep(
           log(naturalStep);
         }
 
+        if (call.toolName.startsWith('browser_')) {
+          webBrowserTaskActive = true;
+        }
+
         const targetTool = tools[call.toolName];
         let result: any;
         if (!targetTool) {
           result = `Error: Tool ${call.toolName} not found.`;
           console.error(`[Agent] ${result}`);
         } else if (
-          browser.isOpen() &&
-          (call.toolName === 'mouse_move' || call.toolName === 'left_click')
+          (browser.isOpen() || webBrowserTaskActive) &&
+          (call.toolName === 'mouse_move' ||
+            call.toolName === 'left_click' ||
+            call.toolName === 'type_text' ||
+            call.toolName === 'press_key')
         ) {
-          // Guard against abandoning browser tools for blind X11 coordinate clicks when a web page is open
-          const interactiveSelectors = await browser.getInteractiveElementsSummary(20);
-          result = `Error: Web browser is currently active. Do NOT use desktop coordinate tools (${call.toolName}) to click web page elements—X11 coordinate clicks miss the browser DOM and cause loops. Use "browser_click", "browser_batch_actions", "browser_type", "browser_scroll", or "browser_press_key" with one of the current page selectors instead:\n${interactiveSelectors || '(Call browser_get_content or browser_scroll to inspect more elements)'}`;
+          // Guard against abandoning browser tools for blind X11 desktop actions during web tasks (even if Chrome is still warming up)
+          if (browser.isOpen()) {
+            const interactiveSelectors = await browser.getInteractiveElementsSummary(20);
+            result = `Error: Web browser is currently active. Do NOT use desktop X11 tools (${call.toolName}) for web page interactions—they miss the browser DOM and cause loops. Use "browser_click", "browser_batch_actions", "browser_type", "browser_scroll", or "browser_press_key" with one of the current page selectors instead:\n${interactiveSelectors || '(Call browser_get_content or browser_scroll to inspect more elements)'}`;
+          } else {
+            result = `Error: This is a web browser task. Do NOT use desktop X11 tools (${call.toolName})—they act on the raw Linux desktop and cause stuck loops. Call "browser_navigate" with the target URL so Chrome finishes attaching and loads the page.`;
+          }
         } else {
           const isStealthModeActive = Boolean(stealthMode) || task.includes('STEALTH MODE ACTIVATED');
           const rawCmd = String(args?.command || '').trim();
@@ -1504,12 +1549,16 @@ export async function runAgentStep(
                 }
                 return await targetTool.execute(args);
               }
+              const isColdBrowserStart =
+                !browser.isOpen() &&
+                (call.toolName === 'browser_navigate' || call.toolName === 'browser_batch_actions');
+              const isNavOrBatch =
+                call.toolName === 'browser_navigate' || call.toolName === 'browser_batch_actions';
               const isLongRunningTool =
                 call.toolName === 'run_bash' ||
-                call.toolName === 'browser_navigate' ||
-                call.toolName === 'browser_batch_actions' ||
+                isNavOrBatch ||
                 call.toolName === 'browser_checkout_and_extract_qr';
-              const toolTimeoutMs = isLongRunningTool ? 45000 : 18000;
+              const toolTimeoutMs = isColdBrowserStart ? 90000 : isNavOrBatch ? 60000 : isLongRunningTool ? 45000 : 18000;
               return await Promise.race([
                 targetTool.execute(args),
                 new Promise<string>((_, reject) =>
@@ -1533,6 +1582,11 @@ export async function runAgentStep(
               }
               console.log(`[Tool] ${call.toolName} completed.`);
             } catch (err: any) {
+              const errMsg = String(err?.message || err || '');
+              if (call.toolName.startsWith('browser_') && /timed out|timeout|protocol|websocket|closed|detached/i.test(errMsg)) {
+                console.warn(`[Agent] Resetting wedged browser CDP connection after ${call.toolName} failure: ${errMsg}`);
+                await browser.resetConnection().catch(() => {});
+              }
               if (await recoverSandboxIfNeeded(err)) {
                 try {
                   const retryTarget = tools[call.toolName] || targetTool;

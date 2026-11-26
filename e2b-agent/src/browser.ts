@@ -145,12 +145,15 @@ export function formatUpiPhotoCaption(rawUpiUri: string, gatewayBaseUrl?: string
 
 export async function writeSandboxFile(desktop: Sandbox, filePath: string, content: string): Promise<void> {
   try {
-    await desktop.commands.run(`rm -f ${filePath} 2>/dev/null || true`);
-    await desktop.files.write(filePath, content);
+    await desktop.commands.run(`rm -f ${filePath} 2>/dev/null || true`, { timeoutMs: 5000 });
+    await Promise.race([
+      desktop.files.write(filePath, content),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`files.write timeout for ${filePath}`)), 6000)),
+    ]);
   } catch (err: any) {
     console.warn(`[BrowserManager] files.write failed for ${filePath} (${err?.message || err}), using base64 write fallback...`);
     const b64 = Buffer.from(content).toString('base64');
-    await desktop.commands.run(`echo "${b64}" | base64 -d > ${filePath}`);
+    await desktop.commands.run(`echo "${b64}" | base64 -d > ${filePath}`, { timeoutMs: 8000 });
   }
 }
 
@@ -197,6 +200,7 @@ export class BrowserManager {
   private lastScreenshot: Buffer | null = null;
   private upiGatewayBaseUrl?: string;
   private storageHydrated = false;
+  private ensurePageInFlight: Promise<any> | null = null;
   private cachedPageUrl = '';
   private cachedPageTitle = '';
   private cachedPageSnippet = '';
@@ -229,6 +233,7 @@ export class BrowserManager {
         this.context = null;
         this.page = null;
         this.storageHydrated = false;
+        this.ensurePageInFlight = null;
         this.upiGatewayBaseUrl = undefined;
       }
     }
@@ -266,7 +271,8 @@ export class BrowserManager {
       const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
       await writeSandboxFile(this.desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
       await this.desktop.commands.run(
-        'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &'
+        'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &',
+        { timeoutMs: 5000 }
       );
       await new Promise((r) => setTimeout(r, 400));
     }
@@ -283,12 +289,23 @@ export class BrowserManager {
     }
 
     const expectedProxyUser = buildOxylabsUsername(this.proxyConfig);
-    const netCheck = await desktop.commands.run(
-      `ss -tlpn || true; (grep -q "DIRECT_FALLBACK_V7" /home/user/e2b_proxy_bridge.py 2>/dev/null && grep -q "EXPECTED_USER=${expectedProxyUser}" /home/user/e2b_proxy_bridge.py 2>/dev/null) && echo "PROXY_V7_OK" || true`
-    );
-    const hasChrome = netCheck.stdout.includes('9222');
+    const netCheck = await desktop.commands
+      .run(
+        `ss -tlpn || true; (curl -sf --max-time 2 http://127.0.0.1:9222/json/version >/dev/null 2>&1 && echo "CHROME_CDP_OK" || true); (grep -q "DIRECT_FALLBACK_V7" /home/user/e2b_proxy_bridge.py 2>/dev/null && grep -q "EXPECTED_USER=${expectedProxyUser}" /home/user/e2b_proxy_bridge.py 2>/dev/null) && echo "PROXY_V7_OK" || true`,
+        { timeoutMs: 6000 }
+      )
+      .catch(() => ({ stdout: '' }));
+    const hasChromePort = netCheck.stdout.includes('9222');
+    const hasHealthyChrome = hasChromePort && netCheck.stdout.includes('CHROME_CDP_OK');
     const hasProxy = !this.proxyConfig.enabled || (netCheck.stdout.includes('8888') && netCheck.stdout.includes('PROXY_V7_OK'));
     const hasCdpBridge = netCheck.stdout.includes('9223');
+
+    if (hasChromePort && !hasHealthyChrome) {
+      console.warn('[BrowserManager] Detected zombie/unresponsive Chrome on port 9222. Restarting Chrome cleanly...');
+      await desktop.commands
+        .run('pkill -9 -f google-chrome >/dev/null 2>&1 || fuser -k 9222/tcp >/dev/null 2>&1 || true', { timeoutMs: 4000 })
+        .catch(() => {});
+    }
 
     // 1. Setup Oxylabs authenticated proxy bridge if enabled and not up-to-date
     if (this.proxyConfig.enabled && !hasProxy) {
@@ -298,17 +315,18 @@ export class BrowserManager {
       const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
       await writeSandboxFile(desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
       await desktop.commands.run(
-        'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &'
+        'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &',
+        { timeoutMs: 5000 }
       );
-      for (let i = 0; i < 15; i++) {
-        const pCheck = await desktop.commands.run('ss -tlpn | grep 8888 || true');
+      for (let i = 0; i < 12; i++) {
+        const pCheck = await desktop.commands.run('ss -tlpn | grep 8888 || true', { timeoutMs: 3000 }).catch(() => ({ stdout: '' }));
         if (pCheck.stdout.includes('8888')) break;
         await new Promise((r) => setTimeout(r, 250));
       }
     }
 
-    // 2. Launch Chrome ONLY if it is not already running (preserves open tabs on resumed sandboxes!)
-    if (!hasChrome) {
+    // 2. Launch Chrome ONLY if it is not already running & healthy (preserves open tabs on resumed sandboxes!)
+    if (!hasHealthyChrome) {
       console.log('[BrowserManager] Chrome not running. Initializing Chrome in E2B sandbox...');
       let proxyFlags = '';
       if (this.proxyConfig.enabled) {
@@ -326,6 +344,8 @@ if [ ! -e "/tmp/.X11-unix/X\${DISPLAY_TO_USE#:}" ]; then
 fi
 DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
   --no-sandbox \\
+  --no-first-run \\
+  --no-default-browser-check \\
   --disable-dev-shm-usage \\
   --disable-blink-features=AutomationControlled \\
   --disable-features=TrackingProtection3pcd,BlockThirdPartyCookies,SameSiteByDefaultCookies,CookiesWithoutSameSiteMustBeSecure \\
@@ -342,19 +362,18 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
   ${proxyFlags} \\
   about:blank </dev/null >/tmp/chrome.log 2>&1 &
 `;
-      await desktop.commands.run(`bash -c '${launchChromeCmd}'`);
+      await desktop.commands.run(`bash -c '${launchChromeCmd}'`, { timeoutMs: 8000 });
 
-      for (let i = 0; i < 30; i++) {
-        const cCheck = await desktop.commands.run('ss -tlpn | grep 9222 || true');
+      for (let i = 0; i < 25; i++) {
+        const cCheck = await desktop.commands.run('ss -tlpn | grep 9222 || true', { timeoutMs: 3000 }).catch(() => ({ stdout: '' }));
         if (cCheck.stdout.includes('9222')) break;
-        await new Promise((r) => setTimeout(r, 400));
+        await new Promise((r) => setTimeout(r, 350));
       }
     } else {
       console.log('[BrowserManager] Found existing Chrome process running. Preserving active browser tabs!');
     }
 
-    // 3. Ensure CDP socket bridge (0.0.0.0:9223 -> 127.0.0.1:9222) is active
-    if (!hasCdpBridge) {
+    const startCdpBridge = async () => {
       console.log('[BrowserManager] Starting CDP socket bridge on port 9223...');
       const cdpForwarderScript = `
 import socket, threading, re
@@ -405,28 +424,44 @@ def server():
 server()
 `;
       await writeSandboxFile(desktop, '/home/user/e2b_cdp_bridge.py', cdpForwarderScript);
-      await desktop.commands.run('fuser -k 9223/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_cdp_bridge.py </dev/null >/home/user/forwarder.log 2>&1 &');
+      await desktop.commands.run(
+        'fuser -k 9223/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_cdp_bridge.py </dev/null >/home/user/forwarder.log 2>&1 &',
+        { timeoutMs: 5000 }
+      );
 
-      for (let i = 0; i < 30; i++) {
-        const bCheck = await desktop.commands.run('ss -tlpn | grep 9223 || true');
+      for (let i = 0; i < 15; i++) {
+        const bCheck = await desktop.commands.run('ss -tlpn | grep 9223 || true', { timeoutMs: 2500 }).catch(() => ({ stdout: '' }));
         if (bCheck.stdout.includes('9223')) break;
-        await new Promise((r) => setTimeout(r, 400));
+        await new Promise((r) => setTimeout(r, 250));
       }
+    };
+
+    // 3. Ensure CDP socket bridge (0.0.0.0:9223 -> 127.0.0.1:9222) is active
+    if (!hasCdpBridge) {
+      await startCdpBridge();
     }
 
     const host = desktop.getHost(9223);
     const versionUrl = `https://${host}/json/version`;
 
     let versionData: any = null;
-    for (let attempt = 0; attempt < 10; attempt++) {
+    let bridgeRestarted = false;
+    for (let attempt = 0; attempt < 6; attempt++) {
       try {
-        const res = await fetch(versionUrl);
+        const res = await fetch(versionUrl, { signal: AbortSignal.timeout(3000) });
         if (res.ok) {
           versionData = await res.json();
           break;
         }
       } catch {
-        await new Promise((r) => setTimeout(r, 800));
+        // If an existing CDP bridge isn't responding after 2 tries, restart it immediately instead of burning 45s
+        if (attempt === 1 && hasCdpBridge && !bridgeRestarted) {
+          bridgeRestarted = true;
+          console.warn('[BrowserManager] Existing CDP bridge on 9223 unresponsive. Restarting bridge...');
+          await startCdpBridge().catch(() => {});
+          continue;
+        }
+        await new Promise((r) => setTimeout(r, 400));
       }
     }
 
@@ -439,10 +474,16 @@ server()
       .replace('ws://', 'wss://');
 
     console.log('[BrowserManager] Connecting via Puppeteer-core Direct CDP...');
-    return await puppeteer.connect({
-      browserWSEndpoint: wsDebuggerUrl,
-      defaultViewport: { width: 1920, height: 1080 },
-    });
+    return await Promise.race([
+      puppeteer.connect({
+        browserWSEndpoint: wsDebuggerUrl,
+        defaultViewport: { width: 1920, height: 1080 },
+        protocolTimeout: 20000,
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Puppeteer CDP connect timed out after 18s')), 18000)
+      ),
+    ]);
   }
 
   private async injectStealthScripts(page: any): Promise<void> {
@@ -520,7 +561,8 @@ server()
         const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
         await writeSandboxFile(this.desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
         await this.desktop.commands.run(
-          'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &'
+          'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &',
+          { timeoutMs: 5000 }
         );
         await new Promise((r) => setTimeout(r, 800));
         await page.reload({ waitUntil: 'domcontentloaded', timeout: 12000 }).catch(() => {});
@@ -565,11 +607,46 @@ server()
   }
 
   public async ensurePage(): Promise<any> {
-    if (this.desktop) {
-      await this.refreshProxyBridgeIfNeeded().catch(() => {});
+    if (this.page && !this.page.isClosed() && this.isOpen()) {
+      if (this.desktop) {
+        await this.refreshProxyBridgeIfNeeded().catch(() => {});
+      }
+      this.patchEvaluateForTsx(this.page);
+      return this.page;
     }
 
-    if (this.page && !this.page.isClosed()) {
+    if (this.ensurePageInFlight) {
+      return await this.ensurePageInFlight;
+    }
+
+    this.ensurePageInFlight = this.ensurePageInternal();
+    try {
+      return await this.ensurePageInFlight;
+    } finally {
+      this.ensurePageInFlight = null;
+    }
+  }
+
+  public async resetConnection(): Promise<void> {
+    const prevBrowser = this.browser;
+    this.ensurePageInFlight = null;
+    this.page = null;
+    this.context = null;
+    this.browser = null;
+    this.storageHydrated = false;
+    if (prevBrowser && typeof prevBrowser.disconnect === 'function') {
+      await Promise.race([
+        prevBrowser.disconnect().catch(() => {}),
+        new Promise<void>((r) => setTimeout(r, 1000)),
+      ]);
+    }
+  }
+
+  private async ensurePageInternal(): Promise<any> {
+    if (this.page && !this.page.isClosed() && this.isOpen()) {
+      if (this.desktop) {
+        await this.refreshProxyBridgeIfNeeded().catch(() => {});
+      }
       this.patchEvaluateForTsx(this.page);
       return this.page;
     }
@@ -631,7 +708,15 @@ server()
       this.patchEvaluateForTsx(this.page.mainFrame());
     }
 
-    await this.hydrateSessionFromCheckpoint();
+    await Promise.race([
+      this.hydrateSessionFromCheckpoint(),
+      new Promise<void>((resolve) =>
+        setTimeout(() => {
+          console.warn('[BrowserManager] hydrateSessionFromCheckpoint timed out after 6s, continuing navigation.');
+          resolve();
+        }, 6000)
+      ),
+    ]);
     if (typeof this.page.setViewport === 'function') {
       await this.page.setViewport({ width: 1920, height: 1080 }).catch(() => {});
     } else if (typeof this.page.setViewportSize === 'function') {
@@ -914,13 +999,14 @@ server()
         errMsg.includes('Target closed') ||
         errMsg.includes('Session closed') ||
         errMsg.includes('has been closed') ||
-        errMsg.includes(' detached')
+        errMsg.includes(' detached') ||
+        errMsg.includes('Protocol error') ||
+        errMsg.includes('Connection closed') ||
+        errMsg.includes('timed out')
       ) {
-        this.page = null;
-        this.context = null;
-        this.browser = null;
+        await this.resetConnection().catch(() => {});
         page = await this.ensurePage();
-        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 12000 }).catch((retryErr: any) => {
+        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 14000 }).catch((retryErr: any) => {
           if (!String(retryErr?.message || '').toLowerCase().includes('timeout') && retryErr?.name !== 'TimeoutError') {
             throw retryErr;
           }
@@ -938,13 +1024,16 @@ server()
           const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
           await writeSandboxFile(this.desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
           await this.desktop.commands.run(
-            'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &'
+            'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &',
+            { timeoutMs: 5000 }
           );
           await new Promise((r) => setTimeout(r, 600));
           try {
             await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 12000 });
           } catch (retryErr: any) {
-            const proxyLog = await this.desktop.commands.run('cat /home/user/proxy.log 2>/dev/null || true');
+            const proxyLog = await this.desktop.commands
+              .run('cat /home/user/proxy.log 2>/dev/null || true', { timeoutMs: 4000 })
+              .catch(() => ({ stdout: '' }));
             if (proxyLog.stdout.includes('traffic limit reached') || proxyLog.stdout.includes('407 Proxy Authentication')) {
               throw new Error(
                 'Oxylabs Proxy Error: Residential bandwidth limit reached or credentials rejected (407). Please update PROXY_USERNAME/PROXY_PASSWORD in .env.'

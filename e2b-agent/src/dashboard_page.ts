@@ -9325,20 +9325,8 @@ export function renderWindfaceDashboardHtml(): string {
       renderConsumerAppsDirectory();
 
       const promptText = isReconnect
-        ? 'Please open ' +
-          app.name +
-          ' (' +
-          app.loginUrl +
-          ') in the live browser and refresh or sign in to my account right now. This site typically uses ' +
-          app.authType +
-          '. Reuse any saved credentials or phone/email if available, and ask me right here in chat whenever you need my phone number, password, OTP, PIN, QR scan, or captcha. Confirm once the session is active and saved.'
-        : 'Please sign in to ' +
-          app.name +
-          ' (' +
-          app.loginUrl +
-          ') in the live browser right now. First check if I am already logged in; if not, go to the login screen (' +
-          app.authType +
-          '), reuse any saved credentials or phone/email if available, and ask me right here in chat whenever you need my phone number, password, OTP, PIN, QR scan, or captcha. Let me know once the session is active and saved.';
+        ? 'Reconnect ' + app.name + ' (' + app.loginUrl + ') and refresh the session.'
+        : 'Sign in to ' + app.name + ' (' + app.loginUrl + ') and save the session.';
 
       try {
         await startNewChatSession();
@@ -9395,11 +9383,7 @@ export function renderWindfaceDashboardHtml(): string {
       const targetUrl = loginUrl || 'https://' + domain;
       const displayName = siteName || domain;
       const promptText =
-        'Please sign in to ' +
-        displayName +
-        ' (' +
-        targetUrl +
-        ') in the live browser right now. Reuse any saved credentials if available, and ask me right here in chat for my phone number, password, OTP, or captcha as needed. Let me know once I am signed in.';
+        'Sign in to ' + displayName + ' (' + targetUrl + ') and save the session.';
       try {
         await startNewChatSession();
         updateSendOrStopButton(true);
