@@ -845,7 +845,53 @@ export function renderWindfaceHomepageHtml(): string {
 
     let activeCatIndex = 0;
 
-    function logoUrl(domain) {
+    const GOOGLE_APP_LOGOS = {
+      gmail: { primary: "https://ssl.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/gmail" },
+      "mail.google.com": { primary: "https://ssl.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/gmail" },
+      googlecalendar: { primary: "https://ssl.gstatic.com/images/branding/product/2x/calendar_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googlecalendar" },
+      "calendar.google.com": { primary: "https://ssl.gstatic.com/images/branding/product/2x/calendar_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googlecalendar" },
+      googledrive: { primary: "https://ssl.gstatic.com/images/branding/product/2x/drive_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googledrive" },
+      "drive.google.com": { primary: "https://ssl.gstatic.com/images/branding/product/2x/drive_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googledrive" },
+      googledocs: { primary: "https://ssl.gstatic.com/images/branding/product/2x/docs_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googledocs" },
+      "docs.google.com": { primary: "https://ssl.gstatic.com/images/branding/product/2x/docs_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googledocs" },
+      googlesheets: { primary: "https://ssl.gstatic.com/images/branding/product/2x/sheets_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googlesheets" },
+      "sheets.google.com": { primary: "https://ssl.gstatic.com/images/branding/product/2x/sheets_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googlesheets" },
+      googlemeet: { primary: "https://ssl.gstatic.com/images/branding/product/2x/meet_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googlemeet" },
+      "meet.google.com": { primary: "https://ssl.gstatic.com/images/branding/product/2x/meet_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googlemeet" },
+      googletasks: { primary: "https://ssl.gstatic.com/images/branding/product/2x/tasks_48dp.png", fallback: "https://cdn.simpleicons.org/googletasks/4285F4" },
+      "tasks.google.com": { primary: "https://ssl.gstatic.com/images/branding/product/2x/tasks_48dp.png", fallback: "https://cdn.simpleicons.org/googletasks/4285F4" },
+      googlecontacts: { primary: "https://www.gstatic.com/images/branding/product/2x/contacts_2022_48dp.png", fallback: "https://upload.wikimedia.org/wikipedia/commons/a/a8/Google_Contacts_icon_%282022%29.svg" },
+      "contacts.google.com": { primary: "https://www.gstatic.com/images/branding/product/2x/contacts_2022_48dp.png", fallback: "https://upload.wikimedia.org/wikipedia/commons/a/a8/Google_Contacts_icon_%282022%29.svg" },
+      googleforms: { primary: "https://ssl.gstatic.com/images/branding/product/2x/forms_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googleforms" },
+      "forms.google.com": { primary: "https://ssl.gstatic.com/images/branding/product/2x/forms_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googleforms" },
+      googleslides: { primary: "https://ssl.gstatic.com/images/branding/product/2x/slides_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googleslides" },
+      googlesides: { primary: "https://ssl.gstatic.com/images/branding/product/2x/slides_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googleslides" },
+      "slides.google.com": { primary: "https://ssl.gstatic.com/images/branding/product/2x/slides_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googleslides" },
+      google_chat: { primary: "https://ssl.gstatic.com/images/branding/product/2x/chat_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googlechat" },
+      "chat.google.com": { primary: "https://ssl.gstatic.com/images/branding/product/2x/chat_2020q4_48dp.png", fallback: "https://cdn.simpleicons.org/googlechat" },
+      google_maps: { primary: "https://www.gstatic.com/images/branding/product/2x/maps_96in128dp.png", fallback: "https://cdn.simpleicons.org/googlemaps/4285F4" },
+      "maps.google.com": { primary: "https://www.gstatic.com/images/branding/product/2x/maps_96in128dp.png", fallback: "https://cdn.simpleicons.org/googlemaps/4285F4" },
+      "googlemaps.com": { primary: "https://www.gstatic.com/images/branding/product/2x/maps_96in128dp.png", fallback: "https://cdn.simpleicons.org/googlemaps/4285F4" },
+      google_merchant: { primary: "https://www.gstatic.com/images/branding/product/2x/merchant_center_48dp.png", fallback: "https://cdn.simpleicons.org/google/4285F4" },
+      "merchants.google.com": { primary: "https://www.gstatic.com/images/branding/product/2x/merchant_center_48dp.png", fallback: "https://cdn.simpleicons.org/google/4285F4" },
+      youtube: { primary: "https://ssl.gstatic.com/images/branding/product/2x/youtube_48dp.png", fallback: "https://cdn.simpleicons.org/youtube" },
+      youtube_transcript: { primary: "https://ssl.gstatic.com/images/branding/product/2x/youtube_48dp.png", fallback: "https://cdn.simpleicons.org/youtube" },
+      "youtube.com": { primary: "https://ssl.gstatic.com/images/branding/product/2x/youtube_48dp.png", fallback: "https://cdn.simpleicons.org/youtube" },
+      gemini: { primary: "https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg", fallback: "https://cdn.simpleicons.org/googlegemini/8E75B2" },
+      "gemini.google.com": { primary: "https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg", fallback: "https://cdn.simpleicons.org/googlegemini/8E75B2" },
+    };
+
+    function resolveGoogleLogo(domain, slug) {
+      const s = String(slug || "").trim().toLowerCase();
+      if (s && GOOGLE_APP_LOGOS[s]) return GOOGLE_APP_LOGOS[s];
+      const d = String(domain || "").trim().toLowerCase();
+      if (d && GOOGLE_APP_LOGOS[d]) return GOOGLE_APP_LOGOS[d];
+      return null;
+    }
+
+    function logoUrl(domain, slug) {
+      const googleLogo = resolveGoogleLogo(domain, slug);
+      if (googleLogo) return googleLogo.primary;
       if (!domain) return "";
       if (domain.startsWith("/") || domain.startsWith("http")) return domain;
       if (domain === "ola.com" || domain === "olacabs.com" || domain === "book.olacabs.com") return "/assets/ola-logo.png";
@@ -854,6 +900,12 @@ export function renderWindfaceHomepageHtml(): string {
       if (domain === "jiomart.com") return "/assets/jiomart-logo.png";
       if (domain === "dominos.co.in" || domain === "dominos.com") return "/assets/dominos-logo.png";
       return "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(domain) + "&sz=128";
+    }
+
+    function fallbackLogoUrl(domain, slug) {
+      const googleLogo = resolveGoogleLogo(domain, slug);
+      if (googleLogo && googleLogo.fallback) return googleLogo.fallback;
+      return "";
     }
 
     function escapeHtml(str) {
@@ -866,18 +918,27 @@ export function renderWindfaceHomepageHtml(): string {
 
     function handleLogoError(imgEl) {
       if (!imgEl) return;
+      const fb = imgEl.getAttribute("data-fallback");
+      if (fb && imgEl.getAttribute("data-fallback-tried") !== "1") {
+        imgEl.setAttribute("data-fallback-tried", "1");
+        imgEl.src = fb;
+        return;
+      }
       imgEl.style.display = "none";
       if (imgEl.nextElementSibling) {
         imgEl.nextElementSibling.style.display = "grid";
       }
     }
 
-    function renderLogoHtml(domain, name, sizeClass) {
+    function renderLogoHtml(domain, name, sizeClass, slug) {
       const sz = sizeClass || "h-8 w-8";
       const initial = escapeHtml((name || "W")[0]);
-      if (domain) {
+      const primary = logoUrl(domain, slug);
+      if (primary) {
+        const fb = fallbackLogoUrl(domain, slug);
+        const fbAttr = fb ? ' data-fallback="' + escapeHtml(fb) + '"' : "";
         return (
-          '<img src="' + logoUrl(domain) + '" alt="' + escapeHtml(name) + ' logo" loading="lazy" class="' + sz + ' rounded-lg object-contain" onerror="handleLogoError(this)" />' +
+          '<img src="' + escapeHtml(primary) + '"' + fbAttr + ' alt="' + escapeHtml(name) + ' logo" loading="lazy" class="' + sz + ' rounded-lg object-contain" onerror="handleLogoError(this)" />' +
           '<div class="' + sz + ' place-items-center rounded-lg bg-muted text-xs font-bold text-foreground" style="display:none">' + initial + '</div>'
         );
       }
@@ -990,7 +1051,7 @@ export function renderWindfaceHomepageHtml(): string {
         .map(function (a) {
           return (
             '<div class="flex gap-3.5 sm:gap-4 rounded-2xl border border-border bg-background p-4 sm:p-5">' +
-            renderLogoHtml(a.domain, a.name, "h-9 w-9 sm:h-10 sm:w-10 shrink-0") +
+            renderLogoHtml(a.domain, a.name, "h-9 w-9 sm:h-10 sm:w-10 shrink-0", a.slug) +
             '<div class="min-w-0">' +
             '<p class="font-semibold text-sm sm:text-base">' + escapeHtml(a.name) + '</p>' +
             '<p class="mt-0.5 sm:mt-1 text-xs sm:text-sm text-muted-foreground">' + escapeHtml(a.desc) + '</p>' +

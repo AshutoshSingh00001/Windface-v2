@@ -2105,22 +2105,85 @@ const RAW_COMPOSIO_APPS: ComposioCatalogApp[] = [
   },
 ];
 
-const APP_ICON_METADATA: Record<string, { simpleIcon?: string; domain: string }> = {
-  gmail: { simpleIcon: 'gmail', domain: 'mail.google.com' },
-  googlecalendar: { simpleIcon: 'googlecalendar', domain: 'calendar.google.com' },
-  googledrive: { simpleIcon: 'googledrive', domain: 'drive.google.com' },
-  googledocs: { simpleIcon: 'googledocs', domain: 'docs.google.com' },
-  googlesheets: { simpleIcon: 'googlesheets', domain: 'sheets.google.com' },
-  googlemeet: { simpleIcon: 'googlemeet', domain: 'meet.google.com' },
-  googletasks: { domain: 'tasks.google.com' },
-  googlecontacts: { simpleIcon: 'googlecontacts', domain: 'contacts.google.com' },
-  googleforms: { simpleIcon: 'googleforms', domain: 'docs.google.com' },
-  googleslides: { simpleIcon: 'googleslides', domain: 'docs.google.com' },
-  google_chat: { simpleIcon: 'googlechat', domain: 'chat.google.com' },
-  google_maps: { simpleIcon: 'googlemaps', domain: 'maps.google.com' },
-  google_merchant: { simpleIcon: 'google', domain: 'merchants.google.com' },
-  youtube: { simpleIcon: 'youtube', domain: 'youtube.com' },
-  youtube_transcript: { simpleIcon: 'youtube', domain: 'youtube.com' },
+const APP_ICON_METADATA: Record<
+  string,
+  { iconUrl?: string; simpleIcon?: string; fallbackUrl?: string; domain: string }
+> = {
+  gmail: {
+    iconUrl: 'https://ssl.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png',
+    simpleIcon: 'gmail',
+    domain: 'mail.google.com',
+  },
+  googlecalendar: {
+    iconUrl: 'https://ssl.gstatic.com/images/branding/product/2x/calendar_2020q4_48dp.png',
+    simpleIcon: 'googlecalendar',
+    domain: 'calendar.google.com',
+  },
+  googledrive: {
+    iconUrl: 'https://ssl.gstatic.com/images/branding/product/2x/drive_2020q4_48dp.png',
+    simpleIcon: 'googledrive',
+    domain: 'drive.google.com',
+  },
+  googledocs: {
+    iconUrl: 'https://ssl.gstatic.com/images/branding/product/2x/docs_2020q4_48dp.png',
+    simpleIcon: 'googledocs',
+    domain: 'docs.google.com',
+  },
+  googlesheets: {
+    iconUrl: 'https://ssl.gstatic.com/images/branding/product/2x/sheets_2020q4_48dp.png',
+    simpleIcon: 'googlesheets',
+    domain: 'sheets.google.com',
+  },
+  googlemeet: {
+    iconUrl: 'https://ssl.gstatic.com/images/branding/product/2x/meet_2020q4_48dp.png',
+    simpleIcon: 'googlemeet',
+    domain: 'meet.google.com',
+  },
+  googletasks: {
+    iconUrl: 'https://ssl.gstatic.com/images/branding/product/2x/tasks_48dp.png',
+    fallbackUrl: 'https://cdn.simpleicons.org/googletasks/4285F4',
+    domain: 'tasks.google.com',
+  },
+  googlecontacts: {
+    iconUrl: 'https://www.gstatic.com/images/branding/product/2x/contacts_2022_48dp.png',
+    fallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a8/Google_Contacts_icon_%282022%29.svg',
+    domain: 'contacts.google.com',
+  },
+  googleforms: {
+    iconUrl: 'https://ssl.gstatic.com/images/branding/product/2x/forms_2020q4_48dp.png',
+    simpleIcon: 'googleforms',
+    domain: 'forms.google.com',
+  },
+  googleslides: {
+    iconUrl: 'https://ssl.gstatic.com/images/branding/product/2x/slides_2020q4_48dp.png',
+    simpleIcon: 'googleslides',
+    domain: 'slides.google.com',
+  },
+  google_chat: {
+    iconUrl: 'https://ssl.gstatic.com/images/branding/product/2x/chat_2020q4_48dp.png',
+    simpleIcon: 'googlechat',
+    domain: 'chat.google.com',
+  },
+  google_maps: {
+    iconUrl: 'https://www.gstatic.com/images/branding/product/2x/maps_96in128dp.png',
+    fallbackUrl: 'https://cdn.simpleicons.org/googlemaps/4285F4',
+    domain: 'maps.google.com',
+  },
+  google_merchant: {
+    iconUrl: 'https://www.gstatic.com/images/branding/product/2x/merchant_center_48dp.png',
+    fallbackUrl: 'https://cdn.simpleicons.org/google/4285F4',
+    domain: 'merchants.google.com',
+  },
+  youtube: {
+    iconUrl: 'https://ssl.gstatic.com/images/branding/product/2x/youtube_48dp.png',
+    simpleIcon: 'youtube',
+    domain: 'youtube.com',
+  },
+  youtube_transcript: {
+    iconUrl: 'https://ssl.gstatic.com/images/branding/product/2x/youtube_48dp.png',
+    simpleIcon: 'youtube',
+    domain: 'youtube.com',
+  },
   outlook: { domain: 'outlook.live.com' },
   one_drive: { domain: 'onedrive.live.com' },
   excel: { domain: 'office.com' },
@@ -2192,7 +2255,11 @@ const APP_ICON_METADATA: Record<string, { simpleIcon?: string; domain: string }>
   hitl: { domain: 'composio.dev' },
   perplexityai: { simpleIcon: 'perplexity', domain: 'perplexity.ai' },
   openai: { simpleIcon: 'openai', domain: 'openai.com' },
-  gemini: { simpleIcon: 'googlegemini', domain: 'gemini.google.com' },
+  gemini: {
+    iconUrl: 'https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg',
+    fallbackUrl: 'https://cdn.simpleicons.org/googlegemini/8E75B2',
+    domain: 'gemini.google.com',
+  },
   i_love_pdf: { domain: 'ilovepdf.com' },
   zoho: { simpleIcon: 'zoho', domain: 'zoho.com' },
   zoho_mail: { simpleIcon: 'zoho', domain: 'zoho.com' },
@@ -2880,12 +2947,13 @@ const INDIA_CATALOG_COMPOSIO_APPS: ComposioCatalogApp[] = [
 export function getComposioAppIcons(appId: string): { iconUrl: string; fallbackIconUrl: string } {
   const meta = APP_ICON_METADATA[appId] || { domain: `${appId.replace(/_/g, '')}.com` };
   const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(meta.domain)}&sz=128`;
-  const primaryUrl = meta.simpleIcon
-    ? `https://cdn.simpleicons.org/${meta.simpleIcon}`
-    : faviconUrl;
+  const simpleIconUrl = meta.simpleIcon ? `https://cdn.simpleicons.org/${meta.simpleIcon}` : '';
+  const primaryUrl = meta.iconUrl || simpleIconUrl || faviconUrl;
+  const fallbackUrl =
+    meta.fallbackUrl || (meta.iconUrl && simpleIconUrl ? simpleIconUrl : faviconUrl);
   return {
     iconUrl: primaryUrl,
-    fallbackIconUrl: faviconUrl,
+    fallbackIconUrl: fallbackUrl,
   };
 }
 

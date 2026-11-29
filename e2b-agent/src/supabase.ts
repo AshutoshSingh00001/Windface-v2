@@ -1,17 +1,36 @@
 import { createClient } from '@supabase/supabase-js';
+import dotenv from 'dotenv';
 import fs from 'node:fs';
 import path from 'node:path';
 
+for (const rel of ['.env', '../.env', 'e2b-agent/.env']) {
+  const full = path.resolve(process.cwd(), rel);
+  if (fs.existsSync(full)) {
+    dotenv.config({ path: full, override: false, quiet: true } as any);
+  }
+}
+
+const RETIRED_SUPABASE_REFS = ['yypetxdjvwmelsocgfec', 'xjscwwacvabcvuphjxia'];
+const DEFAULT_PUBLIC_SUPABASE_URL = 'https://cdhegveheydnzrxwoewi.supabase.co';
+const DEFAULT_PUBLIC_SUPABASE_ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNkaGVndmVoZXlkbnpyeHdvZXdpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3Njg3MDQsImV4cCI6MjExMTM0NDcwNH0.9uxsK4YrBSFsD3dvpWJQrb9uzQGq-0a32w7CaRrhF-M';
+
 const rawSupabaseUrl = (process.env.SUPABASE_URL || '').trim();
+const isRetiredUrl = RETIRED_SUPABASE_REFS.some((ref) => rawSupabaseUrl.includes(ref));
 const SUPABASE_URL =
-  /^https?:\/\//i.test(rawSupabaseUrl) && !rawSupabaseUrl.includes('yypetxdjvwmelsocgfec')
+  /^https?:\/\//i.test(rawSupabaseUrl) && !isRetiredUrl
     ? rawSupabaseUrl
-    : 'https://xjscwwacvabcvuphjxia.supabase.co';
+    : DEFAULT_PUBLIC_SUPABASE_URL;
+
 const rawSupabaseKey = (process.env.SUPABASE_KEY || '').trim();
-const SUPABASE_KEY =
-  rawSupabaseKey && !rawSupabaseKey.startsWith('your_') && !rawSupabaseKey.includes('yypetxdjvwmelsocgfec') && !rawSupabaseKey.includes('1pqgGTnDfizNsLXj2zB9fUgDZxkrsklQxzibWoYUBcc')
-    ? rawSupabaseKey
-    : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhqc2N3d2FjdmFiY3Z1cGhqeGlhIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5Mzg5MDk3NCwiZXhwIjoyMTA5NDY2OTc0fQ.X1es8vUPJeR5tMHI7v5-HfjgZAsk_Xwe2pAEJHbQHYI';
+const isRetiredKey =
+  !rawSupabaseKey ||
+  rawSupabaseKey.startsWith('your_') ||
+  RETIRED_SUPABASE_REFS.some((ref) => rawSupabaseKey.includes(ref)) ||
+  rawSupabaseKey.includes('1pqgGTnDfizNsLXj2zB9fUgDZxkrsklQxzibWoYUBcc') ||
+  rawSupabaseKey.includes('X1es8vUPJeR5tMHI7v5-HfjgZAsk_Xwe2pAEJHbQHYI') ||
+  isRetiredUrl;
+const SUPABASE_KEY = isRetiredKey ? DEFAULT_PUBLIC_SUPABASE_ANON_KEY : rawSupabaseKey;
 
 import { normalizeModelMessages } from './messages';
 import type { ModelMessage } from 'ai';
@@ -55,7 +74,9 @@ export function isSupabaseCircuitOpen(): boolean {
 }
 
 function recordSupabaseError(context: string, err: any): void {
+  const code = String(err?.code || '');
   const msg = String(err?.message || err?.details || JSON.stringify(err || '') || '');
+  const isMissingSchemaTable = code === 'PGRST205' || msg.includes('Could not find the table');
   const isQuotaOrRestriction =
     msg.includes('exceed_egress_quota') ||
     msg.includes('restricted') ||
@@ -63,7 +84,16 @@ function recordSupabaseError(context: string, err: any): void {
     msg.includes('ECONNREFUSED') ||
     msg.includes('ETIMEDOUT');
 
-  if (isQuotaOrRestriction) {
+  if (isMissingSchemaTable) {
+    // Brief 30s backoff so the app automatically starts syncing right after supabase_migration.sql is run
+    supabaseCircuitOpenUntil = Date.now() + 30 * 1000;
+    if (Date.now() - lastSupabaseCircuitLogAt > 60_000) {
+      lastSupabaseCircuitLogAt = Date.now();
+      console.warn(
+        `[Supabase Fallback] Required tables are not created yet (${msg.slice(0, 120)}). Run supabase_migration.sql in Supabase SQL Editor; using local store in the meantime.`
+      );
+    }
+  } else if (isQuotaOrRestriction) {
     // Open circuit breaker for 5 minutes so we don't stall every request on a restricted Supabase project
     supabaseCircuitOpenUntil = Date.now() + 5 * 60 * 1000;
     if (Date.now() - lastSupabaseCircuitLogAt > 60_000) {

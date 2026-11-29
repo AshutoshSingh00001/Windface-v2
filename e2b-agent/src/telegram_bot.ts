@@ -208,8 +208,8 @@ const isTest = process.env.NODE_ENV === 'test' || process.argv.some(arg => arg.i
 if (!isTest) {
   process.env.TELEGRAM_BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '8951679306:AAHMRjDfp_aDrxot2irHZhiaY2_tH2UE3xw').trim();
   process.env.E2B_API_KEY = (process.env.E2B_API_KEY || 'e2b_a77b1607746ac0ace885387281c19a6e20315582').trim();
-  process.env.SUPABASE_URL = (process.env.SUPABASE_URL || 'https://yypetxdjvwmelsocgfec.supabase.co').trim();
-  process.env.SUPABASE_KEY = (process.env.SUPABASE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5cGV0eGRqdndtZWxzb2NnZmVjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNzUwMjIsImV4cCI6MjEwNjg1MTAyMn0.1pqgGTnDfizNsLXj2zB9fUgDZxkrsklQxzibWoYUBcc').trim();
+  process.env.SUPABASE_URL = (process.env.SUPABASE_URL || '').trim();
+  process.env.SUPABASE_KEY = (process.env.SUPABASE_KEY || '').trim();
   process.env.ANTHROPIC_API_KEY = (process.env.ANTHROPIC_API_KEY || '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').trim();
   process.env.PROXY_ENABLED = (process.env.PROXY_ENABLED || 'true').trim();
   process.env.PROXY_HOST = (process.env.PROXY_HOST || 'pr.oxylabs.io:7777').trim();

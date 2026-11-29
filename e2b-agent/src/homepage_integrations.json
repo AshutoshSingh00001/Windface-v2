@@ -64,7 +64,7 @@
    },
    {
     "name": "Google Slides",
-    "slug": "googlesides",
+    "slug": "googleslides",
     "desc": "Create and update presentations and slide decks",
     "domain": "slides.google.com"
    }
@@ -297,7 +297,7 @@
     "name": "Google Maps",
     "slug": "google_maps",
     "desc": "Place search, directions, commute estimates, geocoding",
-    "domain": "googlemaps.com"
+    "domain": "maps.google.com"
    },
    {
     "name": "OpenWeather API",
@@ -617,7 +617,7 @@
     "name": "Google Merchant Center",
     "slug": "google_merchant",
     "desc": "E-commerce product feeds and catalog status",
-    "domain": "google.com"
+    "domain": "merchants.google.com"
    },
    {
     "name": "Zoho Inventory",

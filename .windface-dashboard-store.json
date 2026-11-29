@@ -6,8 +6,8 @@
       "name": "Gmail",
       "category": "Google Workspace",
       "authMode": "OAUTH2",
-      "iconUrl": "https://cdn.simpleicons.org/gmail",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=mail.google.com&sz=128",
+      "iconUrl": "https://ssl.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/gmail",
       "description": "Read unread threads, fetch OTP verification emails, search inbox messages, draft replies, and send emails.",
       "scopes": [
         "gmail.readonly",
@@ -28,8 +28,8 @@
       "name": "Google Calendar",
       "category": "Google Workspace",
       "authMode": "OAUTH2",
-      "iconUrl": "https://cdn.simpleicons.org/googlecalendar",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=calendar.google.com&sz=128",
+      "iconUrl": "https://ssl.gstatic.com/images/branding/product/2x/calendar_2020q4_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/googlecalendar",
       "description": "List upcoming events, check free/busy slots, schedule meetings with Google Meet links, and update invites.",
       "scopes": [
         "calendar.events",
@@ -45,8 +45,8 @@
       "name": "Google Drive",
       "category": "Google Workspace",
       "authMode": "OAUTH2",
-      "iconUrl": "https://cdn.simpleicons.org/googledrive",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=drive.google.com&sz=128",
+      "iconUrl": "https://ssl.gstatic.com/images/branding/product/2x/drive_2020q4_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/googledrive",
       "description": "Search Drive files, manage folders, upload documents, and share permissions across your workspace.",
       "scopes": [
         "drive.file",
@@ -62,8 +62,8 @@
       "name": "Google Docs",
       "category": "Google Workspace",
       "authMode": "OAUTH2",
-      "iconUrl": "https://cdn.simpleicons.org/googledocs",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=docs.google.com&sz=128",
+      "iconUrl": "https://ssl.gstatic.com/images/branding/product/2x/docs_2020q4_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/googledocs",
       "description": "Create structured documents, append research notes, and read existing Google Docs content.",
       "scopes": [
         "documents",
@@ -79,8 +79,8 @@
       "name": "Google Sheets",
       "category": "Google Workspace",
       "authMode": "OAUTH2",
-      "iconUrl": "https://cdn.simpleicons.org/googlesheets",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=sheets.google.com&sz=128",
+      "iconUrl": "https://ssl.gstatic.com/images/branding/product/2x/sheets_2020q4_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/googlesheets",
       "description": "Create spreadsheets, append rows of scraped data, read cell ranges, and update financial trackers.",
       "scopes": [
         "spreadsheets",
@@ -96,8 +96,8 @@
       "name": "Google Meet",
       "category": "Google Workspace",
       "authMode": "OAUTH2",
-      "iconUrl": "https://cdn.simpleicons.org/googlemeet",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=meet.google.com&sz=128",
+      "iconUrl": "https://ssl.gstatic.com/images/branding/product/2x/meet_2020q4_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/googlemeet",
       "description": "Generate instant Google Meet conference spaces, retrieve meeting recordings, and manage participant access.",
       "scopes": [
         "meetings.space.created",
@@ -113,8 +113,8 @@
       "name": "Google Tasks",
       "category": "Google Workspace",
       "authMode": "OAUTH2",
-      "iconUrl": "https://www.google.com/s2/favicons?domain=tasks.google.com&sz=128",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=tasks.google.com&sz=128",
+      "iconUrl": "https://ssl.gstatic.com/images/branding/product/2x/tasks_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/googletasks/4285F4",
       "description": "Manage personal to-do lists, create follow-up tasks with due dates, and mark items completed.",
       "scopes": [
         "tasks",
@@ -130,8 +130,8 @@
       "name": "YouTube",
       "category": "Google Workspace",
       "authMode": "OAUTH2",
-      "iconUrl": "https://cdn.simpleicons.org/youtube",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=youtube.com&sz=128",
+      "iconUrl": "https://ssl.gstatic.com/images/branding/product/2x/youtube_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/youtube",
       "description": "Upload videos to your YouTube channel, update video titles/descriptions/thumbnails, search videos, inspect channel analytics, and manage playlists.",
       "scopes": [
         "youtube.upload",
@@ -1062,8 +1062,8 @@
       "name": "Google Contacts",
       "category": "Google Workspace",
       "authMode": "OAUTH2",
-      "iconUrl": "https://cdn.simpleicons.org/googlecontacts",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=contacts.google.com&sz=128",
+      "iconUrl": "https://www.gstatic.com/images/branding/product/2x/contacts_2022_48dp.png",
+      "fallbackIconUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a8/Google_Contacts_icon_%282022%29.svg",
       "description": "Look up people to message, search saved contacts, and manage address book entries.",
       "scopes": [
         "contacts.readonly",
@@ -1079,8 +1079,8 @@
       "name": "Google Forms",
       "category": "Google Workspace",
       "authMode": "OAUTH2",
-      "iconUrl": "https://cdn.simpleicons.org/googleforms",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=docs.google.com&sz=128",
+      "iconUrl": "https://ssl.gstatic.com/images/branding/product/2x/forms_2020q4_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/googleforms",
       "description": "Collect form responses, inspect survey questions, and create questionnaires.",
       "scopes": [
         "forms.body",
@@ -1130,8 +1130,8 @@
       "name": "Google Slides",
       "category": "Google Workspace",
       "authMode": "OAUTH2",
-      "iconUrl": "https://cdn.simpleicons.org/googleslides",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=docs.google.com&sz=128",
+      "iconUrl": "https://ssl.gstatic.com/images/branding/product/2x/slides_2020q4_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/googleslides",
       "description": "Create presentation decks, add slides, and update text elements in Google Slides.",
       "scopes": [
         "presentations",
@@ -1229,8 +1229,8 @@
       "name": "Google Chat",
       "category": "Communication",
       "authMode": "OAUTH2",
-      "iconUrl": "https://cdn.simpleicons.org/googlechat",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=chat.google.com&sz=128",
+      "iconUrl": "https://ssl.gstatic.com/images/branding/product/2x/chat_2020q4_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/googlechat",
       "description": "Send work chat messages, post cards, and collaborate in Google Workspace Chat spaces.",
       "scopes": [
         "chat.messages",
@@ -1329,8 +1329,8 @@
       "name": "Google Merchant Center",
       "category": "Finance & Commerce",
       "authMode": "OAUTH2",
-      "iconUrl": "https://cdn.simpleicons.org/google",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=merchants.google.com&sz=128",
+      "iconUrl": "https://www.gstatic.com/images/branding/product/2x/merchant_center_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/google/4285F4",
       "description": "Manage product listings, shopping feeds, and inventory statuses in Google Merchant Center.",
       "scopes": [
         "content"
@@ -1345,8 +1345,8 @@
       "name": "Google Maps",
       "category": "Productivity",
       "authMode": "API_KEY",
-      "iconUrl": "https://cdn.simpleicons.org/googlemaps",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=maps.google.com&sz=128",
+      "iconUrl": "https://www.gstatic.com/images/branding/product/2x/maps_96in128dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/googlemaps/4285F4",
       "description": "Find places, geocode addresses, compute travel directions, and check commute distances.",
       "scopes": [
         "maps.places",
@@ -1426,8 +1426,8 @@
       "name": "YouTube Transcript",
       "category": "Media & Social",
       "authMode": "API_KEY",
-      "iconUrl": "https://cdn.simpleicons.org/youtube",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=youtube.com&sz=128",
+      "iconUrl": "https://ssl.gstatic.com/images/branding/product/2x/youtube_48dp.png",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/youtube",
       "description": "Extract full transcripts and timestamps from YouTube videos to summarize content.",
       "scopes": [
         "transcripts:read"
@@ -1527,8 +1527,8 @@
       "name": "Gemini",
       "category": "Developer",
       "authMode": "API_KEY",
-      "iconUrl": "https://cdn.simpleicons.org/googlegemini",
-      "fallbackIconUrl": "https://www.google.com/s2/favicons?domain=gemini.google.com&sz=128",
+      "iconUrl": "https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg",
+      "fallbackIconUrl": "https://cdn.simpleicons.org/googlegemini/8E75B2",
       "description": "Run Google Gemini multimodal reasoning, coding, and content generation actions.",
       "scopes": [
         "generative-language"

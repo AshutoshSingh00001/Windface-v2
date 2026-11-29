@@ -1,10 +1,21 @@
 -- ============================================================================
--- Windface Supabase Schema Migration for Conversations & Full Conversation State
+-- Windface Supabase Schema Migration (Full Fresh Project Setup)
 -- ============================================================================
--- Note: Windface automatically persists all conversations, AI-generated titles,
--- messages, steps, and screenshots immediately using your existing Supabase
--- connection. You can optionally run this SQL in your Supabase SQL Editor to
--- provision the dedicated `windface_conversations` table as well.
+-- Run this SQL once in your Supabase SQL Editor to create all tables used by Windface.
+
+CREATE TABLE IF NOT EXISTS public.telegram_users (
+  chat_id BIGINT PRIMARY KEY,
+  sandbox_id TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.telegram_messages (
+  id BIGSERIAL PRIMARY KEY,
+  chat_id BIGINT NOT NULL REFERENCES public.telegram_users(chat_id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  content JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS public.windface_conversations (
   chat_id BIGINT PRIMARY KEY,
@@ -48,4 +59,3 @@ CREATE TABLE IF NOT EXISTS public.windface_website_logins (
 
 CREATE INDEX IF NOT EXISTS idx_windface_website_logins_updated_at
   ON public.windface_website_logins (updated_at DESC);
-
