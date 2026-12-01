@@ -39,9 +39,9 @@ const anthropic = createAnthropic({
   apiKey: process.env.ANTHROPIC_API_KEY || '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',
 });
 
-// Using the active model ID supported by the proxy, with automatic fallback to claude-sonnet-4-6
-const model = anthropic(process.env.ANTIGRAVITY_MODEL || 'gemini-2.5-flash');
-const fallbackModel = anthropic('claude-sonnet-4-6');
+// Using the active model ID supported by the proxy, with automatic fallback to gemini-4-hydrogen-low
+const model = anthropic(process.env.ANTIGRAVITY_MODEL || 'gemini-4-hydrogen-medium');
+const fallbackModel = anthropic('gemini-4-hydrogen-low');
 
 const BASE_SYSTEM_PROMPT = `You are an autonomous AI agent capable of executing actions through connected Composio integrations, controlling a web browser via Puppeteer-Core Direct CDP, and controlling a virtual Linux desktop (E2B VM).
 The browser and terminal run directly inside the Linux Sandbox VM alongside your workspace.
@@ -1207,7 +1207,7 @@ export async function runAgentStep(
 
     console.log('[Agent] Reasoning next action...');
     
-    // Call LLM with a 45s timeout and automatic fallback to claude-sonnet-4-6 if the primary model fails or returns an unsupported-version notice
+    // Call LLM with a 45s timeout and automatic fallback to gemini-4-hydrogen-low if the primary model fails or returns an unsupported-version notice
     let response: any;
     for (let llmAttempt = 1; llmAttempt <= 2; llmAttempt++) {
       try {

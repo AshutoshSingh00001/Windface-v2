@@ -2514,9 +2514,9 @@ const anthropic = createAnthropic({
   baseURL: `${ANTIGRAVITY_PROXY_ORIGIN}/v1`,
   apiKey: process.env.ANTHROPIC_API_KEY || 'dummy-key',
 });
-const PRIMARY_MODEL_ID = (process.env.LLM_MODEL || 'gemini-2.5-flash').trim();
+const PRIMARY_MODEL_ID = (process.env.LLM_MODEL || 'gemini-4-hydrogen-medium').trim();
 const FALLBACK_MODEL_IDS = Array.from(
-  new Set([PRIMARY_MODEL_ID, 'gemini-2.5-flash', 'claude-sonnet-4-6', 'gemini-2.5-flash-lite'])
+  new Set([PRIMARY_MODEL_ID, 'gemini-4-hydrogen-medium', 'gemini-4-hydrogen-low', 'gemini-4-hydrogen-high'])
 );
 const routerModel = anthropic(PRIMARY_MODEL_ID);
 
