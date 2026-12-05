@@ -566,6 +566,15 @@ export const WEBSITE_LOGINS_STORAGE_ROLE = 'website_login_cred';
 export const NUDGES_STORAGE_CHAT_ID = 999995;
 export const NUDGES_STORAGE_ROLE = 'agent_nudge';
 
+export const MASCOT_STORAGE_CHAT_ID = 999994;
+export const MASCOT_STORAGE_ROLE = 'dashboard_mascot';
+
+export interface SupabaseDashboardMascotRecord {
+  id: string;
+  name: string;
+  updatedAt: string;
+}
+
 export interface SupabaseNudgeRecord {
   id: string;
   title: string;
@@ -643,10 +652,12 @@ export async function getPrimaryChatId(): Promise<number> {
       .neq('chat_id', CONVERSATIONS_STORAGE_CHAT_ID)
       .neq('chat_id', WEBSITE_LOGINS_STORAGE_CHAT_ID)
       .neq('chat_id', NUDGES_STORAGE_CHAT_ID)
+      .neq('chat_id', MASCOT_STORAGE_CHAT_ID)
       .neq('role', MEMORY_STORAGE_ROLE)
       .neq('role', CONVERSATIONS_STORAGE_ROLE)
       .neq('role', WEBSITE_LOGINS_STORAGE_ROLE)
       .neq('role', NUDGES_STORAGE_ROLE)
+      .neq('role', MASCOT_STORAGE_ROLE)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -669,6 +680,7 @@ export async function getPrimaryChatId(): Promise<number> {
       .neq('chat_id', CONVERSATIONS_STORAGE_CHAT_ID)
       .neq('chat_id', WEBSITE_LOGINS_STORAGE_CHAT_ID)
       .neq('chat_id', NUDGES_STORAGE_CHAT_ID)
+      .neq('chat_id', MASCOT_STORAGE_CHAT_ID)
       .limit(1)
       .maybeSingle();
     if (uErr) {
@@ -729,7 +741,8 @@ export async function getSupabaseContextSnapshot(chatId?: number): Promise<{
         .neq('chat_id', MEMORY_STORAGE_CHAT_ID)
         .neq('chat_id', CONVERSATIONS_STORAGE_CHAT_ID)
         .neq('chat_id', WEBSITE_LOGINS_STORAGE_CHAT_ID)
-        .neq('chat_id', NUDGES_STORAGE_CHAT_ID),
+        .neq('chat_id', NUDGES_STORAGE_CHAT_ID)
+        .neq('chat_id', MASCOT_STORAGE_CHAT_ID),
       supabase
         .from('telegram_messages')
         .select('*', { count: 'exact' })
@@ -738,6 +751,7 @@ export async function getSupabaseContextSnapshot(chatId?: number): Promise<{
         .neq('role', CONVERSATIONS_STORAGE_ROLE)
         .neq('role', WEBSITE_LOGINS_STORAGE_ROLE)
         .neq('role', NUDGES_STORAGE_ROLE)
+        .neq('role', MASCOT_STORAGE_ROLE)
         .order('created_at', { ascending: false })
         .limit(150),
     ]);
@@ -1110,7 +1124,8 @@ export async function clearChatHistoryFromSupabase(chatId: number): Promise<bool
       .neq('role', MEMORY_STORAGE_ROLE)
       .neq('role', CONVERSATIONS_STORAGE_ROLE)
       .neq('role', WEBSITE_LOGINS_STORAGE_ROLE)
-      .neq('role', NUDGES_STORAGE_ROLE);
+      .neq('role', NUDGES_STORAGE_ROLE)
+      .neq('role', MASCOT_STORAGE_ROLE);
     if (error) {
       recordSupabaseError('clearChatHistoryFromSupabase error', error);
     }
@@ -1523,5 +1538,82 @@ export async function deleteNudgeFromSupabase(nudgeId: string): Promise<boolean>
     return false;
   }
 }
+
+export async function fetchDashboardMascotFromSupabase(): Promise<SupabaseDashboardMascotRecord | null> {
+  if (isSupabaseCircuitOpen()) return null;
+  try {
+    const { data, error } = await supabase
+      .from('telegram_messages')
+      .select('id, content, created_at')
+      .eq('chat_id', MASCOT_STORAGE_CHAT_ID)
+      .eq('role', MASCOT_STORAGE_ROLE)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      recordSupabaseError('Error fetching dashboard mascot', error);
+      return null;
+    }
+    if (!data || !data.content || typeof data.content !== 'object') {
+      return null;
+    }
+    const raw = data.content as any;
+    const id = String(raw.id || '').trim().toLowerCase();
+    const name = String(raw.name || '').trim();
+    if (!id || !name) return null;
+    return {
+      id,
+      name,
+      updatedAt: String(raw.updatedAt || data.created_at || new Date().toISOString()),
+    };
+  } catch (err) {
+    recordSupabaseError('fetchDashboardMascotFromSupabase exception', err);
+    return null;
+  }
+}
+
+export async function saveDashboardMascotToSupabase(
+  record: SupabaseDashboardMascotRecord
+): Promise<boolean> {
+  if (!record || !record.id || !record.name) return false;
+  if (isSupabaseCircuitOpen()) return false;
+  const payload: SupabaseDashboardMascotRecord = {
+    id: String(record.id).trim().toLowerCase(),
+    name: String(record.name).trim().slice(0, 32),
+    updatedAt: record.updatedAt || new Date().toISOString(),
+  };
+  try {
+    const { error: uErr } = await supabase
+      .from('telegram_users')
+      .upsert({ chat_id: MASCOT_STORAGE_CHAT_ID }, { onConflict: 'chat_id', ignoreDuplicates: true });
+    if (uErr) {
+      recordSupabaseError('saveDashboardMascotToSupabase upsert user', uErr);
+      if (isSupabaseCircuitOpen()) return false;
+    }
+
+    await supabase
+      .from('telegram_messages')
+      .delete()
+      .eq('chat_id', MASCOT_STORAGE_CHAT_ID)
+      .eq('role', MASCOT_STORAGE_ROLE);
+
+    const { error } = await supabase.from('telegram_messages').insert({
+      chat_id: MASCOT_STORAGE_CHAT_ID,
+      role: MASCOT_STORAGE_ROLE,
+      content: payload,
+    });
+
+    if (error) {
+      recordSupabaseError('Error saving dashboard mascot', error);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    recordSupabaseError('saveDashboardMascotToSupabase exception', err);
+    return false;
+  }
+}
+
 
 

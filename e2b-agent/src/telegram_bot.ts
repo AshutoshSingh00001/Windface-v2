@@ -97,6 +97,9 @@ import {
   parseNaturalNudgeSchedule,
   formatWeeklyDaysLabel,
   formatFixedScheduleLabel,
+  getDashboardMascot,
+  syncDashboardMascotWithSupabase,
+  setDashboardMascot,
 } from './dashboard_store';
 import {
   syncComposioConnectedAccounts,
@@ -629,6 +632,7 @@ if (!isTest) {
       if (pathname === '/api/dashboard/chat' && req.method === 'GET') {
         const primaryChatId = await getPrimaryChatId();
         void syncConversationsWithSupabase();
+        void syncDashboardMascotWithSupabase();
         const requestedChatId = Number(reqUrl.searchParams.get('chatId') || 0);
         const chatId =
           requestedChatId > 0
@@ -717,6 +721,7 @@ if (!isTest) {
           messages: snap.messages,
           richEvents: getWebChatRichEvents(chatId),
           threads,
+          mascot: getDashboardMascot(),
         });
         return;
       }
@@ -1536,6 +1541,35 @@ if (!isTest) {
         return;
       }
 
+      if (pathname === '/api/dashboard/mascot' && req.method === 'GET') {
+        const shouldSync = reqUrl.searchParams.get('sync') !== 'false';
+        const mascot = shouldSync
+          ? await syncDashboardMascotWithSupabase(reqUrl.searchParams.get('force') === 'true')
+          : getDashboardMascot();
+        sendJson(res, 200, {
+          ok: true,
+          mascot,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/mascot' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const mascotId = typeof body?.id === 'string' ? body.id.trim() : '';
+        const mascotName = typeof body?.name === 'string' ? body.name.trim() : '';
+        if (!mascotId || !mascotName) {
+          sendJson(res, 400, { ok: false, error: 'Missing mascot id or name.' });
+          return;
+        }
+        const { mascot, savedToSupabase } = await setDashboardMascot(mascotId, mascotName);
+        sendJson(res, 200, {
+          ok: true,
+          mascot,
+          savedToSupabase,
+        });
+        return;
+      }
+
       if (pathname === '/api/dashboard/nudges' && req.method === 'GET') {
         const shouldSync = reqUrl.searchParams.get('sync') === 'true' || getAgentNudges().length === 0;
         const nudges = shouldSync ? await syncNudgesWithSupabase(true) : getAgentNudges();
@@ -1792,7 +1826,8 @@ if (!isTest) {
       if (pathname === '/' || pathname === '/home') {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         if (reqUrl.searchParams.get('view') === 'dashboard') {
-          res.end(renderWindfaceDashboardHtml());
+          const initialMascot = await syncDashboardMascotWithSupabase();
+          res.end(renderWindfaceDashboardHtml(initialMascot));
         } else {
           res.end(renderWindfaceHomepageHtml());
         }
@@ -1800,8 +1835,9 @@ if (!isTest) {
       }
 
       if (pathname === '/dashboard') {
+        const initialMascot = await syncDashboardMascotWithSupabase();
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(renderWindfaceDashboardHtml());
+        res.end(renderWindfaceDashboardHtml(initialMascot));
         return;
       }
     } catch (err) {
@@ -2516,13 +2552,22 @@ const anthropic = createAnthropic({
 });
 const PRIMARY_MODEL_ID = (process.env.LLM_MODEL || 'gemini-4-hydrogen-medium').trim();
 const FALLBACK_MODEL_IDS = Array.from(
-  new Set([PRIMARY_MODEL_ID, 'gemini-4-hydrogen-medium', 'gemini-4-hydrogen-low', 'gemini-4-hydrogen-high'])
+  new Set([
+    PRIMARY_MODEL_ID,
+    'gemini-4-hydrogen-medium',
+    'gemini-4-hydrogen-low',
+    'gemini-4-hydrogen-high',
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash-tiered',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+  ])
 );
 const routerModel = anthropic(PRIMARY_MODEL_ID);
 
 async function syncAntigravityProxyModelMappings(): Promise<void> {
   try {
-    const deprecatedModelIds = [
+    const modelsToUnmap = [
       'gemini-3.8-flash-tiered',
       'gemini-3-flash',
       'gemini-3.5-flash-lite',
@@ -2530,19 +2575,15 @@ async function syncAntigravityProxyModelMappings(): Promise<void> {
       'gemini-2.5-flash-thinking',
     ];
     await Promise.all(
-      deprecatedModelIds.map((modelId) =>
+      modelsToUnmap.map((modelId) =>
         fetch(`${ANTIGRAVITY_PROXY_ORIGIN}/api/models/config`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ modelId, config: { mapping: PRIMARY_MODEL_ID } }),
+          body: JSON.stringify({ modelId, config: { mapping: '' } }),
           signal: AbortSignal.timeout(6000),
         }).catch(() => {})
       )
     );
-    await fetch(`${ANTIGRAVITY_PROXY_ORIGIN}/api/accounts/reload`, {
-      method: 'POST',
-      signal: AbortSignal.timeout(6000),
-    }).catch(() => {});
   } catch {}
 }
 
@@ -2556,13 +2597,15 @@ async function generateTextWithFallback(options: any): Promise<{ text: string; [
     explicitModel && explicitModel !== routerModel
       ? [explicitModel]
       : FALLBACK_MODEL_IDS.map((id) => anthropic(id));
+  const { abortSignal: _ignoredSharedSignal, ...baseOptions } = options || {};
   let lastErr: any = null;
   for (let i = 0; i < candidateModels.length; i++) {
     try {
       const res = await generateText({
-        ...options,
+        ...baseOptions,
         model: candidateModels[i],
-        maxRetries: 1,
+        maxRetries: 0,
+        abortSignal: AbortSignal.timeout(22000),
       });
       if (/this\s+version\s+of\s+antigravity\s+is\s+no\s+longer\s+supported/i.test(String(res.text || ''))) {
         void syncAntigravityProxyModelMappings();

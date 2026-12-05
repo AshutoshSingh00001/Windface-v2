@@ -15,6 +15,8 @@ import {
   saveNudgeToSupabase,
   deleteNudgeFromSupabase,
   type SupabaseNudgeRecord,
+  fetchDashboardMascotFromSupabase,
+  saveDashboardMascotToSupabase,
 } from './supabase';
 
 let latestUserSharedImageDataUrl: string | undefined = undefined;
@@ -200,6 +202,13 @@ interface PersistedDashboardData {
   richEvents?: WebChatRichEvent[];
   nudges?: AgentNudgeItem[];
   proactiveConfig?: ProactiveNudgeConfig;
+  dashboardMascot?: DashboardMascotConfig;
+}
+
+export interface DashboardMascotConfig {
+  id: string;
+  name: string;
+  updatedAt: string;
 }
 
 const STORE_FILE_PATH = path.resolve(process.cwd(), '.windface-dashboard-store.json');
@@ -2762,6 +2771,90 @@ export function clearAgentMemory(): { content: string; updatedAt: string } {
   saveStoreToDisk();
   clearAgentMemoryFromSupabase().catch(() => {});
   return { content: '', updatedAt: now };
+}
+
+const VALID_DASHBOARD_MASCOTS: Record<string, string> = {
+  rose: 'Rose',
+  sunny: 'Sunny',
+  tangerine: 'Tangerine',
+  sky: 'Sky',
+  violet: 'Violet',
+  lemon: 'Lemon',
+  mint: 'Mint',
+  matcha: 'Matcha',
+  peach: 'Peach',
+};
+
+const DEFAULT_DASHBOARD_MASCOT: DashboardMascotConfig = {
+  id: 'rose',
+  name: 'Rose',
+  updatedAt: '',
+};
+
+let lastMascotSyncAt = 0;
+
+function normalizeDashboardMascot(raw?: Partial<DashboardMascotConfig> | null): DashboardMascotConfig {
+  const rawId = String(raw?.id || '').trim().toLowerCase();
+  const id = VALID_DASHBOARD_MASCOTS[rawId] ? rawId : DEFAULT_DASHBOARD_MASCOT.id;
+  const fallbackName = VALID_DASHBOARD_MASCOTS[id] || DEFAULT_DASHBOARD_MASCOT.name;
+  const cleanedName = String(raw?.name || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .slice(0, 32);
+  return {
+    id,
+    name: cleanedName || fallbackName,
+    updatedAt: typeof raw?.updatedAt === 'string' ? raw.updatedAt : '',
+  };
+}
+
+export function getDashboardMascot(): DashboardMascotConfig {
+  syncStoreFromDiskIfNewer();
+  return normalizeDashboardMascot(storeCache.dashboardMascot);
+}
+
+export async function syncDashboardMascotWithSupabase(force = false): Promise<DashboardMascotConfig> {
+  syncStoreFromDiskIfNewer();
+  const nowMs = Date.now();
+  if (!force && lastMascotSyncAt > 0 && nowMs - lastMascotSyncAt < 30_000) {
+    return getDashboardMascot();
+  }
+  try {
+    const remote = await fetchDashboardMascotFromSupabase();
+    lastMascotSyncAt = Date.now();
+    if (remote) {
+      const normalizedRemote = normalizeDashboardMascot(remote);
+      const local = storeCache.dashboardMascot
+        ? normalizeDashboardMascot(storeCache.dashboardMascot)
+        : null;
+      const localTs = local?.updatedAt ? new Date(local.updatedAt).getTime() : 0;
+      const remoteTs = normalizedRemote.updatedAt ? new Date(normalizedRemote.updatedAt).getTime() : 0;
+      if (!local || !local.updatedAt || remoteTs >= localTs) {
+        storeCache.dashboardMascot = normalizedRemote;
+        saveStoreToDisk();
+      }
+    } else if (storeCache.dashboardMascot && storeCache.dashboardMascot.updatedAt) {
+      const normalizedLocal = normalizeDashboardMascot(storeCache.dashboardMascot);
+      await saveDashboardMascotToSupabase(normalizedLocal);
+    }
+  } catch (err) {
+    console.warn('[DashboardStore] syncDashboardMascotWithSupabase warning:', err);
+  }
+  return getDashboardMascot();
+}
+
+export async function setDashboardMascot(
+  id: string,
+  name: string
+): Promise<{ mascot: DashboardMascotConfig; savedToSupabase: boolean }> {
+  syncStoreFromDiskIfNewer();
+  const now = new Date().toISOString();
+  const normalized = normalizeDashboardMascot({ id, name, updatedAt: now });
+  storeCache.dashboardMascot = normalized;
+  saveStoreToDisk();
+  lastMascotSyncAt = Date.now();
+  const savedToSupabase = await saveDashboardMascotToSupabase(normalized);
+  return { mascot: normalized, savedToSupabase };
 }
 
 export function appendAgentMemoryFact(fact: string): { content: string; updatedAt: string } {

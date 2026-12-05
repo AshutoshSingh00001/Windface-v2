@@ -39,9 +39,20 @@ const anthropic = createAnthropic({
   apiKey: process.env.ANTHROPIC_API_KEY || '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',
 });
 
-// Using the active model ID supported by the proxy, with automatic fallback to gemini-4-hydrogen-low
-const model = anthropic(process.env.ANTIGRAVITY_MODEL || 'gemini-4-hydrogen-medium');
-const fallbackModel = anthropic('gemini-4-hydrogen-low');
+// Active model families supported by the proxy, tried in order if a model hits quota limits
+const PRIMARY_AGENT_MODEL_ID = (process.env.ANTIGRAVITY_MODEL || process.env.LLM_MODEL || 'gemini-4-hydrogen-medium').trim();
+const AGENT_FALLBACK_MODEL_IDS = Array.from(
+  new Set([
+    PRIMARY_AGENT_MODEL_ID,
+    'gemini-4-hydrogen-medium',
+    'gemini-4-hydrogen-low',
+    'gemini-4-hydrogen-high',
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash-tiered',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+  ])
+);
 
 const BASE_SYSTEM_PROMPT = `You are an autonomous AI agent capable of executing actions through connected Composio integrations, controlling a web browser via Puppeteer-Core Direct CDP, and controlling a virtual Linux desktop (E2B VM).
 The browser and terminal run directly inside the Linux Sandbox VM alongside your workspace.
@@ -1207,11 +1218,15 @@ export async function runAgentStep(
 
     console.log('[Agent] Reasoning next action...');
     
-    // Call LLM with a 45s timeout and automatic fallback to gemini-4-hydrogen-low if the primary model fails or returns an unsupported-version notice
+    // Call LLM with automatic fallback across all active proxy model families
     let response: any;
-    for (let llmAttempt = 1; llmAttempt <= 2; llmAttempt++) {
+    const candidateModels = modelOverride
+      ? [{ id: 'override', instance: modelOverride }]
+      : AGENT_FALLBACK_MODEL_IDS.map((id) => ({ id, instance: anthropic(id) }));
+
+    for (let idx = 0; idx < candidateModels.length; idx++) {
+      const candidate = candidateModels[idx];
       try {
-        const activeModel = llmAttempt === 2 && !modelOverride ? fallbackModel : (modelOverride || model);
         const activeToolsForTurn =
           isBrowserActive || webBrowserTaskActive
             ? Object.fromEntries(
@@ -1221,12 +1236,13 @@ export async function runAgentStep(
               )
             : toolsForModel;
         response = await generateText({
-          model: activeModel,
+          model: candidate.instance,
           system: getSystemPrompt(isBrowserActive ? browser.getCurrentUrl() : undefined, stealthMode),
           messages: messagesForLlm,
           tools: activeToolsForTurn,
           maxOutputTokens: 4096,
-          abortSignal: AbortSignal.timeout(45000),
+          maxRetries: 0,
+          abortSignal: AbortSignal.timeout(35000),
         });
         if (/this\s+version\s+of\s+antigravity\s+is\s+no\s+longer\s+supported/i.test(String(response?.text || ''))) {
           throw new Error('This version of Antigravity is no longer supported');
@@ -1238,11 +1254,10 @@ export async function runAgentStep(
           /all\s+accounts\s+are\s+invalid|account\s+banned|gemini\s+disabled|terms\s+of\s+service|invalid_api_key|unauthorized|forbidden/i.test(
             rawErrMsg
           );
-        console.warn(`[Agent] LLM call issue on attempt ${llmAttempt}/2:`, rawErrMsg);
-        if (llmAttempt === 2 || context.stop || isFatalAccountOrAuthError) {
+        console.warn(`[Agent] LLM call issue on ${candidate.id} (${idx + 1}/${candidateModels.length}):`, rawErrMsg);
+        if (idx === candidateModels.length - 1 || context.stop || isFatalAccountOrAuthError) {
           throw new Error('LLM call failed');
         }
-        await new Promise((r) => setTimeout(r, 800));
       }
     }
 

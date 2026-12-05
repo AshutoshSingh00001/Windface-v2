@@ -1,4 +1,41 @@
-export function renderWindfaceDashboardHtml(): string {
+const SSR_DASHBOARD_MASCOT_MAP: Record<string, { name: string; src: string }> = {
+  rose: { name: 'Rose', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015256-xigABOHKIATRxx7q7fwKvqSRjKIluk.png' },
+  sunny: { name: 'Sunny', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015258-Abkrdxqz06meqSf30YXCnttEX1C6jp.png' },
+  tangerine: { name: 'Tangerine', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015259-ZodY17tdGQbEygBtunsh6d9hulN9BG.png' },
+  sky: { name: 'Sky', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015261-oVS5HgpM0sQaq0BGeQieHvbWI3biaq.png' },
+  violet: { name: 'Violet', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015263-SIegBuAQ0mmMEyKvkn60hO5w8UU1Z2.png' },
+  lemon: { name: 'Lemon', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015281-vf2mIBmkfZW2523QJeeGa0eIgrLeEe.png' },
+  mint: { name: 'Mint', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015276-RcQ5Hu78gdyEb6dbDjmO9rsbZsaN7m.png' },
+  matcha: { name: 'Matcha', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015260-LAKLigbjhIWXPofEeIY1uIaIQMVYaA.png' },
+  peach: { name: 'Peach', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015269-rvfxUHLXL1FXFNvHur0j3nCdeaWmuG.png' },
+};
+
+function escapeDashboardHtmlAttr(value: string): string {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function renderWindfaceDashboardHtml(initialMascot?: {
+  id?: string;
+  name?: string;
+  updatedAt?: string;
+}): string {
+  const rawInitialMascotId = String(initialMascot?.id || '').trim().toLowerCase();
+  const ssrMascotId = SSR_DASHBOARD_MASCOT_MAP[rawInitialMascotId] ? rawInitialMascotId : 'rose';
+  const ssrMascotPreset = SSR_DASHBOARD_MASCOT_MAP[ssrMascotId] || SSR_DASHBOARD_MASCOT_MAP.rose;
+  const ssrMascotName =
+    String(initialMascot?.name || '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .slice(0, 32) || ssrMascotPreset.name;
+  const ssrMascotUpdatedAt = typeof initialMascot?.updatedAt === 'string' ? initialMascot.updatedAt : '';
+  const safeSsrMascotNameHtml = escapeDashboardHtmlAttr(ssrMascotName);
+  const safeSsrMascotSrcHtml = escapeDashboardHtmlAttr(ssrMascotPreset.src);
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -537,10 +574,10 @@ export function renderWindfaceDashboardHtml(): string {
             class="hidden pointer-events-auto absolute left-1/2 top-2 -translate-x-1/2 flex-col items-center z-20 select-none cursor-pointer group focus:outline-none"
           >
             <span class="relative w-[64px] h-[64px] sm:w-[72px] sm:h-[72px] rounded-full bg-white border border-zinc-200/70 shadow-[0_2px_10px_rgba(24,24,27,0.06)] overflow-hidden flex items-center justify-center transition-transform duration-200 group-hover:scale-[1.04] shrink-0">
-              <img id="chat-header-mascot-image" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015256-xigABOHKIATRxx7q7fwKvqSRjKIluk.png" alt="Rose Windface mascot" class="w-[82%] h-[82%] object-contain translate-y-[4%] drop-shadow-[0_2px_4px_rgba(24,24,27,0.12)]" />
+              <img id="chat-header-mascot-image" src="${safeSsrMascotSrcHtml}" alt="${safeSsrMascotNameHtml} Windface mascot" class="w-[82%] h-[82%] object-contain translate-y-[4%] drop-shadow-[0_2px_4px_rgba(24,24,27,0.12)]" />
             </span>
             <span id="chat-header-mascot-name" class="-mt-2 relative z-10 inline-flex items-center px-3 py-0.5 rounded-full bg-white border border-zinc-200/80 shadow-[0_2px_8px_rgba(24,24,27,0.06)] text-[11px] font-semibold text-zinc-900 tracking-[-0.01em]">
-              Rose
+              ${safeSsrMascotNameHtml}
             </span>
           </button>
 
@@ -576,10 +613,10 @@ export function renderWindfaceDashboardHtml(): string {
               class="group flex flex-col items-center rounded-full cursor-pointer focus:outline-none"
             >
               <span class="relative w-[96px] h-[96px] rounded-full liquid-glass-orb overflow-hidden flex items-center justify-center transition-transform duration-200 group-hover:scale-[1.04]">
-                <img id="chat-empty-mascot-image" src="/assets/aistudio/windface-mascot-clean.png" alt="Rose Windface mascot" class="w-[80%] h-[80%] object-contain translate-y-[4%] relative z-10 drop-shadow-[0_3px_5px_rgba(24,24,27,0.12)]" />
+                <img id="chat-empty-mascot-image" src="${safeSsrMascotSrcHtml}" alt="${safeSsrMascotNameHtml} Windface mascot" class="w-[80%] h-[80%] object-contain translate-y-[4%] relative z-10 drop-shadow-[0_3px_5px_rgba(24,24,27,0.12)]" />
               </span>
               <span id="chat-empty-mascot-name" class="-mt-3 relative z-10 inline-flex items-center px-3 py-0.5 rounded-full bg-white border border-zinc-200/80 shadow-[0_2px_8px_rgba(24,24,27,0.06)] text-[11px] font-semibold text-zinc-900 tracking-[-0.01em]">
-                Rose
+                ${safeSsrMascotNameHtml}
               </span>
             </button>
           </div>
@@ -2120,7 +2157,7 @@ export function renderWindfaceDashboardHtml(): string {
           <span class="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-500">Avatar name</span>
           <input id="dashboard-mascot-name-input" type="text" maxlength="32" required autocomplete="off" placeholder="e.g. Rose" class="w-full h-12 rounded-xl border border-zinc-200 bg-white px-4 text-[15px] font-medium text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-[#E60076] focus:ring-4 focus:ring-pink-100/80" />
         </label>
-        <button type="submit" class="h-12 rounded-xl bg-[#E60076] px-6 text-[15px] font-bold text-white shadow-[0_8px_18px_rgba(230,0,118,0.22)] transition hover:bg-[#CC0069] hover:shadow-[0_10px_22px_rgba(230,0,118,0.28)] active:scale-[0.98] cursor-pointer">Save Avatar</button>
+        <button id="dashboard-mascot-save-btn" type="submit" class="h-12 rounded-xl bg-[#E60076] px-6 text-[15px] font-bold text-white shadow-[0_8px_18px_rgba(230,0,118,0.22)] transition hover:bg-[#CC0069] hover:shadow-[0_10px_22px_rgba(230,0,118,0.28)] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer">Save Avatar</button>
       </form>
     </div>
   </div>
@@ -2817,8 +2854,76 @@ export function renderWindfaceDashboardHtml(): string {
       { id: 'matcha', name: 'Matcha', vibe: 'Daily essentials', swatch: '#59E66A', tint: 'rgba(226, 252, 230, 0.78)', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015260-LAKLigbjhIWXPofEeIY1uIaIQMVYaA.png' },
       { id: 'peach', name: 'Peach', vibe: 'Weekend plans', swatch: '#F6958E', tint: 'rgba(254, 235, 232, 0.78)', src: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/1000015269-rvfxUHLXL1FXFNvHur0j3nCdeaWmuG.png' },
     ];
-    let selectedDashboardMascotId = 'rose';
-    let dashboardMascotCustomName = 'Rose';
+    const DASHBOARD_MASCOT_CACHE_KEY = 'windface_dashboard_mascot_v1';
+    const SSR_INITIAL_MASCOT = ${JSON.stringify({ id: ssrMascotId, name: ssrMascotName, updatedAt: ssrMascotUpdatedAt })};
+    let selectedDashboardMascotId = SSR_INITIAL_MASCOT.id || 'rose';
+    let draftDashboardMascotId = selectedDashboardMascotId;
+    let dashboardMascotCustomName = SSR_INITIAL_MASCOT.name || 'Rose';
+    let dashboardMascotUpdatedAt = SSR_INITIAL_MASCOT.updatedAt || '';
+    let isSavingDashboardMascot = false;
+
+    function readCachedDashboardMascot() {
+      try {
+        const raw = localStorage.getItem(DASHBOARD_MASCOT_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return null;
+        const found = dashboardMascots.find((m) => m.id === String(parsed.id || '').toLowerCase());
+        if (!found) return null;
+        const cleanName = String(parsed.name || '').trim().replace(/\\s+/g, ' ').slice(0, 32) || found.name;
+        return {
+          id: found.id,
+          name: cleanName,
+          updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+        };
+      } catch {
+        return null;
+      }
+    }
+
+    function writeCachedDashboardMascot(mascot) {
+      try {
+        localStorage.setItem(DASHBOARD_MASCOT_CACHE_KEY, JSON.stringify(mascot));
+      } catch {}
+    }
+
+    function hydrateDashboardMascotFromRecord(record, force = false) {
+      if (!record || typeof record !== 'object') return;
+      const found = dashboardMascots.find((m) => m.id === String(record.id || '').toLowerCase());
+      if (!found) return;
+      const nextName = String(record.name || '').trim().replace(/\\s+/g, ' ').slice(0, 32) || found.name;
+      const nextUpdatedAt = typeof record.updatedAt === 'string' ? record.updatedAt : '';
+      const currentTs = dashboardMascotUpdatedAt ? new Date(dashboardMascotUpdatedAt).getTime() : 0;
+      const nextTs = nextUpdatedAt ? new Date(nextUpdatedAt).getTime() : 0;
+      if (!force && currentTs > 0 && nextTs > 0 && nextTs < currentTs) return;
+      selectedDashboardMascotId = found.id;
+      dashboardMascotCustomName = nextName;
+      dashboardMascotUpdatedAt = nextUpdatedAt || dashboardMascotUpdatedAt;
+      const modal = document.getElementById('dashboard-mascot-modal');
+      if (!modal || modal.classList.contains('hidden')) {
+        draftDashboardMascotId = found.id;
+      }
+      writeCachedDashboardMascot({
+        id: selectedDashboardMascotId,
+        name: dashboardMascotCustomName,
+        updatedAt: dashboardMascotUpdatedAt,
+      });
+      applyDashboardMascot();
+    }
+
+    async function loadDashboardMascot(forceSync = false) {
+      try {
+        const res = await fetch('/api/dashboard/mascot?sync=true' + (forceSync ? '&force=true' : ''));
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.ok && data.mascot && !isSavingDashboardMascot) {
+          // Only overwrite cached state if server has a saved record or we have no cached timestamp yet
+          if (data.mascot.updatedAt || !dashboardMascotUpdatedAt) {
+            hydrateDashboardMascotFromRecord(data.mascot, Boolean(data.mascot.updatedAt));
+          }
+        }
+      } catch {}
+    }
 
     function applyDashboardMascot() {
       const selected = dashboardMascots.find((mascot) => mascot.id === selectedDashboardMascotId) || dashboardMascots[0];
@@ -2841,7 +2946,7 @@ export function renderWindfaceDashboardHtml(): string {
     function renderDashboardMascotChoices() {
       const choices = document.getElementById('dashboard-mascot-choices');
       if (!choices) return;
-      const selected = dashboardMascots.find((mascot) => mascot.id === selectedDashboardMascotId) || dashboardMascots[0];
+      const selected = dashboardMascots.find((mascot) => mascot.id === draftDashboardMascotId) || dashboardMascots[0];
       choices.innerHTML = '<div class="relative overflow-hidden rounded-[28px] border border-zinc-200/80 p-5 sm:p-7 text-center" style="background: radial-gradient(circle at 50% 18%, rgba(255,255,255,0.92), ' + selected.tint + ' 68%, rgba(255,255,255,0.9))">' +
         '<div class="absolute inset-x-10 top-0 h-px bg-white/90"></div>' +
         '<div class="mx-auto flex h-36 w-36 sm:h-44 sm:w-44 items-center justify-center rounded-full border border-white/90 bg-white/60 shadow-[0_18px_38px_rgba(24,24,27,0.12)] backdrop-blur-sm">' +
@@ -2862,6 +2967,7 @@ export function renderWindfaceDashboardHtml(): string {
       const modal = document.getElementById('dashboard-mascot-modal');
       const input = document.getElementById('dashboard-mascot-name-input');
       if (!modal || !input) return;
+      draftDashboardMascotId = selectedDashboardMascotId;
       renderDashboardMascotChoices();
       input.value = dashboardMascotCustomName;
       modal.classList.remove('hidden');
@@ -2871,12 +2977,13 @@ export function renderWindfaceDashboardHtml(): string {
     function closeDashboardMascotModal() {
       const modal = document.getElementById('dashboard-mascot-modal');
       if (modal) modal.classList.add('hidden');
+      draftDashboardMascotId = selectedDashboardMascotId;
     }
 
     function selectDashboardMascot(id) {
       const selected = dashboardMascots.find((mascot) => mascot.id === id);
       if (!selected) return;
-      selectedDashboardMascotId = selected.id;
+      draftDashboardMascotId = selected.id;
       const input = document.getElementById('dashboard-mascot-name-input');
       if (input) {
         const currentVal = input.value.trim();
@@ -2886,15 +2993,47 @@ export function renderWindfaceDashboardHtml(): string {
       renderDashboardMascotChoices();
     }
 
-    function saveDashboardMascot(event) {
+    async function saveDashboardMascot(event) {
       event.preventDefault();
+      if (isSavingDashboardMascot) return;
       const input = document.getElementById('dashboard-mascot-name-input');
+      const saveBtn = document.getElementById('dashboard-mascot-save-btn');
       const nextName = input ? input.value.trim().replace(/\\s+/g, ' ').slice(0, 32) : '';
       if (!nextName) return;
-      dashboardMascotCustomName = nextName;
-      applyDashboardMascot();
-      closeDashboardMascotModal();
-      showToast(nextName + ' is now your Windface avatar.');
+      const targetId = draftDashboardMascotId || selectedDashboardMascotId || 'rose';
+
+      isSavingDashboardMascot = true;
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+      }
+
+      try {
+        const res = await fetch('/api/dashboard/mascot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: targetId, name: nextName }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || !data.ok || !data.mascot) {
+          throw new Error((data && data.error) || 'Could not save avatar.');
+        }
+        hydrateDashboardMascotFromRecord(data.mascot, true);
+        closeDashboardMascotModal();
+        showToast(
+          data.savedToSupabase
+            ? data.mascot.name + ' saved as your Windface avatar.'
+            : data.mascot.name + ' updated locally (Supabase sync pending).'
+        );
+      } catch (err) {
+        showToast('Failed to save avatar. Please try again.');
+      } finally {
+        isSavingDashboardMascot = false;
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Save Avatar';
+        }
+      }
     }
 
     document.addEventListener('keydown', (event) => {
@@ -2904,6 +3043,24 @@ export function renderWindfaceDashboardHtml(): string {
       }
     });
 
+    const initialCachedMascot = readCachedDashboardMascot();
+    if (initialCachedMascot) {
+      const ssrTs = dashboardMascotUpdatedAt ? new Date(dashboardMascotUpdatedAt).getTime() : 0;
+      const cacheTs = initialCachedMascot.updatedAt ? new Date(initialCachedMascot.updatedAt).getTime() : 0;
+      if (!ssrTs || cacheTs > ssrTs) {
+        selectedDashboardMascotId = initialCachedMascot.id;
+        draftDashboardMascotId = initialCachedMascot.id;
+        dashboardMascotCustomName = initialCachedMascot.name;
+        dashboardMascotUpdatedAt = initialCachedMascot.updatedAt;
+      }
+    }
+    if (dashboardMascotUpdatedAt) {
+      writeCachedDashboardMascot({
+        id: selectedDashboardMascotId,
+        name: dashboardMascotCustomName,
+        updatedAt: dashboardMascotUpdatedAt,
+      });
+    }
     applyDashboardMascot();
 
     let activeProfileModalTab = 'memory';
@@ -5870,6 +6027,10 @@ export function renderWindfaceDashboardHtml(): string {
 
         if (activeChatId <= 0 && data.chatId) {
           activeChatId = Number(data.chatId);
+        }
+
+        if (data.mascot && data.mascot.updatedAt && !isSavingDashboardMascot) {
+          hydrateDashboardMascotFromRecord(data.mascot, false);
         }
 
         if (Array.isArray(data.threads)) {
@@ -13608,6 +13769,7 @@ export function renderWindfaceDashboardHtml(): string {
     loadIntegrations(false, true);
     setTimeout(() => loadIntegrations(true, true), 500);
     loadMemoryContext();
+    loadDashboardMascot(true);
     loadNudgesData(true);
     setInterval(pollChatState, 1500);
     setInterval(() => {
