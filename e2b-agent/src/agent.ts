@@ -1,5 +1,5 @@
 import { generateText, tool, type ModelMessage } from 'ai';
-import { createAnthropic } from '@ai-sdk/anthropic';
+import { getLlmCandidateModels } from './llm_provider';
 import { Sandbox } from '@e2b/desktop';
 import { getComputerTools } from './tools/computer_use';
 import { getBrowserTools } from './tools/browser_tools';
@@ -32,30 +32,6 @@ import {
 } from './composio_service';
 
 process.env.AI_SDK_LOG_WARNINGS = 'false';
-
-// Initialize the Anthropic provider pointing to the proxy
-const ANTIGRAVITY_PROXY_ORIGIN = (
-  process.env.ANTIGRAVITY_PROXY_URL || 'https://antigravity-claude-proxy-6.onrender.com'
-).replace(/\/+$/, '');
-const anthropic = createAnthropic({
-  baseURL: `${ANTIGRAVITY_PROXY_ORIGIN}/v1`,
-  apiKey: process.env.ANTHROPIC_API_KEY || 'dummy-key',
-});
-
-// Active model families supported by the proxy, tried in order if a model hits quota limits
-const PRIMARY_AGENT_MODEL_ID = (process.env.ANTIGRAVITY_MODEL || process.env.LLM_MODEL || 'gemini-4-hydrogen-medium').trim();
-const AGENT_FALLBACK_MODEL_IDS = Array.from(
-  new Set([
-    PRIMARY_AGENT_MODEL_ID,
-    'gemini-4-hydrogen-medium',
-    'gemini-4-hydrogen-low',
-    'gemini-4-hydrogen-high',
-    'gemini-3.5-flash-lite',
-    'gemini-3.8-flash-tiered',
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-  ])
-);
 
 const BASE_SYSTEM_PROMPT = `You are an autonomous AI agent capable of executing actions through connected Composio integrations, controlling a web browser via Puppeteer-Core Direct CDP, and controlling a virtual Linux desktop (E2B VM).
 The browser and terminal run directly inside the Linux Sandbox VM alongside your workspace.
@@ -1221,11 +1197,11 @@ export async function runAgentStep(
 
     console.log('[Agent] Reasoning next action...');
     
-    // Call LLM with automatic fallback across all active proxy model families
+    // Call LLM with automatic fallback (Direct Gemini API gemini-4-hydrogen primary when GEMINI_API_KEY is set)
     let response: any;
     const candidateModels = modelOverride
-      ? [{ id: 'override', instance: modelOverride }]
-      : AGENT_FALLBACK_MODEL_IDS.map((id) => ({ id, instance: anthropic(id) }));
+      ? [{ id: 'override', provider: 'override' as const, instance: modelOverride, providerOptions: undefined }]
+      : getLlmCandidateModels('agent');
 
     for (let idx = 0; idx < candidateModels.length; idx++) {
       const candidate = candidateModels[idx];
@@ -1238,15 +1214,22 @@ export async function runAgentStep(
                 )
               )
             : toolsForModel;
-        response = await generateText({
+        const generateOpts: any = {
           model: candidate.instance,
           system: getSystemPrompt(isBrowserActive ? browser.getCurrentUrl() : undefined, stealthMode),
           messages: messagesForLlm,
           tools: activeToolsForTurn,
           maxOutputTokens: 4096,
           maxRetries: 0,
-          abortSignal: AbortSignal.timeout(35000),
-        });
+          abortSignal: AbortSignal.timeout(45000),
+        };
+        if (candidate.providerOptions) {
+          generateOpts.providerOptions = candidate.providerOptions;
+        }
+        response = await generateText(generateOpts);
+        if (!Array.isArray(response?.responseMessages) && Array.isArray(response?.response?.messages)) {
+          response.responseMessages = response.response.messages;
+        }
         if (/this\s+version\s+of\s+antigravity\s+is\s+no\s+longer\s+supported/i.test(String(response?.text || ''))) {
           throw new Error('This version of Antigravity is no longer supported');
         }
@@ -1254,12 +1237,13 @@ export async function runAgentStep(
       } catch (llmErr: any) {
         const rawErrMsg = String(llmErr?.message || llmErr || '');
         const isFatalAccountOrAuthError =
-          /all\s+accounts\s+are\s+invalid|account\s+banned|gemini\s+disabled|terms\s+of\s+service|invalid_api_key|unauthorized|forbidden/i.test(
+          /all\s+accounts\s+are\s+invalid|account\s+banned|gemini\s+disabled|terms\s+of\s+service|invalid_api_key|api_key_invalid|unauthorized|forbidden/i.test(
             rawErrMsg
           );
         console.warn(`[Agent] LLM call issue on ${candidate.id} (${idx + 1}/${candidateModels.length}):`, rawErrMsg);
         if (idx === candidateModels.length - 1 || context.stop || isFatalAccountOrAuthError) {
-          throw new Error('LLM call failed');
+          const shortReason = rawErrMsg.replace(/\s+/g, ' ').trim().slice(0, 140) || 'No response';
+          throw new Error(`LLM call failed (${candidate.provider}/${candidate.id}: ${shortReason})`);
         }
       }
     }

@@ -71,15 +71,25 @@ export function normalizeModelMessages(messages: any[]): ModelMessage[] {
             const toolCallId = String(p.toolCallId || `call_${Math.random().toString(36).slice(2)}`);
             const toolName = String(p.toolName || '');
             const input = p.input !== undefined ? p.input : (p.args !== undefined ? p.args : (p.arguments !== undefined ? p.arguments : {}));
-            parts.push({
+            const toolCallPart: any = {
               type: 'tool-call',
               toolCallId,
               toolName,
               input
-            });
+            };
+            const providerOpts = p.providerOptions || p.providerMetadata;
+            if (providerOpts) {
+              toolCallPart.providerOptions = providerOpts;
+            }
+            parts.push(toolCallPart);
             pendingToolCalls.set(toolCallId, { toolCallId, toolName });
           } else if (p.type === 'text') {
-            parts.push({ type: 'text', text: String(p.text || '') });
+            const textPart: any = { type: 'text', text: String(p.text || '') };
+            const providerOpts = p.providerOptions || p.providerMetadata;
+            if (providerOpts) {
+              textPart.providerOptions = providerOpts;
+            }
+            parts.push(textPart);
           } else if (p.type === 'reasoning') {
             const reasoningText = String(p.text ?? p.reasoning ?? '').trim();
             if (reasoningText) {

@@ -12,7 +12,9 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.78",
+    "@ai-sdk/google": "^4.0.139",
     "@e2b/desktop": "^2.4.0",
+    "@google/genai": "^3.9.0",
     "@supabase/supabase-js": "^2.117.3",
     "@types/pngjs": "^6.0.5",
     "@types/qrcode": "^1.5.6",

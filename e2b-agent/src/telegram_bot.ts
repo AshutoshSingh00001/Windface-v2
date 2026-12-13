@@ -113,7 +113,12 @@ import {
   getComposioApiKey,
 } from './composio_service';
 import { generateText, type ModelMessage } from 'ai';
-import { createAnthropic } from '@ai-sdk/anthropic';
+import {
+  ANTIGRAVITY_PROXY_ORIGIN,
+  getActiveLlmProviderSummary,
+  getLlmCandidateModels,
+  hasGeminiApiKey,
+} from './llm_provider';
 import http from 'node:http';
 import fs from 'node:fs';
 
@@ -202,7 +207,7 @@ function reloadEnvFiles(): void {
   for (const rel of ['.env', '../.env', 'e2b-agent/.env']) {
     const full = path.resolve(process.cwd(), rel);
     if (fs.existsSync(full)) {
-      dotenv.config({ path: full, override: true, quiet: true } as any);
+      dotenv.config({ path: full, override: false, quiet: true } as any);
     }
   }
 }
@@ -223,6 +228,7 @@ if (!isTest) {
   process.env.PROXY_SESSION_ID = (process.env.PROXY_SESSION_ID || '').trim();
   process.env.PROXY_SESSTIME = (process.env.PROXY_SESSTIME || '30').trim();
   process.env.COMPOSIO_API_KEY = (process.env.COMPOSIO_API_KEY || '').trim();
+  process.env.GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 }
 let token = (process.env.TELEGRAM_BOT_TOKEN || (isTest ? 'test-bot-token' : '')).trim();
 
@@ -1845,13 +1851,14 @@ if (!isTest) {
     }
 
     const hasE2b = Boolean((process.env.E2B_API_KEY || '').trim());
+    const llmSummary = getActiveLlmProviderSummary();
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(
       process.env.BOT_STOPPED === 'true'
-        ? `Windface Telegram Bot is STOPPED (Telegram Polling: STOPPED, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}).\n`
+        ? `Windface Telegram Bot is STOPPED (Telegram Polling: STOPPED, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}).\n`
         : isPollingActive
-        ? `Windface Telegram Bot is running on port ${appPort} (Telegram Polling: ACTIVE, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}).\n`
-        : `Windface Server is listening on port ${appPort}, but TELEGRAM_BOT_TOKEN is missing from .env (E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}).\n`
+        ? `Windface Telegram Bot is running on port ${appPort} (Telegram Polling: ACTIVE, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}).\n`
+        : `Windface Server is listening on port ${appPort}, but TELEGRAM_BOT_TOKEN is missing from .env (E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}).\n`
     );
   };
   if (typeof (globalThis as any).__attachWindfaceHttpHandler === 'function') {
@@ -2545,29 +2552,10 @@ export async function ensureActiveSandbox(
   return desktop;
 }
 
-const ANTIGRAVITY_PROXY_ORIGIN = (
-  process.env.ANTIGRAVITY_PROXY_URL || 'https://antigravity-claude-proxy-6.onrender.com'
-).replace(/\/+$/, '');
-const anthropic = createAnthropic({
-  baseURL: `${ANTIGRAVITY_PROXY_ORIGIN}/v1`,
-  apiKey: process.env.ANTHROPIC_API_KEY || 'dummy-key',
-});
-const PRIMARY_MODEL_ID = (process.env.LLM_MODEL || 'gemini-4-hydrogen-medium').trim();
-const FALLBACK_MODEL_IDS = Array.from(
-  new Set([
-    PRIMARY_MODEL_ID,
-    'gemini-4-hydrogen-medium',
-    'gemini-4-hydrogen-low',
-    'gemini-4-hydrogen-high',
-    'gemini-3.5-flash-lite',
-    'gemini-3.8-flash-tiered',
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-  ])
-);
-const routerModel = anthropic(PRIMARY_MODEL_ID);
+const routerModel = getLlmCandidateModels('router')[0]?.instance;
 
 async function syncAntigravityProxyModelMappings(): Promise<void> {
+  if (hasGeminiApiKey()) return;
   try {
     const modelsToUnmap = [
       'gemini-3.8-flash-tiered',
@@ -2590,25 +2578,33 @@ async function syncAntigravityProxyModelMappings(): Promise<void> {
 }
 
 if (!isTest) {
-  void syncAntigravityProxyModelMappings();
+  console.log(`[LLM] Active provider: ${getActiveLlmProviderSummary()}`);
+  if (!hasGeminiApiKey()) {
+    void syncAntigravityProxyModelMappings();
+  }
 }
 
 async function generateTextWithFallback(options: any): Promise<{ text: string; [key: string]: any }> {
   const explicitModel = options?.model;
   const candidateModels =
     explicitModel && explicitModel !== routerModel
-      ? [explicitModel]
-      : FALLBACK_MODEL_IDS.map((id) => anthropic(id));
+      ? [{ id: 'override', provider: 'override' as const, instance: explicitModel, providerOptions: undefined }]
+      : getLlmCandidateModels('router');
   const { abortSignal: _ignoredSharedSignal, ...baseOptions } = options || {};
   let lastErr: any = null;
   for (let i = 0; i < candidateModels.length; i++) {
+    const candidate = candidateModels[i];
     try {
-      const res = await generateText({
+      const reqOpts: any = {
         ...baseOptions,
-        model: candidateModels[i],
+        model: candidate.instance,
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(22000),
-      });
+        abortSignal: AbortSignal.timeout(30000),
+      };
+      if (candidate.providerOptions && !reqOpts.providerOptions) {
+        reqOpts.providerOptions = candidate.providerOptions;
+      }
+      const res = await generateText(reqOpts);
       if (/this\s+version\s+of\s+antigravity\s+is\s+no\s+longer\s+supported/i.test(String(res.text || ''))) {
         void syncAntigravityProxyModelMappings();
         throw new Error('Model returned unsupported Antigravity version banner');
@@ -2616,7 +2612,10 @@ async function generateTextWithFallback(options: any): Promise<{ text: string; [
       return res;
     } catch (err: any) {
       lastErr = err;
-      if (i === candidateModels.length - 1) {
+      const errMsg = String(err?.message || err || '');
+      console.warn(`[Router] LLM call issue on ${candidate.id} (${i + 1}/${candidateModels.length}):`, errMsg);
+      const isFatalAuth = /all\s+accounts\s+are\s+invalid|account\s+banned|invalid_api_key|api_key_invalid|unauthorized|forbidden/i.test(errMsg);
+      if (i === candidateModels.length - 1 || isFatalAuth) {
         throw err;
       }
     }
@@ -3685,18 +3684,10 @@ Respond in strict JSON format:
           }
         }
       } catch (routerErr: any) {
-        const rawRouterErr = String(routerErr?.message || routerErr || '');
+        const rawRouterErr = String(routerErr?.message || routerErr || '').replace(/\s+/g, ' ').trim();
         console.warn('[Router] Router LLM call failed or timed out:', rawRouterErr);
-        if (
-          /all\s+accounts\s+are\s+invalid|account\s+banned|gemini\s+disabled|terms\s+of\s+service|invalid_api_key/i.test(
-            rawRouterErr
-          )
-        ) {
-          throw new Error('LLM call failed');
-        }
-        if (incomingImage && isImageAttachment(incomingImage)) {
-          routerDecision = { type: 'CONVERSATION', reply: '' };
-        }
+        const shortReason = rawRouterErr ? rawRouterErr.slice(0, 140) : 'No response from model';
+        throw new Error(`LLM call failed (${getActiveLlmProviderSummary()}: ${shortReason})`);
       }
     }
 
@@ -4231,7 +4222,9 @@ Respond in strict JSON format:
           rawIssue
         ) || String(err?.name || '').startsWith('AI_');
       const errMsg = isLlmFailure
-        ? `❌ LLM call failed.`
+        ? rawIssue && rawIssue.startsWith('LLM call failed (')
+          ? `❌ ${rawIssue}`
+          : `❌ LLM call failed.`
         : `❌ Task Failed.\nIssue: ${rawIssue || 'Unknown error occurred.'}`;
       if (pendingUserMessageByChat.has(chatId)) {
         await saveMessage(chatId, 'user', text);

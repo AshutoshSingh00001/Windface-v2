@@ -1,5 +1,8 @@
 {
   "name": "Windface E2B Desktop Agent",
   "description": "Autonomous AI agent capable of controlling a virtual Linux desktop environment using E2B Desktop Sandbox and Telegram.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
