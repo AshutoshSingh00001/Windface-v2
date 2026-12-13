@@ -5,7 +5,7 @@ import { createAnthropic } from '@ai-sdk/anthropic';
 import { normalizeModelMessages } from './src/messages';
 
 const anthropic = createAnthropic({
-  baseURL: 'https://antigravity-claude-proxy-3.onrender.com/v1',
+  baseURL: 'https://antigravity-claude-proxy-6.onrender.com/v1',
   apiKey: process.env.ANTHROPIC_API_KEY || 'dummy-key',
 });
 const routerModel = anthropic('gemini-2.5-flash');

@@ -4,8 +4,13 @@ node_modules/
 .pnp.js
 
 # Environment variables & secrets
-!.env
+.env
+.env.local
+.env.*.local
+e2b-agent/.env
+e2b-agent/.env.local
 !.env.example
+!e2b-agent/.env.example
 
 # Build & compiled output
 dist/
@@ -28,3 +33,10 @@ Thumbs.db
 # IDE / Editor
 .vscode/
 .idea/
+
+# Local runtime cache stores
+.windface-messages-store.json
+.windface-dashboard-store.json
+e2b-agent/.windface-messages-store.json
+e2b-agent/.windface-dashboard-store.json
+

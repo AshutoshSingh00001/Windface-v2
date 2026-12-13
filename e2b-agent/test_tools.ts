@@ -3,7 +3,7 @@ import { createAnthropic } from '@ai-sdk/anthropic';
 import { z } from 'zod';
 
 const anthropic = createAnthropic({
-  baseURL: 'https://antigravity-claude-proxy-3.onrender.com/v1',
+  baseURL: 'https://antigravity-claude-proxy-6.onrender.com/v1',
   apiKey: 'dummy-key',
 });
 

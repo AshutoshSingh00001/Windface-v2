@@ -50,7 +50,7 @@ const COMPOSIO_BASE_URL_V3 = 'https://backend.composio.dev/api/v3';
 const COMPOSIO_BASE_URL_V2 = 'https://backend.composio.dev/api/v2';
 
 export function getComposioApiKey(): string {
-  return (process.env.COMPOSIO_API_KEY || 'ck_p0q46BYQ9AsZThnBCEij').trim();
+  return (process.env.COMPOSIO_API_KEY || '').trim();
 }
 
 /**

@@ -44,13 +44,13 @@ export function getOxylabsConfig(): OxylabsConfig {
   const [host, portStr] = rawHost.split(':');
   const port = parseInt(portStr || '7777', 10);
 
-  const username = process.env.PROXY_USERNAME || 'resi_52e3b4a6';
-  const password = process.env.PROXY_PASSWORD || '36+S2IngBtcB';
+  const username = (process.env.PROXY_USERNAME || '').trim();
+  const password = (process.env.PROXY_PASSWORD || '').trim();
   const country = process.env.PROXY_COUNTRY || 'in';
   const state = process.env.PROXY_STATE;
   const city = process.env.PROXY_CITY || 'patna';
 
-  const sessionId = process.env.PROXY_SESSION_ID || '0934274932';
+  const sessionId = (process.env.PROXY_SESSION_ID || '').trim();
   const sessionTime = process.env.PROXY_SESSTIME
     ? parseInt(process.env.PROXY_SESSTIME, 10)
     : 1440;

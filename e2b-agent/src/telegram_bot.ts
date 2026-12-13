@@ -209,20 +209,20 @@ function reloadEnvFiles(): void {
 
 const isTest = process.env.NODE_ENV === 'test' || process.argv.some(arg => arg.includes('test'));
 if (!isTest) {
-  process.env.TELEGRAM_BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '8951679306:AAHMRjDfp_aDrxot2irHZhiaY2_tH2UE3xw').trim();
-  process.env.E2B_API_KEY = (process.env.E2B_API_KEY || 'e2b_a77b1607746ac0ace885387281c19a6e20315582').trim();
+  process.env.TELEGRAM_BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  process.env.E2B_API_KEY = (process.env.E2B_API_KEY || '').trim();
   process.env.SUPABASE_URL = (process.env.SUPABASE_URL || '').trim();
   process.env.SUPABASE_KEY = (process.env.SUPABASE_KEY || '').trim();
-  process.env.ANTHROPIC_API_KEY = (process.env.ANTHROPIC_API_KEY || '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').trim();
+  process.env.ANTHROPIC_API_KEY = (process.env.ANTHROPIC_API_KEY || '').trim();
   process.env.PROXY_ENABLED = (process.env.PROXY_ENABLED || 'true').trim();
   process.env.PROXY_HOST = (process.env.PROXY_HOST || 'pr.oxylabs.io:7777').trim();
-  process.env.PROXY_USERNAME = (process.env.PROXY_USERNAME || 'resi_cf6b9efa').trim();
-  process.env.PROXY_PASSWORD = (process.env.PROXY_PASSWORD || 'AtsA1C4kpJ2_').trim();
+  process.env.PROXY_USERNAME = (process.env.PROXY_USERNAME || '').trim();
+  process.env.PROXY_PASSWORD = (process.env.PROXY_PASSWORD || '').trim();
   process.env.PROXY_COUNTRY = (process.env.PROXY_COUNTRY || 'in').trim();
   process.env.PROXY_CITY = (process.env.PROXY_CITY || 'patna').trim();
-  process.env.PROXY_SESSION_ID = (process.env.PROXY_SESSION_ID || '7510343863').trim();
+  process.env.PROXY_SESSION_ID = (process.env.PROXY_SESSION_ID || '').trim();
   process.env.PROXY_SESSTIME = (process.env.PROXY_SESSTIME || '30').trim();
-  process.env.COMPOSIO_API_KEY = (process.env.COMPOSIO_API_KEY || 'ck_p0q46BYQ9AsZThnBCEij').trim();
+  process.env.COMPOSIO_API_KEY = (process.env.COMPOSIO_API_KEY || '').trim();
 }
 let token = (process.env.TELEGRAM_BOT_TOKEN || (isTest ? 'test-bot-token' : '')).trim();
 
@@ -2545,7 +2545,9 @@ export async function ensureActiveSandbox(
   return desktop;
 }
 
-const ANTIGRAVITY_PROXY_ORIGIN = 'https://antigravity-claude-proxy-3.onrender.com';
+const ANTIGRAVITY_PROXY_ORIGIN = (
+  process.env.ANTIGRAVITY_PROXY_URL || 'https://antigravity-claude-proxy-6.onrender.com'
+).replace(/\/+$/, '');
 const anthropic = createAnthropic({
   baseURL: `${ANTIGRAVITY_PROXY_ORIGIN}/v1`,
   apiKey: process.env.ANTHROPIC_API_KEY || 'dummy-key',

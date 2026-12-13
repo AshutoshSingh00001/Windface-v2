@@ -34,9 +34,12 @@ import {
 process.env.AI_SDK_LOG_WARNINGS = 'false';
 
 // Initialize the Anthropic provider pointing to the proxy
+const ANTIGRAVITY_PROXY_ORIGIN = (
+  process.env.ANTIGRAVITY_PROXY_URL || 'https://antigravity-claude-proxy-6.onrender.com'
+).replace(/\/+$/, '');
 const anthropic = createAnthropic({
-  baseURL: 'https://antigravity-claude-proxy-3.onrender.com/v1',
-  apiKey: process.env.ANTHROPIC_API_KEY || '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',
+  baseURL: `${ANTIGRAVITY_PROXY_ORIGIN}/v1`,
+  apiKey: process.env.ANTHROPIC_API_KEY || 'dummy-key',
 });
 
 // Active model families supported by the proxy, tried in order if a model hits quota limits
