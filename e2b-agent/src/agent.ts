@@ -4,6 +4,7 @@ import { Sandbox } from '@e2b/desktop';
 import { getComputerTools } from './tools/computer_use';
 import { getBrowserTools } from './tools/browser_tools';
 import { getAskUserTool, type AskUserMeta } from './tools/ask_user_tool';
+import { getCheckoutTools, type CheckoutBreakdownPayload } from './tools/checkout_tools';
 import { getComposioTools } from './tools/composio_tools';
 import { getMemoryTools } from './tools/memory_tools';
 import { getNudgeTools } from './tools/nudge_tools';
@@ -139,8 +140,8 @@ Available Tool Categories:
        - If the user writes a custom response, follow their custom instruction directly.
    - 💵 CASH ON DELIVERY (COD) CONFIRMATION RULE (ONLY FOR COD): Whenever the user instructs you to make a payment through **Cash on Delivery (COD / Pay on Delivery)**, you MUST pause right before placing the final order and call 'ask_user' with 'options: ["Yes, confirm Cash on Delivery order", "Switch to UPI QR instead", "Cancel order"]' and 'contextTitle: "Confirm COD Order"' to ask the user to confirm placing the Cash on Delivery order. Only proceed to place the COD order after the user confirms! (This rule applies ONLY to Cash on Delivery payments, NOT to UPI/QR/online payment link extraction.)
    - 🧾 REAL CHECKOUT PRICE BREAKDOWN & UNSOLICITED CART EXTRAS REMOVAL RULE:
-     1. **Fees That Appear Only at Checkout**: Always open the checkout / bill summary, read **every fee line** (base item price, delivery fee, handling charge, convenience/platform fee, packaging charge, small-cart/surge fee, payment gateway/agent charges, GST/taxes, discounts), and tell the user the **real final payable price with the full line-by-line breakdown**—never just the product-page price.
-     2. **Remove Unsolicited Cart Extras (With Common-Sense Safety Check)**: Spot any extras added to the cart without the user asking (e.g., paid membership/pass trials, charity donations, pre-selected tips, expensive optional cancellation/insurance add-ons, or unrequested cross-sell items). If removing the extra makes sense and does not remove anything important or required for the user's order, **remove/uncheck it before payment** and **tell the user what you removed and how much money that saved**! Never remove the user's requested items, applied discounts, or anything important to the order.
+     1. **Fees That Appear Only at Checkout**: Always open the checkout / bill summary, read **every fee line** (base item price, delivery fee, handling charge, convenience/platform fee, packaging charge, small-cart/surge fee, payment gateway/agent charges, GST/taxes, discounts), call 'report_checkout_breakdown' with the exact structured breakdown (merchantName, lines, removedExtras, totalSavings, totalPayable), and tell the user the **real final payable price with the full line-by-line breakdown**—never just the product-page price.
+     2. **Remove Unsolicited Cart Extras (With Common-Sense Safety Check)**: Spot any extras added to the cart without the user asking (e.g., paid membership/pass trials, charity donations, pre-selected tips, expensive optional cancellation/insurance add-ons, or unrequested cross-sell items). If removing the extra makes sense and does not remove anything important or required for the user's order, **remove/uncheck it before payment**, include it in 'removedExtras' and 'totalSavings' when calling 'report_checkout_breakdown', and **tell the user what you removed and how much money that saved**! Never remove the user's requested items, applied discounts, or anything important to the order.
 
 
     - 📱 MOBILE RECHARGE & BILL PAYMENT STRICT PLAN-SELECTION & PROMO-BANNER RULE:
@@ -663,6 +664,10 @@ export function formatNaturalToolStep(toolName: string, args: any = {}, llmText?
   if (toolName === 'ask_user') {
     return 'Pausing to check in with you';
   }
+  if (toolName === 'report_checkout_breakdown') {
+    const merchant = String(args?.merchantName || '').trim();
+    return merchant ? `Preparing checkout breakdown for ${merchant}` : 'Preparing checkout price breakdown';
+  }
   if (toolName === 'browser_eval') {
     return 'Interacting with the page controls';
   }
@@ -754,7 +759,8 @@ export async function runAgentStep(
   incomingImage?: IncomingChatImage,
   userMessageAlreadySaved?: boolean,
   stealthMode?: boolean,
-  onSendFile?: (buffer: Buffer, fileName: string, mimeType?: string, caption?: string) => Promise<void> | void
+  onSendFile?: (buffer: Buffer, fileName: string, mimeType?: string, caption?: string) => Promise<void> | void,
+  onCheckoutBreakdown?: (payload: CheckoutBreakdownPayload) => Promise<void> | void
 ) {
   let desktop = initialDesktop;
   const log = (msg: string) => {
@@ -782,6 +788,7 @@ export async function runAgentStep(
     }
     return `User was asked: "${question}".`;
   });
+  const checkoutTools = getCheckoutTools(onCheckoutBreakdown);
   let composioTools = getComposioTools(desktop);
   const memoryTools = getMemoryTools();
   const nudgeTools = getNudgeTools();
@@ -793,6 +800,7 @@ export async function runAgentStep(
     ...computerTools,
     ...browserTools,
     ...askUserTool,
+    ...checkoutTools,
     ...composioTools,
     ...memoryTools,
     ...nudgeTools,

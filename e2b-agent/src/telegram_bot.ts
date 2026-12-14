@@ -29,6 +29,7 @@ import {
   type IncomingChatImage,
 } from './agent';
 import { type AskUserMeta } from './tools/ask_user_tool';
+import { type CheckoutBreakdownPayload } from './tools/checkout_tools';
 import { Sandbox } from '@e2b/desktop';
 import {
   BrowserManager,
@@ -36,8 +37,11 @@ import {
   ensureE2bUpiGateway,
   formatUpiPhotoCaption,
   generateStandaloneQrPng,
+  normalizeViewportConfig,
   parseUpiDetails,
+  resizeSandboxX11Display,
   type ScreenshotMeta,
+  type ViewportConfig,
 } from './browser';
 import {
   getSession,
@@ -121,6 +125,7 @@ import {
 } from './llm_provider';
 import http from 'node:http';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 
 
 /**
@@ -403,7 +408,7 @@ export async function sendStandaloneUpiQrCard(
     const links = buildUpiDeepLinkUrls(cleanUri, gatewayBaseUrl);
 
     const qrDataUrl = `data:image/png;base64,${qrBuffer.toString('base64')}`;
-    addWebChatRichEvent({
+    const upiRichEvent = addWebChatRichEvent({
       chatId,
       type: 'upi_qr',
       imageDataUrl: qrDataUrl,
@@ -417,6 +422,7 @@ export async function sendStandaloneUpiQrCard(
       payeeVpa: details.payeeVpa,
       amount: details.amount,
     });
+    emitChatSseEvent(chatId, 'upi_qr', upiRichEvent);
     await saveMessage(chatId, 'assistant', [
       {
         type: 'assistant_upi_qr',
@@ -561,12 +567,30 @@ function readJsonBody(req: http.IncomingMessage, maxBytes = 200 * 1024 * 1024): 
   });
 }
 
-function sendJson(res: http.ServerResponse, status: number, payload: any): void {
+function sendJson(res: http.ServerResponse, status: number, payload: any, extraHeaders?: Record<string, string>): void {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    ...(extraHeaders || {}),
   });
   res.end(JSON.stringify(payload));
+}
+
+function getConfiguredApiToken(): string {
+  return (process.env.WINDFACE_API_TOKEN || '').trim();
+}
+
+function isDashboardApiAuthorized(req: http.IncomingMessage): boolean {
+  const configuredToken = getConfiguredApiToken();
+  if (!configuredToken) return true;
+  const authHeader = String(req.headers['authorization'] || '').trim();
+  const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!bearerMatch?.[1]) return false;
+  const suppliedToken = bearerMatch[1].trim();
+  if (!suppliedToken) return false;
+  const expectedDigest = crypto.createHash('sha256').update(configuredToken, 'utf8').digest();
+  const suppliedDigest = crypto.createHash('sha256').update(suppliedToken, 'utf8').digest();
+  return crypto.timingSafeEqual(expectedDigest, suppliedDigest);
 }
 
 if (!isTest) {
@@ -634,7 +658,90 @@ if (!isTest) {
         return;
       }
 
-      // 3. Dashboard API Endpoints
+      // 3. Dashboard API Endpoints (with optional Authorization: Bearer <WINDFACE_API_TOKEN>)
+      if (pathname === '/api/dashboard' || pathname.startsWith('/api/dashboard/')) {
+        if (!isDashboardApiAuthorized(req)) {
+          sendJson(
+            res,
+            401,
+            { ok: false, error: 'Unauthorized: valid Authorization: Bearer token required.' },
+            { 'WWW-Authenticate': 'Bearer realm="Windface Dashboard API"' }
+          );
+          return;
+        }
+      }
+
+      if (pathname === '/api/dashboard/chat/stream' && req.method === 'GET') {
+        const primaryChatId = await getPrimaryChatId();
+        const requestedChatId = Number(reqUrl.searchParams.get('chatId') || 0);
+        const chatId =
+          Number.isFinite(requestedChatId) && requestedChatId > 0
+            ? Math.trunc(requestedChatId)
+            : getActiveWebChatId(primaryChatId);
+        attachChatSseClient(chatId, req, res);
+        return;
+      }
+
+      if (pathname === '/api/dashboard/chat/viewport' && (req.method === 'POST' || req.method === 'GET')) {
+        const primaryChatId = await getPrimaryChatId();
+        if (req.method === 'GET') {
+          const requestedChatId = Number(reqUrl.searchParams.get('chatId') || 0);
+          const chatId =
+            Number.isFinite(requestedChatId) && requestedChatId > 0
+              ? Math.trunc(requestedChatId)
+              : getActiveWebChatId(primaryChatId);
+          sendJson(res, 200, {
+            ok: true,
+            chatId,
+            viewport: getChatViewportConfig(chatId),
+          });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const requestedChatId = Number(body?.chatId || 0);
+        const chatId =
+          Number.isFinite(requestedChatId) && requestedChatId > 0
+            ? Math.trunc(requestedChatId)
+            : getActiveWebChatId(primaryChatId);
+        const normalized = normalizeViewportConfig(
+          typeof body?.viewport === 'string' || (body?.viewport && typeof body.viewport === 'object')
+            ? body.viewport
+            : {
+                mode: body?.mode,
+                width: body?.width,
+                height: body?.height,
+                deviceScaleFactor: body?.deviceScaleFactor,
+                isMobile: body?.isMobile,
+                hasTouch: body?.hasTouch,
+              }
+        );
+        const appliedLive = await applyChatViewportConfig(chatId, normalized);
+        sendJson(res, 200, {
+          ok: true,
+          chatId,
+          viewport: normalized,
+          appliedLive,
+        });
+        return;
+      }
+
+      if (pathname === '/api/dashboard/chat/stop' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const primaryChatId = await getPrimaryChatId();
+        const requestedChatId = Number(body?.chatId || 0);
+        const chatId =
+          Number.isFinite(requestedChatId) && requestedChatId > 0
+            ? Math.trunc(requestedChatId)
+            : getActiveWebChatId(primaryChatId);
+        const stopped = stopChatTaskCleanly(chatId);
+        sendJson(res, 200, {
+          ok: true,
+          chatId,
+          stopped,
+        });
+        return;
+      }
+
       if (pathname === '/api/dashboard/chat' && req.method === 'GET') {
         const primaryChatId = await getPrimaryChatId();
         void syncConversationsWithSupabase();
@@ -726,6 +833,7 @@ if (!isTest) {
           liveStepLogs,
           messages: snap.messages,
           richEvents: getWebChatRichEvents(chatId),
+          viewport: getChatViewportConfig(chatId),
           threads,
           mascot: getDashboardMascot(),
         });
@@ -960,6 +1068,11 @@ if (!isTest) {
             ? setActiveWebChatId(Number(body.chatId))
             : getActiveWebChatId(primaryChatId);
 
+        if (body?.viewport !== undefined && body?.viewport !== null && body?.viewport !== '') {
+          const requestedViewport = normalizeViewportConfig(body.viewport);
+          await applyChatViewportConfig(chatId, requestedViewport).catch(() => false);
+        }
+
         if (incomingImage) {
           persistAttachmentToLocalUploads(incomingImage, chatId);
         }
@@ -1047,6 +1160,7 @@ if (!isTest) {
         sendJson(res, 200, {
           ok: true,
           chatId,
+          viewport: getChatViewportConfig(chatId),
           fileUrl: incomingImage?.publicUrl || undefined,
           nudge: createdNudge,
           message:
@@ -1803,6 +1917,39 @@ if (!isTest) {
         return;
       }
 
+      if (pathname === '/api/dashboard/nudges/proactive-config' && (req.method === 'GET' || req.method === 'POST')) {
+        if (req.method === 'GET') {
+          const proactiveConfig = getProactiveConfig();
+          sendJson(res, 200, {
+            ok: true,
+            enabled: proactiveConfig.enabled,
+            proactiveConfig,
+          });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const hasEnabled = typeof body?.enabled === 'boolean';
+        const hasProactiveEnabled = typeof body?.proactiveEnabled === 'boolean';
+        const hasSlots = Array.isArray(body?.slots);
+        const hasMinIdle = typeof body?.minIdleMinutesBeforeProactive === 'number';
+        if (!hasEnabled && !hasProactiveEnabled && !hasSlots && !hasMinIdle) {
+          sendJson(res, 400, { ok: false, error: 'Boolean "enabled" field is required.' });
+          return;
+        }
+        const updatedConfig = updateProactiveConfig({
+          enabled: hasEnabled ? body.enabled : hasProactiveEnabled ? body.proactiveEnabled : undefined,
+          slots: hasSlots ? body.slots : undefined,
+          minIdleMinutesBeforeProactive: hasMinIdle ? body.minIdleMinutesBeforeProactive : undefined,
+        });
+        sendJson(res, 200, {
+          ok: true,
+          enabled: updatedConfig.enabled,
+          proactiveConfig: updatedConfig,
+          nudges: getAgentNudges(),
+        });
+        return;
+      }
+
       if (pathname === '/api/dashboard/nudges/proactive-check' && req.method === 'POST') {
         const body = await readJsonBody(req);
         const slot =
@@ -1916,6 +2063,246 @@ export const pendingUserMessageByChat = new Map<
   }
 >();
 export const liveStepLogsByChat = new Map<number, string[]>();
+export const chatViewportByChat = new Map<number, ViewportConfig>();
+
+export type ChatSseEventName =
+  | 'step'
+  | 'status'
+  | 'live_url'
+  | 'ask_user'
+  | 'upi_qr'
+  | 'checkout_breakdown'
+  | 'message'
+  | 'done';
+
+const chatSseClientsByChat = new Map<number, Set<http.ServerResponse>>();
+let chatSseEventSeq = 0;
+
+export function getChatViewportConfig(chatId: number): ViewportConfig {
+  const existing = chatViewportByChat.get(chatId);
+  return existing ? { ...existing } : normalizeViewportConfig('desktop');
+}
+
+export async function applyChatViewportConfig(
+  chatId: number,
+  config: ViewportConfig
+): Promise<boolean> {
+  chatViewportByChat.set(chatId, { ...config });
+  let appliedLive = false;
+  const browser = activeBrowsers.get(chatId);
+  if (browser) {
+    try {
+      const res = await Promise.race([
+        browser.setViewportConfig(config, true),
+        new Promise<{ viewport: ViewportConfig; appliedLive: boolean }>((r) =>
+          setTimeout(() => r({ viewport: config, appliedLive: false }), 5000)
+        ),
+      ]);
+      appliedLive = res.appliedLive;
+    } catch {}
+  } else {
+    const desktop = activeDesktops.get(chatId);
+    if (desktop) {
+      appliedLive = await Promise.race([
+        resizeSandboxX11Display(desktop, config.width, config.height).catch(() => false),
+        new Promise<boolean>((r) => setTimeout(() => r(false), 4500)),
+      ]);
+    }
+  }
+  return appliedLive;
+}
+
+export function emitChatSseEvent(
+  chatId: number,
+  eventName: ChatSseEventName,
+  data: Record<string, any>
+): void {
+  const clients = chatSseClientsByChat.get(chatId);
+  if (!clients || clients.size === 0) return;
+  const id = ++chatSseEventSeq;
+  const payload = JSON.stringify({
+    chatId,
+    timestamp: new Date().toISOString(),
+    ...data,
+  });
+  const frame = `id: ${id}\nevent: ${eventName}\ndata: ${payload}\n\n`;
+  for (const res of Array.from(clients)) {
+    if (res.writableEnded || res.destroyed) {
+      clients.delete(res);
+      continue;
+    }
+    try {
+      res.write(frame);
+    } catch {
+      clients.delete(res);
+    }
+  }
+  if (clients.size === 0) {
+    chatSseClientsByChat.delete(chatId);
+  }
+}
+
+function attachChatSseClient(
+  chatId: number,
+  req: http.IncomingMessage,
+  res: http.ServerResponse
+): void {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+  if (typeof (res as any).flushHeaders === 'function') {
+    (res as any).flushHeaders();
+  }
+  res.write(': connected\n\n');
+
+  let clients = chatSseClientsByChat.get(chatId);
+  if (!clients) {
+    clients = new Set();
+    chatSseClientsByChat.set(chatId, clients);
+  }
+  clients.add(res);
+
+  // Send immediate catch-up snapshot so clients connecting mid-task have current state right away
+  const isRunning = activeUsers.has(chatId);
+  const latestStatus = latestStatusByChat.get(chatId) || '';
+  const activeTask = activeTaskByChat.get(chatId) || '';
+  const liveUrl = liveVncUrlByChat.get(chatId) || '';
+  const pendingAskUser = pendingAskUserByChat.get(chatId) || null;
+  const writeInitial = (eventName: ChatSseEventName, data: Record<string, any>) => {
+    if (res.writableEnded || res.destroyed) return;
+    try {
+      const id = ++chatSseEventSeq;
+      res.write(
+        `id: ${id}\nevent: ${eventName}\ndata: ${JSON.stringify({
+          chatId,
+          timestamp: new Date().toISOString(),
+          ...data,
+        })}\n\n`
+      );
+    } catch {}
+  };
+  writeInitial('status', {
+    isRunning,
+    status: latestStatus,
+    activeTask,
+    viewport: getChatViewportConfig(chatId),
+  });
+  if (liveUrl) {
+    writeInitial('live_url', { liveUrl });
+  }
+  if (pendingAskUser) {
+    writeInitial('ask_user', pendingAskUser);
+  }
+
+  const heartbeat = setInterval(() => {
+    if (res.writableEnded || res.destroyed) {
+      cleanup();
+      return;
+    }
+    try {
+      res.write(': heartbeat\n\n');
+    } catch {
+      cleanup();
+    }
+  }, 20000);
+  if (heartbeat.unref) heartbeat.unref();
+
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    clearInterval(heartbeat);
+    const set = chatSseClientsByChat.get(chatId);
+    if (set) {
+      set.delete(res);
+      if (set.size === 0) {
+        chatSseClientsByChat.delete(chatId);
+      }
+    }
+  };
+
+  req.on('close', cleanup);
+  res.on('close', cleanup);
+  res.on('error', cleanup);
+}
+
+function stopChatTaskCleanly(chatId: number): boolean {
+  messageQueues.delete(chatId);
+  queuedTaskImagesByChat.delete(chatId);
+  queuedTaskAlreadySavedByChat.delete(chatId);
+  activeTaskByChat.delete(chatId);
+  clearMidTaskSteering(chatId);
+  const wasActive = activeUsers.delete(chatId);
+  latestStatusByChat.delete(chatId);
+  pendingQuestionTextByChat.delete(chatId);
+  pendingAskUserByChat.delete(chatId);
+  pendingUserMessageByChat.delete(chatId);
+  liveStepLogsByChat.delete(chatId);
+
+  const flag = stopFlags.get(chatId);
+  let taskStopped = wasActive;
+  if (flag) {
+    flag.stop = true;
+    (flag as any).isCleanApiStop = true;
+    taskStopped = true;
+  }
+  stopFlags.delete(chatId);
+
+  if (pendingUserAnswers.has(chatId)) {
+    const resolver = pendingUserAnswers.get(chatId)!;
+    pendingUserAnswers.delete(chatId);
+    resolver('Task stopped by user.');
+    taskStopped = true;
+  }
+
+  clearIdleTimeout(chatId);
+  stopHeartbeat(chatId);
+
+  const browser = activeBrowsers.get(chatId);
+  if (browser) activeBrowsers.delete(chatId);
+  const desktop = activeDesktops.get(chatId);
+  if (desktop) activeDesktops.delete(chatId);
+
+  const hadSession = Boolean(taskStopped || browser || desktop);
+
+  emitChatSseEvent(chatId, 'status', {
+    isRunning: false,
+    status: 'Task stopped.',
+    activeTask: '',
+  });
+  emitChatSseEvent(chatId, 'done', {
+    stopped: true,
+    reason: 'stopped_by_user',
+    isRunning: false,
+  });
+
+  // Checkpoint browser & pause sandbox cleanly in the background so the Stop API returns immediately
+  if (browser || desktop) {
+    void (async () => {
+      if (browser) {
+        await Promise.race([
+          browser.checkpointSessionBeforePause().catch(() => {}),
+          new Promise((r) => setTimeout(r, 2500)),
+        ]);
+        await Promise.race([
+          browser.disconnect().catch(() => {}),
+          new Promise((r) => setTimeout(r, 1500)),
+        ]);
+      }
+      if (desktop) {
+        await Promise.race([
+          desktop.pause().catch(() => {}),
+          new Promise((r) => setTimeout(r, 4000)),
+        ]);
+      }
+    })();
+  }
+
+  return hadSession;
+}
 
 export function normalizeAskUserPayload(
   question: string,
@@ -2295,6 +2682,16 @@ function pushLiveStepLog(chatId: number, statusMsg: string): void {
     if (logs.length > 25) logs.shift();
     liveStepLogsByChat.set(chatId, logs);
   }
+  emitChatSseEvent(chatId, 'step', {
+    step: statusMsg,
+    text: statusMsg,
+    steps: logs.slice(),
+  });
+  emitChatSseEvent(chatId, 'status', {
+    isRunning: activeUsers.has(chatId),
+    status: statusMsg,
+    activeTask: activeTaskByChat.get(chatId) || '',
+  });
 }
 
 export function startHeartbeat(chatId: number, desktop: Sandbox): void {
@@ -2410,6 +2807,7 @@ function startVncStreamInBackground(chatId: number, desktop: Sandbox, notifyTele
       if (liveUrl) {
         const prevUrl = liveVncUrlByChat.get(chatId);
         liveVncUrlByChat.set(chatId, liveUrl);
+        emitChatSseEvent(chatId, 'live_url', { liveUrl });
         if (notifyTelegram && prevUrl !== liveUrl) {
           await safeSendMessage(bot, chatId, `🖥️ Watch the desktop live: ${liveUrl}`);
         }
@@ -2420,6 +2818,7 @@ function startVncStreamInBackground(chatId: number, desktop: Sandbox, notifyTele
         if (host) {
           const fallbackUrl = `https://${host}/vnc.html?autoconnect=true&resize=scale`;
           liveVncUrlByChat.set(chatId, fallbackUrl);
+          emitChatSseEvent(chatId, 'live_url', { liveUrl: fallbackUrl });
         }
       } catch {}
     }
@@ -2535,18 +2934,35 @@ export async function ensureActiveSandbox(
   if (notifyTelegram) {
     safeSendMessage(bot, chatId, 'Spinning up a fresh desktop sandbox...').catch(() => {});
   }
-  desktop = await Sandbox.create({
-    timeoutMs: 30 * 60 * 1000,
-    lifecycle: { onTimeout: 'pause', autoResume: true },
-  } as any);
+  const desiredVp = chatViewportByChat.get(chatId);
+  try {
+    desktop = await Sandbox.create({
+      timeoutMs: 30 * 60 * 1000,
+      lifecycle: { onTimeout: 'pause', autoResume: true },
+      ...(desiredVp && desiredVp.mode === 'mobile'
+        ? { resolution: [desiredVp.width, desiredVp.height] }
+        : {}),
+    } as any);
+  } catch {
+    desktop = await Sandbox.create({
+      timeoutMs: 30 * 60 * 1000,
+      lifecycle: { onTimeout: 'pause', autoResume: true },
+    } as any);
+  }
   await createSession(chatId, desktop.sandboxId);
   activeDesktops.set(chatId, desktop);
   startHeartbeat(chatId, desktop);
+  if (desiredVp && desiredVp.mode === 'mobile') {
+    void resizeSandboxX11Display(desktop, desiredVp.width, desiredVp.height).catch(() => false);
+  }
   startVncStreamInBackground(chatId, desktop, notifyTelegram);
 
   const existingBrowser = activeBrowsers.get(chatId);
   if (existingBrowser) {
     existingBrowser.setDesktop(desktop);
+    if (desiredVp) {
+      await existingBrowser.setViewportConfig(desiredVp, false).catch(() => {});
+    }
   }
   console.log(`[Sandbox] Created fresh sandbox ${desktop.sandboxId} for chatId ${chatId}.`);
   return desktop;
@@ -3535,6 +3951,16 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "mem
   });
   liveStepLogsByChat.set(chatId, [attachStatusLabel]);
   latestStatusByChat.set(chatId, attachStatusLabel);
+  emitChatSseEvent(chatId, 'status', {
+    isRunning: true,
+    status: attachStatusLabel,
+    activeTask: text,
+  });
+  emitChatSseEvent(chatId, 'step', {
+    step: attachStatusLabel,
+    text: attachStatusLabel,
+    steps: [attachStatusLabel],
+  });
   const context = { stop: false };
   stopFlags.set(chatId, context);
 
@@ -3768,6 +4194,12 @@ Respond in strict JSON format:
           contextTitle: normalizedAsk.contextTitle,
         });
         await saveMessage(chatId, 'assistant', contentParts);
+        emitChatSseEvent(chatId, 'ask_user', normalizedAsk);
+        emitChatSseEvent(chatId, 'message', {
+          role: 'assistant',
+          text: finalReply || normalizedAsk.question,
+          content: contentParts,
+        });
         const updatedSnap = await getSupabaseContextSnapshot(chatId);
         syncChatThreadWithMessages(chatId, updatedSnap.messages);
         const tgMarkup: TelegramBot.InlineKeyboardMarkup | undefined =
@@ -3795,6 +4227,11 @@ Respond in strict JSON format:
       }
 
       await saveMessage(chatId, 'assistant', finalReply);
+      emitChatSseEvent(chatId, 'message', {
+        role: 'assistant',
+        text: finalReply,
+        content: finalReply,
+      });
       const updatedSnap = await getSupabaseContextSnapshot(chatId);
       syncChatThreadWithMessages(chatId, updatedSnap.messages);
       await safeSendMessage(bot, chatId, finalReply);
@@ -3815,7 +4252,7 @@ Respond in strict JSON format:
         const links = buildUpiDeepLinkUrls(meta.upiUri, gatewayBaseUrl);
 
         const qrDataUrl = `data:image/png;base64,${buf.toString('base64')}`;
-        addWebChatRichEvent({
+        const upiEvent = addWebChatRichEvent({
           chatId,
           type: 'upi_qr',
           imageDataUrl: qrDataUrl,
@@ -3829,6 +4266,7 @@ Respond in strict JSON format:
           payeeVpa: details.payeeVpa,
           amount: details.amount,
         });
+        emitChatSseEvent(chatId, 'upi_qr', upiEvent);
         await saveMessage(chatId, 'assistant', [
           {
             type: 'assistant_upi_qr',
@@ -3874,16 +4312,21 @@ Respond in strict JSON format:
       await safeSendPhoto(bot, chatId, buf, cleanCaption ? { caption: cleanCaption } : {});
     };
 
+    const chatVp = chatViewportByChat.get(chatId);
     let browserManager = activeBrowsers.get(chatId);
     if (!browserManager) {
       browserManager = new BrowserManager({
         desktop,
+        viewport: chatVp,
         onScreenshot: screenshotHandler,
       });
       activeBrowsers.set(chatId, browserManager);
     } else {
       browserManager.setDesktop(desktop);
       browserManager.setOnScreenshot(screenshotHandler);
+      if (chatVp) {
+        await browserManager.setViewportConfig(chatVp, true).catch(() => {});
+      }
     }
 
     let currentTask: string | undefined = effectiveAgentTaskOverride || text;
@@ -4022,6 +4465,7 @@ Respond in strict JSON format:
         });
         pendingQuestionTextByChat.set(chatId, askPayload.question);
         pendingAskUserByChat.set(chatId, askPayload);
+        emitChatSseEvent(chatId, 'ask_user', askPayload);
 
         const tgInlineMarkup: TelegramBot.InlineKeyboardMarkup | undefined =
           askPayload.options.length > 0
@@ -4055,6 +4499,7 @@ Respond in strict JSON format:
                 const dataUrl = `data:${isPng ? 'image/png' : 'image/jpeg'};base64,${screenshotBuf.toString('base64')}`;
                 askPayload.screenshotDataUrl = dataUrl;
                 pendingAskUserByChat.set(chatId, { ...askPayload });
+                emitChatSseEvent(chatId, 'ask_user', askPayload);
                 addWebChatRichEvent({
                   chatId,
                   type: 'photo',
@@ -4123,6 +4568,19 @@ Respond in strict JSON format:
         return desktop;
       };
 
+      const onCheckoutBreakdown = async (payload: CheckoutBreakdownPayload) => {
+        const richEvent = addWebChatRichEvent({
+          chatId,
+          type: 'checkout_breakdown',
+          merchantName: payload.merchantName,
+          lines: payload.lines,
+          removedExtras: payload.removedExtras,
+          totalSavings: payload.totalSavings,
+          totalPayable: payload.totalPayable,
+        });
+        emitChatSseEvent(chatId, 'checkout_breakdown', richEvent);
+      };
+
       let summary: string;
       try {
         summary = await runAgentStep(
@@ -4140,7 +4598,8 @@ Respond in strict JSON format:
           currentTaskImage,
           userMessageAlreadySavedForThisTurn,
           stealthMode,
-          onSendFile
+          onSendFile,
+          onCheckoutBreakdown
         );
       } catch (stepErr: any) {
         if (!context.stop && isSandboxUnavailableError(stepErr)) {
@@ -4161,7 +4620,8 @@ Respond in strict JSON format:
             currentTaskImage,
             true,
             stealthMode,
-            onSendFile
+            onSendFile,
+            onCheckoutBreakdown
           );
         } else {
           throw stepErr;
@@ -4180,15 +4640,25 @@ Respond in strict JSON format:
       }
 
       if (context.stop) {
-        if (!(context as any).isReset) {
+        if (!(context as any).isReset && !(context as any).isCleanApiStop) {
           await safeSendMessage(bot, chatId, `🛑 Task Stopped.\nStatus: ${summary}`);
         }
         break;
       } else if (summary.startsWith('Task stopped:')) {
         await saveMessage(chatId, 'assistant', `Task Stopped. Status: ${summary}`);
+        emitChatSseEvent(chatId, 'message', {
+          role: 'assistant',
+          text: `Task Stopped. Status: ${summary}`,
+          content: `Task Stopped. Status: ${summary}`,
+        });
         await safeSendMessage(bot, chatId, `⚠️ ${summary}`);
       } else {
         await saveMessage(chatId, 'assistant', summary);
+        emitChatSseEvent(chatId, 'message', {
+          role: 'assistant',
+          text: summary,
+          content: summary,
+        });
         if (!upiQrDeliveredInTurn) {
           await safeSendMessage(bot, chatId, summary);
         }
@@ -4212,7 +4682,7 @@ Respond in strict JSON format:
     }
   } catch (err: any) {
     if (context.stop) {
-      if (!(context as any).isReset) {
+      if (!(context as any).isReset && !(context as any).isCleanApiStop) {
         await safeSendMessage(bot, chatId, `🛑 Task was stopped and session paused.`);
       }
     } else {
@@ -4231,6 +4701,12 @@ Respond in strict JSON format:
         pendingUserMessageByChat.delete(chatId);
       }
       await saveMessage(chatId, 'assistant', errMsg);
+      emitChatSseEvent(chatId, 'message', {
+        role: 'assistant',
+        text: errMsg,
+        content: errMsg,
+        isError: true,
+      });
       await safeSendMessage(bot, chatId, errMsg);
     }
   } finally {
@@ -4252,6 +4728,18 @@ Respond in strict JSON format:
     activeUsers.delete(chatId);
     stopFlags.delete(chatId);
     lastActivityByChat.delete(chatId);
+
+    if (!(context as any).isCleanApiStop) {
+      emitChatSseEvent(chatId, 'status', {
+        isRunning: false,
+        status: '',
+        activeTask: '',
+      });
+      emitChatSseEvent(chatId, 'done', {
+        stopped: Boolean(context.stop),
+        isRunning: false,
+      });
+    }
 
     if (context.stop) {
       const b = activeBrowsers.get(chatId);

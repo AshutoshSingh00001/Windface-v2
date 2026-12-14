@@ -73,10 +73,16 @@ export interface WebsiteLoginItem {
   storedInSupabase?: boolean;
 }
 
+export interface CheckoutBreakdownLineItem {
+  label: string;
+  amount: string;
+  isDiscount: boolean;
+}
+
 export interface WebChatRichEvent {
   id: string;
   chatId: number;
-  type: 'status' | 'photo' | 'upi_qr' | 'ask_user' | 'file';
+  type: 'status' | 'photo' | 'upi_qr' | 'ask_user' | 'file' | 'checkout_breakdown';
   text?: string;
   question?: string;
   options?: string[];
@@ -100,6 +106,11 @@ export interface WebChatRichEvent {
   fileSize?: string;
   fileType?: string;
   mimeType?: string;
+  merchantName?: string;
+  lines?: CheckoutBreakdownLineItem[];
+  removedExtras?: string[];
+  totalSavings?: string;
+  totalPayable?: string;
   createdAt: string;
 }
 

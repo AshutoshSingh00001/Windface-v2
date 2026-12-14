@@ -28,10 +28,141 @@ export interface ScreenshotMeta {
   gatewayBaseUrl?: string;
 }
 
+export interface ViewportConfig {
+  mode: 'desktop' | 'mobile';
+  width: number;
+  height: number;
+  deviceScaleFactor: number;
+  isMobile: boolean;
+  hasTouch: boolean;
+}
+
+export const DESKTOP_USER_AGENT =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36';
+export const MOBILE_USER_AGENT =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36';
+
+export function normalizeViewportConfig(
+  input?:
+    | string
+    | {
+        mode?: string;
+        width?: number | string;
+        height?: number | string;
+        deviceScaleFactor?: number;
+        isMobile?: boolean;
+        hasTouch?: boolean;
+      }
+): ViewportConfig {
+  if (typeof input === 'string') {
+    const clean = input.trim().toLowerCase();
+    if (clean === 'mobile' || clean === 'phone') {
+      return {
+        mode: 'mobile',
+        width: 430,
+        height: 900,
+        deviceScaleFactor: 2,
+        isMobile: true,
+        hasTouch: true,
+      };
+    }
+    return {
+      mode: 'desktop',
+      width: 1920,
+      height: 1080,
+      deviceScaleFactor: 1,
+      isMobile: false,
+      hasTouch: false,
+    };
+  }
+  const rawMode = String(input?.mode || '').trim().toLowerCase();
+  const isMobile =
+    rawMode === 'mobile' ||
+    rawMode === 'phone' ||
+    (rawMode !== 'desktop' && Boolean(input?.isMobile));
+  const mode: 'desktop' | 'mobile' = isMobile ? 'mobile' : 'desktop';
+  const defaultWidth = isMobile ? 430 : 1920;
+  const defaultHeight = isMobile ? 900 : 1080;
+  const parsedWidth = Number(input?.width);
+  const parsedHeight = Number(input?.height);
+  const width =
+    Number.isFinite(parsedWidth) && parsedWidth > 0
+      ? Math.max(280, Math.min(2560, Math.round(parsedWidth)))
+      : defaultWidth;
+  const height =
+    Number.isFinite(parsedHeight) && parsedHeight > 0
+      ? Math.max(480, Math.min(2560, Math.round(parsedHeight)))
+      : defaultHeight;
+  const rawDsf = Number(input?.deviceScaleFactor);
+  const deviceScaleFactor =
+    Number.isFinite(rawDsf) && rawDsf >= 1 && rawDsf <= 3
+      ? Math.round(rawDsf * 10) / 10
+      : isMobile
+      ? 2
+      : 1;
+  return {
+    mode,
+    width,
+    height,
+    deviceScaleFactor,
+    isMobile,
+    hasTouch: typeof input?.hasTouch === 'boolean' ? input.hasTouch : isMobile,
+  };
+}
+
+export async function resizeSandboxX11Display(
+  desktop: Sandbox | undefined,
+  width: number,
+  height: number
+): Promise<boolean> {
+  if (!desktop || !desktop.commands?.run) return false;
+  // Strictly integer-clamped dimensions prevent any shell injection
+  const safeW = Math.max(280, Math.min(2560, Math.round(Number(width) || 1920)));
+  const safeH = Math.max(480, Math.min(2560, Math.round(Number(height) || 1080)));
+  const modeName = `WF_${safeW}x${safeH}`;
+  const script = `
+DISPLAY_TO_USE=\${DISPLAY:-:99}
+if [ ! -e "/tmp/.X11-unix/X\${DISPLAY_TO_USE#:}" ]; then
+  DETECTED_X=\$(ls /tmp/.X11-unix/ 2>/dev/null | sed 's/^X/:/' | head -n 1)
+  if [ -n "\$DETECTED_X" ]; then DISPLAY_TO_USE="\$DETECTED_X"; fi
+fi
+export DISPLAY=\$DISPLAY_TO_USE
+if command -v xrandr >/dev/null 2>&1; then
+  OUTPUT=\$(xrandr --query 2>/dev/null | awk '/ connected/{print \$1; exit}')
+  if [ -n "\$OUTPUT" ]; then
+    if ! xrandr --query 2>/dev/null | grep -q "${modeName}"; then
+      if command -v cvt >/dev/null 2>&1; then
+        MODELINE=\$(cvt ${safeW} ${safeH} 60 2>/dev/null | awk '/Modeline/{sub(/^Modeline "[^"]*" /,""); print; exit}')
+        if [ -n "\$MODELINE" ]; then
+          xrandr --newmode "${modeName}" \$MODELINE 2>/dev/null || true
+          xrandr --addmode "\$OUTPUT" "${modeName}" 2>/dev/null || true
+        fi
+      fi
+    fi
+    xrandr --output "\$OUTPUT" --mode "${modeName}" 2>/dev/null || xrandr --fb ${safeW}x${safeH} 2>/dev/null || true
+  fi
+fi
+if command -v xdotool >/dev/null 2>&1; then
+  for WID in \$(xdotool search --onlyvisible --class "chrome" 2>/dev/null || true); do
+    xdotool windowmove "\$WID" 0 0 2>/dev/null || true
+    xdotool windowsize "\$WID" ${safeW} ${safeH} 2>/dev/null || true
+  done
+fi
+echo "RESIZED_${safeW}x${safeH}"
+`;
+  try {
+    const res = await desktop.commands.run(`bash -c '${script}'`, { timeoutMs: 4500 });
+    return Boolean(res?.stdout?.includes(`RESIZED_${safeW}x${safeH}`));
+  } catch {
+    return false;
+  }
+}
+
 export interface BrowserManagerOptions {
   desktop?: Sandbox;
   headless?: boolean;
   proxy?: OxylabsConfig;
+  viewport?: ViewportConfig;
   onScreenshot?: (buffer: Buffer, meta?: ScreenshotMeta) => Promise<void> | void;
 }
 
@@ -204,6 +335,7 @@ export class BrowserManager {
   private cachedPageUrl = '';
   private cachedPageTitle = '';
   private cachedPageSnippet = '';
+  private viewportConfig: ViewportConfig;
   private capturedOriginsCache = new Map<
     string,
     { localStorage: Array<{ name: string; value: string }>; sessionStorage: Array<{ name: string; value: string }> }
@@ -214,7 +346,109 @@ export class BrowserManager {
     this.headless = options.headless ?? (process.env.BROWSER_HEADLESS !== 'false');
     this.explicitProxyOption = options.proxy;
     this.proxyConfig = options.proxy ?? getOxylabsConfig();
+    this.viewportConfig = normalizeViewportConfig(options.viewport);
     this.onScreenshotCallback = options.onScreenshot;
+  }
+
+  public getViewportConfig(): ViewportConfig {
+    return { ...this.viewportConfig };
+  }
+
+  public async setViewportConfig(
+    input: Parameters<typeof normalizeViewportConfig>[0],
+    applyLive = true
+  ): Promise<{ viewport: ViewportConfig; appliedLive: boolean }> {
+    this.viewportConfig = normalizeViewportConfig(input);
+    let appliedLive = false;
+    if (applyLive) {
+      if (this.desktop) {
+        await resizeSandboxX11Display(
+          this.desktop,
+          this.viewportConfig.width,
+          this.viewportConfig.height
+        ).catch(() => false);
+      }
+      if (this.page && !this.page.isClosed()) {
+        appliedLive = await this.applyViewportToActivePage(this.page);
+      }
+    }
+    return { viewport: this.getViewportConfig(), appliedLive };
+  }
+
+  public async applyViewportToActivePage(targetPage?: any): Promise<boolean> {
+    const page = targetPage || this.page;
+    if (!page || page.isClosed?.()) return false;
+    const vp = this.viewportConfig;
+    const ua = vp.isMobile ? MOBILE_USER_AGENT : DESKTOP_USER_AGENT;
+    let applied = false;
+    try {
+      if (typeof page.setViewport === 'function') {
+        await page
+          .setViewport({
+            width: vp.width,
+            height: vp.height,
+            deviceScaleFactor: vp.deviceScaleFactor,
+            isMobile: vp.isMobile,
+            hasTouch: vp.hasTouch,
+          })
+          .catch(() => {});
+        applied = true;
+      } else if (typeof page.setViewportSize === 'function') {
+        await page.setViewportSize({ width: vp.width, height: vp.height }).catch(() => {});
+        applied = true;
+      }
+      if (typeof page.setUserAgent === 'function') {
+        await page.setUserAgent(ua).catch(() => {});
+      }
+      if (typeof page.createCDPSession === 'function') {
+        const cdp = await page.createCDPSession().catch(() => null);
+        if (cdp) {
+          try {
+            await cdp
+              .send('Emulation.setDeviceMetricsOverride', {
+                width: vp.width,
+                height: vp.height,
+                deviceScaleFactor: vp.deviceScaleFactor,
+                mobile: vp.isMobile,
+                screenWidth: vp.width,
+                screenHeight: vp.height,
+              })
+              .catch(() => {});
+            await cdp
+              .send('Emulation.setTouchEmulationEnabled', {
+                enabled: vp.hasTouch,
+                maxTouchPoints: vp.hasTouch ? 5 : 0,
+              })
+              .catch(() => {});
+            await cdp
+              .send('Emulation.setUserAgentOverride', {
+                userAgent: ua,
+                platform: vp.isMobile ? 'Linux armv8l' : 'Linux x86_64',
+              })
+              .catch(() => {});
+            const win = await cdp.send('Browser.getWindowForTarget').catch(() => null);
+            if (win && typeof win.windowId === 'number') {
+              await cdp
+                .send('Browser.setWindowBounds', {
+                  windowId: win.windowId,
+                  bounds: {
+                    left: 0,
+                    top: 0,
+                    width: vp.width,
+                    height: vp.height,
+                    windowState: 'normal',
+                  },
+                })
+                .catch(() => {});
+            }
+            applied = true;
+          } finally {
+            await cdp.detach().catch(() => {});
+          }
+        }
+      }
+    } catch {}
+    return applied;
   }
 
   public setOnScreenshot(cb: (buffer: Buffer, meta?: ScreenshotMeta) => Promise<void> | void) {
@@ -335,6 +569,10 @@ export class BrowserManager {
           '--proxy-bypass-list="<-loopback>;127.0.0.1;localhost;*.e2b.app;*.e2b.dev"';
       }
 
+      if (this.viewportConfig.mode === 'mobile') {
+        await resizeSandboxX11Display(desktop, this.viewportConfig.width, this.viewportConfig.height).catch(() => false);
+      }
+      const launchUa = this.viewportConfig.isMobile ? MOBILE_USER_AGENT : DESKTOP_USER_AGENT;
       const launchChromeCmd = `
 rm -f /home/user/.config/chrome-profile/Singleton* 2>/dev/null || true
 DISPLAY_TO_USE=\${DISPLAY:-:99}
@@ -354,8 +592,9 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
   --webrtc-ip-handling-policy=disable_non_proxied_udp \\
   --enforce-webrtc-ip-permission-check \\
   --force-webrtc-ip-handling-policy \\
-  --window-size=1920,1080 \\
-  --user-agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36" \\
+  --window-position=0,0 \\
+  --window-size=${this.viewportConfig.width},${this.viewportConfig.height} \\
+  --user-agent="${launchUa}" \\
   --user-data-dir=/home/user/.config/chrome-profile \\
   --remote-debugging-port=9222 \\
   --remote-allow-origins="*" \\
@@ -477,7 +716,13 @@ server()
     return await Promise.race([
       puppeteer.connect({
         browserWSEndpoint: wsDebuggerUrl,
-        defaultViewport: { width: 1920, height: 1080 },
+        defaultViewport: {
+          width: this.viewportConfig.width,
+          height: this.viewportConfig.height,
+          deviceScaleFactor: this.viewportConfig.deviceScaleFactor,
+          isMobile: this.viewportConfig.isMobile,
+          hasTouch: this.viewportConfig.hasTouch,
+        },
         protocolTimeout: 20000,
       }),
       new Promise<never>((_, reject) =>
@@ -683,7 +928,16 @@ server()
       existingPages = (await this.browser.pages()).filter((p: any) => !p.isClosed());
     } else if (typeof this.browser.contexts === 'function') {
       const contexts = this.browser.contexts();
-      this.context = contexts.length > 0 ? contexts[0] : await this.browser.newContext({ viewport: { width: 1920, height: 1080 } });
+      this.context =
+        contexts.length > 0
+          ? contexts[0]
+          : await this.browser.newContext({
+              viewport: { width: this.viewportConfig.width, height: this.viewportConfig.height },
+              isMobile: this.viewportConfig.isMobile,
+              hasTouch: this.viewportConfig.hasTouch,
+              deviceScaleFactor: this.viewportConfig.deviceScaleFactor,
+              userAgent: this.viewportConfig.isMobile ? MOBILE_USER_AGENT : DESKTOP_USER_AGENT,
+            });
       existingPages = this.context.pages().filter((p: any) => !p.isClosed());
     }
 
@@ -717,11 +971,7 @@ server()
         }, 6000)
       ),
     ]);
-    if (typeof this.page.setViewport === 'function') {
-      await this.page.setViewport({ width: 1920, height: 1080 }).catch(() => {});
-    } else if (typeof this.page.setViewportSize === 'function') {
-      await this.page.setViewportSize({ width: 1920, height: 1080 }).catch(() => {});
-    }
+    await this.applyViewportToActivePage(this.page);
     await this.injectStealthScripts(this.page);
     return this.page;
   }
