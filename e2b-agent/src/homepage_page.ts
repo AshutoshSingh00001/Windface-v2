@@ -635,13 +635,13 @@ export function renderWindfaceHomepageHtml(): string {
 
               <!-- Centerpiece Real Phone Mockup -->
               <div class="upi-phone-float relative z-10 flex items-center justify-center">
-  <div id="upi-phone-tilt" class="upi-phone-tilt">
-  <img
-  src="/assets/upi-phone-mockup.png?v=3"
-  alt="Windface mobile app on iPhone Safari showing ConfirmTkt UPI Payment QR for ₹346.00 with Google Pay and PhonePe buttons"
-  class="w-[215px] sm:w-[270px] md:w-[305px] lg:w-[335px] h-auto object-contain drop-shadow-[0_28px_46px_rgba(32,16,44,0.26)]"
-  />
-  </div>
+                <div id="upi-phone-tilt" class="upi-phone-tilt">
+                  <img
+                    src="/assets/aistudio/1000015835_fd11f8cc.png"
+                    alt="Windface mobile app mockup showing IRCTC train search preview, Checkout summary with ₹73.00 extra charges saved, ₹346.00 total payable, and Pay ₹346 with Google Pay button"
+                    class="w-[220px] sm:w-[255px] md:w-[280px] lg:w-[300px] h-auto object-contain drop-shadow-[0_28px_46px_rgba(32,16,44,0.26)]"
+                  />
+                </div>
               </div>
 
               <!-- Floating Mascot 3: Sky (Bottom Left) -->

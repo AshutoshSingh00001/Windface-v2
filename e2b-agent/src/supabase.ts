@@ -73,6 +73,45 @@ export function isSupabaseCircuitOpen(): boolean {
   return Date.now() < supabaseCircuitOpenUntil;
 }
 
+let cachedSupabaseHealth: { summary: string; checkedAt: number } | null = null;
+
+export async function getSupabaseHealthSummary(forceRefresh = false): Promise<string> {
+  if (!forceRefresh && cachedSupabaseHealth && Date.now() - cachedSupabaseHealth.checkedAt < 15_000) {
+    return cachedSupabaseHealth.summary;
+  }
+  const host = (() => {
+    try {
+      return new URL(SUPABASE_URL).hostname;
+    } catch {
+      return SUPABASE_URL;
+    }
+  })();
+  let summary = '';
+  try {
+    const { error } = await Promise.race([
+      supabase.from('telegram_users').select('chat_id').limit(1),
+      new Promise<{ error: any }>((resolve) =>
+        setTimeout(() => resolve({ error: { message: 'timeout' } }), 3500)
+      ),
+    ]);
+    if (!error) {
+      summary = `CONNECTED (${host})`;
+    } else {
+      const code = String(error?.code || '');
+      const msg = String(error?.message || error || '');
+      if (code === 'PGRST205' || msg.includes('Could not find the table')) {
+        summary = `MISSING_TABLES (${host} - run supabase_migration.sql)`;
+      } else {
+        summary = `ERROR (${host}: ${(code || msg).slice(0, 80)})`;
+      }
+    }
+  } catch (err: any) {
+    summary = `ERROR (${host}: ${String(err?.message || err).slice(0, 80)})`;
+  }
+  cachedSupabaseHealth = { summary, checkedAt: Date.now() };
+  return summary;
+}
+
 function recordSupabaseError(context: string, err: any): void {
   const code = String(err?.code || '');
   const msg = String(err?.message || err?.details || JSON.stringify(err || '') || '');

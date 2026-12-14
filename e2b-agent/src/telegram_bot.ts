@@ -52,6 +52,7 @@ import {
   getPrimaryChatId,
   getSupabaseContextSnapshot,
   clearChatHistoryFromSupabase,
+  getSupabaseHealthSummary,
 } from './supabase';
 import { normalizeModelMessages } from './messages';
 import { renderWindfaceUpiPageHtml } from './upi_page';
@@ -1999,13 +2000,14 @@ if (!isTest) {
 
     const hasE2b = Boolean((process.env.E2B_API_KEY || '').trim());
     const llmSummary = getActiveLlmProviderSummary();
+    const supabaseSummary = await getSupabaseHealthSummary();
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(
       process.env.BOT_STOPPED === 'true'
-        ? `Windface Telegram Bot is STOPPED (Telegram Polling: STOPPED, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}).\n`
+        ? `Windface Telegram Bot is STOPPED (Telegram Polling: STOPPED, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
         : isPollingActive
-        ? `Windface Telegram Bot is running on port ${appPort} (Telegram Polling: ACTIVE, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}).\n`
-        : `Windface Server is listening on port ${appPort}, but TELEGRAM_BOT_TOKEN is missing from .env (E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}).\n`
+        ? `Windface Telegram Bot is running on port ${appPort} (Telegram Polling: ACTIVE, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
+        : `Windface Server is listening on port ${appPort}, but TELEGRAM_BOT_TOKEN is missing from .env (E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
     );
   };
   if (typeof (globalThis as any).__attachWindfaceHttpHandler === 'function') {

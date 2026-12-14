@@ -59,3 +59,9 @@ CREATE TABLE IF NOT EXISTS public.windface_website_logins (
 
 CREATE INDEX IF NOT EXISTS idx_windface_website_logins_updated_at
   ON public.windface_website_logins (updated_at DESC);
+
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON TABLE public.telegram_users, public.telegram_messages, public.windface_conversations, public.windface_website_logins TO anon, authenticated, service_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+NOTIFY pgrst, 'reload schema';
+
