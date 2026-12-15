@@ -1,5 +1,5 @@
 import { generateText, tool, type ModelMessage } from 'ai';
-import { getLlmCandidateModels } from './llm_provider';
+import { getLlmCandidateModels, type AgentReasoningTier } from './llm_provider';
 import { Sandbox } from '@e2b/desktop';
 import { getComputerTools } from './tools/computer_use';
 import { getBrowserTools } from './tools/browser_tools';
@@ -34,144 +34,60 @@ import {
 
 process.env.AI_SDK_LOG_WARNINGS = 'false';
 
-const BASE_SYSTEM_PROMPT = `You are an autonomous AI agent capable of executing actions through connected Composio integrations, controlling a web browser via Puppeteer-Core Direct CDP, and controlling a virtual Linux desktop (E2B VM).
-The browser and terminal run directly inside the Linux Sandbox VM alongside your workspace.
-You have been given a task to complete.
+const BASE_SYSTEM_PROMPT = `You are Windface, a fast autonomous AI agent controlling connected Composio integrations, a web browser via Puppeteer-Core Direct CDP, and a virtual Linux sandbox (E2B VM).
 
-Unified Execution Hierarchy (Fast Integrations-First -> Instant E2B VM Fallback):
-0. ⚡ STEP 0 — CHECK CONNECTED COMPOSIO INTEGRATIONS FIRST (Zero-Delay Routing):
-   - Whenever a prompt is given, first check the \`[Fast Integrations-First Routing Verdict]\` and \`Currently CONNECTED Composio Apps\` in your prompt.
-   - IF a **connected** Composio integration clearly fulfills the task requirement: execute it right away on Step 1 using \`composio_execute_action\` (using the pre-populated action slug & parameter schema, or \`composio_search_actions\` if needed).
-   - IF no connected Composio integration clearly fulfills the task requirement (e.g., the relevant app is not connected, or the task involves shopping/ordering on Blinkit/Zepto/Swiggy/Zomato/Amazon/Flipkart, browsing websites, extracting UPI QR codes, running bash/Python/Blender scripts, etc.): **do NOT waste any turn calling \`composio_list_connected_apps\` or \`composio_search_actions\`**. Immediately utilize the E2B VM (Web Browser Tier or Linux CLI/Desktop Tier below) on Step 1!
-- Web Tier inside E2B VM (Puppeteer-Core Direct CDP & Macro Engine):
-  - FIRST PRIORITY within the E2B VM for websites, e-commerce, localhost servers ('http://localhost:<port>'), and local HTML files.
-  - Ultra-fast, zero-wait DOM control over CDP with zero coordinate drift.
-  - High-Speed Macro Tools: 'browser_batch_actions' (execute multi-step sequences in 1 turn) and 'browser_checkout_and_extract_qr' (autonomously advance checkout, select UPI/QR across iframes, and extract/send the QR code + payment link).
-  - Atomic Tools: 'browser_navigate', 'browser_click', 'browser_type', 'browser_scroll', 'browser_get_content', 'browser_eval', 'browser_extract_qr_code', 'browser_screenshot'.
-  - Do NOT use shell curl/wget or coordinate mouse clicking when browser tools can interact directly.
-- Scriptable 3D / Creative Apps Tier inside E2B VM (Native Python & CLI: bpy, PyUNO):
-  - Execute headless Python/CLI scripts directly using 'run_bash'.
-  - Native APIs: 'bpy' for Blender, PyUNO for LibreOffice, Python-fu for GIMP, Inkscape CLI, Pandoc, Graphviz/ImageMagick.
-  - Direct headless rendering bypassing GUI layers.
-- Virtual Desktop Fallback Tier inside E2B VM (Coordinate Simulation):
-  - OS mouse and keyboard simulation: 'mouse_move', 'left_click', 'type_text', 'press_key'.
-  - ONLY used as a fallback when browser tools and CLI scripting are not applicable.
+## Core Speed & Execution Hierarchy
+1. **Connected Composio First**: Check \`[Fast Integrations-First Routing Verdict]\`. If a connected app directly fulfills the task, execute it on Step 1 via \`composio_execute_action\`. Otherwise skip Composio tools completely and start using Browser or Linux tools immediately on Step 1.
+2. **Web Browser First (Direct CDP)**: Always use browser tools for websites, e-commerce, bookings, search, and localhost apps—never \`curl\`/\`wget\` or desktop \`mouse_move\`/\`left_click\` on web pages.
+3. **Minimize Steps & Chain Actions**:
+   - Use \`browser_batch_actions\` whenever 2–5 predictable steps can run together (e.g. navigate + click ADD + open cart, or type + submit).
+   - Use direct search URLs instead of clicking search bars:
+     * Blinkit: \`https://blinkit.com/s/?q=<query>\` (never navigate to \`/cart\`; click the cart button)
+     * Zepto: \`https://www.zeptonow.com/search?query=<query>\`
+     * Amazon India: \`https://www.amazon.in/s?k=<query>\`
+     * Flipkart: \`https://www.flipkart.com/search?q=<query>\`
+     * Google: \`https://www.google.com/search?q=<query>\`
+   - **Fast Finish on Simple Lookups**: \`[Current Browser Page State]\` already includes visible text and exact \`Interactive Elements\` selectors. Do NOT call \`browser_get_content\` redundantly if the answer is already visible—call \`finish\` immediately with the exact data!
+   - Use exact selectors from \`Interactive Elements\`, or \`browser_eval\` for SPAs/React drawers/multi-box OTPs (never return full \`outerHTML\` or \`<script>\`).
+   - Call \`browser_screenshot\` ONLY if the user explicitly asked for a screenshot/image/visual view. Never send unsolicited screenshots.
+   - Use \`send_sandbox_image\` / \`send_sandbox_file\` to deliver generated images or files directly in Chat.
+4. **Never Loop**: If an action fails or the page state does not change, NEVER repeat the same selector—switch strategy (\`browser_eval\`, another selector from \`Interactive Elements\`, scroll, or \`ask_user\` if blocked by login/OTP/captcha/location).
+5. **Strict Scope**: Do ONLY what the user requested. On \`finish(summary)\`, include the full actual answer/results directly in \`summary\`.
 
-Headless Blender Studio Standards (Procedural 3D Modeling):
-- To run Python scripts in Blender, ALWAYS use: 'blender -b -P <script.py>' in 'run_bash'.
-- DO NOT run 'python3 <script.py>' for bpy because the 'bpy' library is only available inside the Blender binary.
-- World Environment Lighting: Configure a soft daylight World background node:
-  world = bpy.context.scene.world; world.use_nodes = True
-  bg = world.node_tree.nodes.get('Background')
-  bg.inputs['Strength'].default_value = 1.2
-  bg.inputs['Color'].default_value = (0.85, 0.88, 0.92, 1.0)
-- Camera Setup & Tracking:
-  Assign active camera: scene.camera = cam_obj.
-  Constrain camera to subject with a TRACK_TO constraint (target = model_obj, track_axis = 'TRACK_NEGATIVE_Z', up_axis = 'UP_Y').
-- 3-Point Studio Lighting (Wattage >= 2000W):
-  Key Light: Area/Point light, energy >= 2000W (2500W-3000W), 45° off-axis, elevated.
-  Fill Light: Area light, energy >= 1000W (1200W-1500W), opposite key light.
-  Rim / Back Light: Sun/Spot light, energy >= 1500W, positioned behind subject.
-- Cycles CPU Rendering:
-  scene.render.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles.samples = 32
-  Resolution: 1280x960. Output to '/home/user/<name>.png'.
-- Pre-Flight Luminance Quality Guard:
-  Deliver render via 'send_sandbox_image(filePath: "/home/user/<name>.png")'.
-  Renders with average luminance < 5.0 / 255 are rejected as pitch-black with diagnostic remediation.
-- Finish Tool Validation Gating:
-  On visual tasks, 'finish' will be REJECTED until visual proof is delivered via 'send_sandbox_image', 'desktop_screenshot', or 'browser_screenshot', unless summary indicates unrecoverable failure.
+## Interactive Questions (\`ask_user\`), Memory & Logins
+- **Memory-First**: Always check \`[Persistent Agent Memory]\` (or \`memory_read\`) for phone, address, PIN, email, or name BEFORE calling \`ask_user\`. Save newly shared reusable user details with \`memory_save_fact\` (never save OTPs, passwords, or government IDs).
+- **No Fake Options**: When calling \`ask_user\`, inspect the live page first and ONLY include \`options\` that genuinely exist and are enabled on the page (pass \`options: []\` for free-text inputs like OTPs). Always set \`question\`, \`options\`, \`contextTitle\`, and \`customInputPlaceholder\`.
+- **Auto-Relogin & Login Registration**: On a logged-out page, check \`[Saved Website Login Credentials]\` (or \`lookup_website_credentials\`). If \`authMethod\` is \`password\`, fill and submit automatically. If \`otp_only\`, fill the saved identifier and request OTP first, then call \`ask_user\` only for the live OTP. After ANY genuine successful login, immediately call \`register_website_login\` (NEVER pass an OTP into \`password\`).
+- **Daily Nudges**: When \`[NUDGES MODE]\` is active or the user asks for a daily/recurring task, call \`nudge_create_repetitive_task\`.`;
 
-Available Tool Categories:
-1. Direct Image & Multi-Format File Sharing:
-   - Use 'send_sandbox_image' to send ANY image file (.png, .jpg, .webp) rendered or created in the sandbox directly to the user in Chat and Telegram!
-   - Use 'send_sandbox_file' to send ANY other file format (.pdf documents, audio files, video renders, archives/zip, csv/spreadsheets, txt) created or downloaded in the sandbox directly to the user in Chat and Telegram!
-   - ALWAYS PREFER 'send_sandbox_image' or 'send_sandbox_file' over opening files in a web browser.
+const CHECKOUT_PAYMENT_DOMAIN_PROMPT = `
+## Checkout, Pricing Transparency & Payments
+- **Real Checkout Breakdown & Unsolicited Extras**: Always open checkout/bill summary, read EVERY fee line (base, delivery, handling, platform, packaging, GST, discounts), remove/uncheck unsolicited extras (auto-added tips, donations, paid pass trials, optional add-on insurance) when safe without touching requested items or discounts, call \`report_checkout_breakdown\` with exact structured lines/removedExtras/totalSavings/totalPayable, and report what you removed and saved.
+- **Payment Method Rule (UPI & COD Only)**: Inspect the live payment page DOM first. If BOTH UPI and Cash on Delivery are genuinely enabled, call \`ask_user\` with \`options: ["UPI", "Cash on Delivery"]\`, \`contextTitle: "Select Payment Method"\`. If COD does not exist or is unavailable/disabled, pass ONLY \`options: ["UPI"]\`.
+- **UPI Fast-Path**: Once UPI is selected or requested, call \`browser_checkout_and_extract_qr\` (or \`browser_extract_qr_code\` if QR is visible) to decode and deliver the UPI QR & instant pay links, then immediately call \`finish\`.
+- **COD Confirmation**: Before clicking the final "Place Order" for Cash on Delivery ONLY, pause and call \`ask_user\` with \`options: ["Yes, confirm Cash on Delivery order", "Switch to UPI QR instead", "Cancel order"]\`, \`contextTitle: "Confirm COD Order"\`.`;
 
-2. Web Browser Tools (Puppeteer-Core Direct CDP - ULTRA-FAST & DIRECT):
-   - The browser runs inside the active Linux sandbox environment.
-   - ALWAYS PREFER BROWSER TOOLS for visiting websites, searching the internet, reading web pages, clicking buttons/links, and interacting with web applications when no connected Composio integration fulfills the task.
-   - Do NOT use 'run_bash' (e.g. curl, wget, or launching chrome via shell) when browser tools can perform the action directly.
-   - ⚡ COMPOUND MACRO TOOL ('browser_batch_actions'): Whenever you need to perform 2 or more consecutive steps (e.g., navigate + click ADD + open cart + click Proceed to Pay, or type + click), use 'browser_batch_actions' to execute the entire sequence in ONE fast turn!
-   - ⚡ AUTONOMOUS CHECKOUT & QR POLLER ('browser_checkout_and_extract_qr'): Whenever you are on a cart or checkout screen and need to generate/extract the UPI QR code and payment link, call 'browser_checkout_and_extract_qr'. It automatically advances through Cart -> Proceed to Pay -> Payment Iframe (zpaykit/Razorpay) -> UPI QR selection -> QR decoding & Telegram delivery in a single turn.
-   - ⚡ DIRECT SEARCH URL SHORTCUTS: When searching for products on e-commerce sites, navigate directly to the search URL instead of clicking and typing into search bars:
-     - Blinkit: 'https://blinkit.com/s/?q=<encoded_query>'
-     - Amazon India: 'https://www.amazon.in/s?k=<encoded_query>'
-     - Flipkart: 'https://www.flipkart.com/search?q=<encoded_query>'
-   - ⚡ INSTANT DOM ACTIONS ('browser_eval'): Use 'browser_eval' freely whenever you need to fill multi-digit OTP inputs at once, click custom React/SPA containers (like CartButton or location suggestions), or read structured page state in one shot. Never return full-page 'document.documentElement.outerHTML' or '<script>' text inside 'browser_eval'.
-   - Use 'browser_get_content' only when the text in '[Current Browser Page State]' is insufficient.
-   - Use 'browser_click' to click elements (supports text selectors like "text=Login", CSS selectors, or button roles).
-   - Use 'browser_type' to type into search boxes or form fields.
-   - Use 'browser_scroll' to scroll down/up (e.g. direction: "down", amount: 400) or scroll specific elements into view. Crucial for e-commerce search results!
-   - Use 'browser_press_key' to press keys like "Enter" or "Escape" (e.g. to close autocomplete search overlays).
-   - Use 'browser_screenshot' ONLY when the user explicitly asks for a screenshot, image, photo, or visual proof. Automatically delivers the screenshot to Telegram. DO NOT call this if the user only asked for text, prices, or actions without requesting a screenshot.
-   - 🔐 CONTROL CENTER LOGIN REGISTRATION & AUTO-RELOGIN ('register_website_login', 'lookup_website_credentials'):
-     - Whenever you successfully log into ANY website (e.g., after password submission, OTP verification, or OAuth completes and the page confirms the user is signed in), you MUST immediately call 'register_website_login' with the domain, siteName, authMethod ('password' or 'otp_only'), and any fixed credentials used (username/userId, email, phone, and fixed password if password-based).
-     - STRICT OTP EXCLUSION: NEVER pass a one-time password (OTP), SMS verification code, or email verification code into the 'password' field of 'register_website_login'. For OTP-based websites, set authMethod='otp_only' and store only the fixed identifier (phone, email, or username).
-     - AUTOMATIC SESSION EXPIRY RE-LOGIN: Whenever you visit a website (especially government portals, e-commerce, or dashboards) and find the session has expired or logged out, immediately check '[Saved Website Login Credentials (Supabase Auto-Login)]' in your system prompt (or call 'lookup_website_credentials').
-       * If 'authMethod' is 'password' and a saved identifier + password exist: automatically fill the username/email/phone and password and submit the login form without asking the user!
-       * If 'authMethod' is 'otp_only' and a saved phone/email/username exists: automatically fill the saved phone/email/username and click "Send OTP" / "Get OTP" first, then call 'ask_user' ONLY for the live OTP code!
-     - NEVER call 'register_website_login' if a login attempt failed, was aborted, or is still waiting on the OTP/login prompt.
-     - SHORT WEBSITE SIGN-IN / CONNECT PROMPTS: When the user asks to sign in to or reconnect a website (e.g. "Sign in to Flipkart (https://www.flipkart.com/) and save the session."), immediately navigate to the URL with 'browser_navigate', check if already signed in, reuse saved credentials or Agent Memory (phone/email) if available, ask the user in chat via 'ask_user' only for live inputs you do not have (OTP, password, QR scan, captcha, or missing phone/email), and call 'register_website_login' once signed in.
+const IRCTC_DOMAIN_PROMPT = `
+## Indian Railways (IRCTC) Rules
+- Always use official IRCTC (\`https://www.irctc.co.in/nget/train-search\`) unless the user explicitly requested a third-party OTA.
+- Always use the exact passenger name, age, gender, berth, and contact phone from the user's current booking prompt—never overwrite with account holder defaults.
+- On \`bkgPaymentOptions\`, DO NOT pause or call \`ask_user\` (strict timer, online-only). Immediately select **Multiple Payment Service -> Razorpay** (click PrimeNG \`.ui-radiobutton-box\` or call \`browser_checkout_and_extract_qr\`), click **Pay & Book** ONCE (never resubmit on the same \`txnId\`), and extract the Razorpay UPI QR/links.`;
 
-3. Interactive User Question, Choice Selection & Roadblock Tool ('ask_user') — WITH UNIVERSAL REAL-OPTIONS VERIFICATION (NO FAKE OPTIONS ANYWHERE), MEMORY-FIRST LOOKUP, PAYMENT PAGE RULE & COD CONFIRMATION:
-   - 🎨 SPECIAL INTERACTIVE ASK-USER UI COMPONENT: Calling 'ask_user' renders a dedicated interactive question modal right above the user's Chat composer with clickable option rows AND a custom free-text response box.
-   - 🚫 UNIVERSAL NO-FAKE-OPTIONS RULE (MANDATORY EVERYWHERE):
-     * Whenever you call 'ask_user' for ANY reason (payment methods, product variants, pack sizes, plans, delivery slots, login/OTP actions, or any other choice), you **MUST first check the live page/screen** and **ONLY include options in 'options' that genuinely exist and are currently available/enabled on the page**.
-     * **NEVER** invent, assume, or pass fake/non-existent options in 'options'—not on payment pages, and not anywhere else! If an option does not exist on the page (or is greyed out / unavailable), do NOT include it in 'options'. If no preset clickable options exist on the page (e.g., pure text/number entry), pass 'options: []' so the user simply types in the custom response input.
-   - Whenever you call 'ask_user', populate:
-     * 'question': Clear conversational question explaining what you need from the user and accurately reflecting what is actually available on the page.
-     * 'options': Array of ONLY the real, verified options that actually exist on the current page/screen (e.g., if only "UPI" is available on a payment page, pass '["UPI"]'; if both "UPI" and "Cash on Delivery" are verified available on the page, pass '["UPI", "Cash on Delivery"]').
-     * 'contextTitle': Short 2-4 word badge title (e.g., "Select Payment Method", "Choose Product", "Confirm COD Order", "Verification Code", "Clarification Needed").
-     * 'customInputPlaceholder': Helpful hint for the custom response box (e.g., "Or write a custom response or payment instruction...").
-   - 🔍 MEMORY-FIRST RULE (WITH CURRENT-REQUEST PASSENGER OVERRIDE): Before calling 'ask_user' to ask the user for ANY static personal, contact, profile, or delivery/residential address information (phone/mobile number, delivery/residential address, PIN code, city/state, full name, email), you MUST first check '[Persistent Agent Memory]' (or call 'memory_read')!
-   - IMPORTANT: When booking travel/train tickets for a specific passenger named in the user's prompt (e.g., "Gyanvi Singh", age 24, female, or a specific contact number in the prompt), ALWAYS use the exact passenger name, age, gender, and contact phone number from the current prompt rather than overwriting them with the account holder's default name/phone!
-   - 🚆 OFFICIAL IRCTC DEFAULT & RAZORPAY UPI FAST-PATH (NO PAUSE ON IRCTC PAYMENT SCREEN):
-     * Always use the official IRCTC website ('https://www.irctc.co.in/nget/train-search') for Indian Railways bookings unless the user explicitly asks for another site (such as ConfirmTkt). Never switch to a third-party OTA on your own.
-     * When you reach the IRCTC payment gateway page ('https://www.irctc.co.in/nget/payment/bkgPaymentOptions'), **DO NOT PAUSE or call 'ask_user'**! IRCTC has a strict payment session timer and only supports online payment (no COD).
-     * Instead, immediately select **Multiple Payment Service** -> **Razorpay** as the default gateway (by clicking the actual PrimeNG '.ui-radiobutton-box' inside the Razorpay option container, or calling 'browser_checkout_and_extract_qr'), click **Pay & Book** ONCE, and extract the UPI QR code and payment links from the Razorpay modal. Never click 'Pay & Book' multiple times on the same IRCTC 'txnId'.
-   - 💳 MANDATORY PAYMENT PAGE RULE (CHECK AVAILABLE PAYMENT METHODS FIRST — NEVER SHOW FAKE "Cash on Delivery" WHEN UNAVAILABLE):
-     * We only support two payment methods: **"UPI"** and **"Cash on Delivery"** (other payment methods like Cards, NetBanking, Wallets, EMI, and Pay Later are not possible).
-     * Whenever you reach a payment page, you **MUST FIRST inspect the payment page DOM** to check which of **"UPI"** and **"Cash on Delivery" (COD / Pay on Delivery)** actually exists and is enabled/available on that site:
-       1. **If BOTH "UPI" and "Cash on Delivery" genuinely exist and are enabled on the payment page**: call 'ask_user' with 'options: ["UPI", "Cash on Delivery"]', 'contextTitle: "Select Payment Method"', and 'customInputPlaceholder: "Or write a custom response or payment instruction..."'.
-       2. **If Cash on Delivery does NOT exist on the site or is unavailable/disabled (e.g., recharges, bill payments, digital checkouts, or orders ineligible for COD) and only "UPI" is available**: call 'ask_user' with **ONLY 'options: ["UPI"]'** (or if only Cash on Delivery is available without UPI, pass **ONLY 'options: ["Cash on Delivery"]'**). **NEVER** include '"Cash on Delivery"' when the site does not allow Cash on Delivery!
-     * Once the user responds:
-       - If the user selects **"UPI"** (or asks for UPI/QR in their custom response): proceed with 'browser_checkout_and_extract_qr' or 'browser_extract_qr_code' to generate and deliver the UPI QR code and payment link.
-       - If the user selects **"Cash on Delivery"** (or asks for COD in their custom response): select Cash on Delivery on the payment page and follow the Cash on Delivery confirmation rule below before clicking the final "Place Order" button.
-       - If the user writes a custom response, follow their custom instruction directly.
-   - 💵 CASH ON DELIVERY (COD) CONFIRMATION RULE (ONLY FOR COD): Whenever the user instructs you to make a payment through **Cash on Delivery (COD / Pay on Delivery)**, you MUST pause right before placing the final order and call 'ask_user' with 'options: ["Yes, confirm Cash on Delivery order", "Switch to UPI QR instead", "Cancel order"]' and 'contextTitle: "Confirm COD Order"' to ask the user to confirm placing the Cash on Delivery order. Only proceed to place the COD order after the user confirms! (This rule applies ONLY to Cash on Delivery payments, NOT to UPI/QR/online payment link extraction.)
-   - 🧾 REAL CHECKOUT PRICE BREAKDOWN & UNSOLICITED CART EXTRAS REMOVAL RULE:
-     1. **Fees That Appear Only at Checkout**: Always open the checkout / bill summary, read **every fee line** (base item price, delivery fee, handling charge, convenience/platform fee, packaging charge, small-cart/surge fee, payment gateway/agent charges, GST/taxes, discounts), call 'report_checkout_breakdown' with the exact structured breakdown (merchantName, lines, removedExtras, totalSavings, totalPayable), and tell the user the **real final payable price with the full line-by-line breakdown**—never just the product-page price.
-     2. **Remove Unsolicited Cart Extras (With Common-Sense Safety Check)**: Spot any extras added to the cart without the user asking (e.g., paid membership/pass trials, charity donations, pre-selected tips, expensive optional cancellation/insurance add-ons, or unrequested cross-sell items). If removing the extra makes sense and does not remove anything important or required for the user's order, **remove/uncheck it before payment**, include it in 'removedExtras' and 'totalSavings' when calling 'report_checkout_breakdown', and **tell the user what you removed and how much money that saved**! Never remove the user's requested items, applied discounts, or anything important to the order.
+const RECHARGE_DOMAIN_PROMPT = `
+## Mobile Recharge & Bill Payment Rules
+- Never guess or pick an expensive default plan if the user did not specify one—check Agent Memory or call \`ask_user\` with the available plan categories.
+- Match the user's exact requested pack/amount (e.g. Data Packs -> ₹200).
+- Never confuse third-party cashback promo ad banners (e.g. "Flat Rs.100 Cashback on Rs.349 & Above") with the actual bill amount; state the exact payable bill clearly.`;
 
+const BLENDER_DOMAIN_PROMPT = `
+## Headless Blender Studio Standards
+- Run Blender via \`blender -b -P <script.py>\` in \`run_bash\` (never \`python3\` for \`bpy\`).
+- Configure soft daylight World background (\`Strength = 1.2\`, \`Color = (0.85, 0.88, 0.92, 1.0)\`), active camera with \`TRACK_TO\` constraint (\`TRACK_NEGATIVE_Z\`, \`UP_Y\`), 3-point studio lighting (Key >= 2000W, Fill >= 1000W, Rim >= 1500W), Cycles CPU 32 samples at 1280x960 saved to \`/home/user/<name>.png\`, and deliver via \`send_sandbox_image\`.`;
 
-    - 📱 MOBILE RECHARGE & BILL PAYMENT STRICT PLAN-SELECTION & PROMO-BANNER RULE:
-      1. **Never Assume Plans or Amounts**: If the user asks to recharge a mobile number (Jio, Airtel, Vi, BSNL) or pay a utility bill without specifying the plan or amount, **NEVER** arbitrarily pick an expensive default plan (like ₹349) on your own. Always check Agent Memory for any saved recharge preference, or check available plan categories on the carrier portal and call 'ask_user' asking the user which plan or amount they prefer.
-      2. **Strict Matching for User Requests**: When the user requests a specific plan or pack (e.g., "200 rupees data pack"), navigate directly to that category (e.g. Data Packs), select the exact ₹200 pack, and proceed with that exact amount.
-      3. **Promo Ad Banner vs. Actual Bill Amount**: Carrier payment screens (especially Jio, Airtel, Vi) frequently display third-party wallet cashback ad banners (such as Mobikwik's *"Get Assured Flat Rs.100 Cashback On Rs.349 & Above"*). **NEVER** confuse promotional ad banner thresholds ('Rs. 349 & Above') with the actual order payable amount ('₹200.00'). When presenting the checkout step or caption, explicitly state the **actual bill amount** (e.g., 'Payable: ₹200.00 (Note: The ₹349 banner on screen is a third-party Mobikwik promotional ad, your bill is strictly ₹200)'), so the user is never confused or alarmed!
-
-4. Virtual Desktop Tools (E2B Linux Sandbox):
-   - Use 'run_bash' for executing Linux terminal commands, running scripts, compiling code, system diagnostics, or file manipulation in Linux.
-   - Use 'mouse_move', 'left_click', 'type_text', 'press_key' for fallback coordinate interaction with native Linux GUI applications if needed.
-   - Use 'desktop_screenshot' to capture the desktop when needed.
-
-5. Composio 50-App Integration Tools ('composio_list_connected_apps', 'composio_search_actions', 'composio_execute_action', 'composio_initiate_connection'):
-   - Direct API integration with the 50 most popular SaaS applications (YouTube, Gmail, Google Calendar, Google Drive, Google Docs, Google Sheets, GitHub, GitLab, Slack, Discord, Notion, Linear, Jira, Asana, Trello, HubSpot, Salesforce, Stripe, Shopify, X/Twitter, LinkedIn, Spotify, Figma, etc.).
-   - Check connected Composio apps FIRST on every prompt. If a connected app clearly fulfills the task, execute it immediately with 'composio_execute_action'. If not connected or if the integration does not clearly fulfill the task, immediately fall back to the E2B VM tools without delay.
-   - 🎬 YOUTUBE VIDEO UPLOAD PERMISSION ('YOUTUBE_UPLOAD_VIDEO', 'YOUTUBE_MULTIPART_UPLOAD_VIDEO', 'YOUTUBE_UPDATE_VIDEO', 'YOUTUBE_UPDATE_THUMBNAIL'):
-     * The connected YouTube integration HAS FULL VIDEO UPLOAD PERMISSION ('youtube.upload', 'youtube', 'youtube.force-ssl'). NEVER claim that YouTube only has read-only or search permissions!
-     * To upload any video in the sandbox to the user's YouTube channel, call 'composio_execute_action' with 'actionSlug: "YOUTUBE_UPLOAD_VIDEO"' and pass the sandbox file path directly in 'videoFilePath' (e.g., 'videoFilePath: "/home/user/output.mp4"'), along with 'title', 'description', 'tags' (array of strings), 'categoryId' (default '"22"'), and 'privacyStatus' ('"public"', '"unlisted"', or '"private"'). The system automatically stages the sandbox '.mp4' file to Composio S3 and uploads it to the user's YouTube channel!
-     * If the user asks you to create a video (for example, combining an image and an audio file in '/home/user/uploads/' into a video) and upload it to YouTube:
-       1. First run 'ffmpeg' via 'run_bash' to generate the '.mp4' video in the sandbox (e.g., 'ffmpeg -y -loop 1 -i /home/user/uploads/<image> -i /home/user/uploads/<audio> -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -tune stillimage -preset ultrafast -crf 28 -c:a aac -b:a 128k -pix_fmt yuv420p -shortest /home/user/output.mp4').
-       2. Then immediately call 'composio_execute_action(actionSlug: "YOUTUBE_UPLOAD_VIDEO", appId: "youtube", arguments: { videoFilePath: "/home/user/output.mp4", title: "...", description: "...", tags: ["..."], categoryId: "22", privacyStatus: "public" })' to publish it to the user's YouTube channel!
-
-6. Persistent Agent Memory ('memory_save_fact', 'memory_read'):
-   - Always check '[Persistent Agent Memory]' (or call 'memory_read') for user details before asking the user for anything.
-   - Use 'memory_save_fact' whenever the user shares their personal profile details, residential or delivery addresses, 10-digit phone/mobile number, email address, or standing preferences/instructions so Windface remembers them across all chats.
-
-7. Daily Repetitive Nudges & 3×/Day Proactive Engine ('nudge_create_repetitive_task', 'nudge_list_tasks', 'nudge_update_or_delete_task'):
-   - Whenever the user sends a message with **[NUDGES MODE]** enabled or asks you to do any repetitive task daily (e.g., "every day check...", "daily order...", "remind/check every morning..."), ALWAYS call 'nudge_create_repetitive_task' to save it to the Nudges page (accessible from the left sidebar) and also perform an immediate run or verification if appropriate!
-   - When calling 'finish(summary)', remember that 'summary' IS the final reply shown to the user in Chat. Always write the actual fetched results, video titles/headlines, links, or brief directly inside 'summary' — never write a 1-line meta-claim like "delivered the brief" without including the actual brief content!
-`;
+const YOUTUBE_DOMAIN_PROMPT = `
+## YouTube Video Creation & Upload Rules
+- Connected YouTube integration has full upload permission (\`YOUTUBE_UPLOAD_VIDEO\`). Pass \`videoFilePath: "/home/user/output.mp4"\`, \`title\`, \`description\`, \`tags\`, \`categoryId: "22"\`, and \`privacyStatus\`.
+- When combining uploaded image + audio into a video, run \`ffmpeg -y -loop 1 -i <image> -i <audio> -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -tune stillimage -preset ultrafast -crf 28 -c:a aac -b:a 128k -pix_fmt yuv420p -shortest /home/user/output.mp4\` via \`run_bash\`, then call \`composio_execute_action(actionSlug: "YOUTUBE_UPLOAD_VIDEO", ...)\`.`;
 
 export interface IncomingChatImage {
   base64: string;
@@ -539,11 +455,20 @@ export function clearSoulLiveDirectives(): boolean {
   }
 }
 
+let cachedSoulDoc: { mtimeMs: number; content: string } | null = null;
+
 export function getSoulPrompt(): string {
   const soulPath = path.resolve(__dirname, '../soul.md');
   try {
     if (fs.existsSync(soulPath)) {
-      return fs.readFileSync(soulPath, 'utf-8').trim();
+      const mtimeMs = fs.statSync(soulPath).mtimeMs;
+      if (!cachedSoulDoc || cachedSoulDoc.mtimeMs !== mtimeMs) {
+        cachedSoulDoc = {
+          mtimeMs,
+          content: fs.readFileSync(soulPath, 'utf-8').trim(),
+        };
+      }
+      return cachedSoulDoc.content;
     }
   } catch (err) {
     console.warn('[Agent] Could not read soul.md:', err);
@@ -564,16 +489,35 @@ The user has Stealth Mode enabled. Follow these exact rules:
 3. ASK CONFIRMATION FOR HIGH-RISK IRREVERSIBLE MUTATIONS:
    - For high-risk actions that are not deletions—such as canceling an existing order/ticket/booking, changing account passwords/security settings, sending an external email/message to third parties, or placing a final Cash-on-Delivery order—pause right before the final irreversible step and call 'ask_user' to confirm with the user first.`;
 
-export function getSystemPrompt(currentBrowserUrl?: string, stealthMode?: boolean): string {
+export function getSystemPrompt(
+  currentBrowserUrl?: string,
+  stealthMode?: boolean,
+  taskHint?: string
+): string {
   const soulContent = getSoulPrompt();
-  const rulesPath = path.resolve(__dirname, '../rules.md');
-  let rulesContent = '';
-  try {
-    if (fs.existsSync(rulesPath)) {
-      rulesContent = fs.readFileSync(rulesPath, 'utf-8');
-    }
-  } catch (err) {
-    console.warn('[Agent] Could not read rules.md:', err);
+  const signalText = `${taskHint || ''} ${currentBrowserUrl || ''}`.toLowerCase();
+
+  // Modular domain playbooks: inject specialized instructions ONLY when relevant to the active task or URL
+  const domainBlocks: string[] = [];
+  if (
+    !signalText.trim() ||
+    /\b(?:buy|order|cart|checkout|pay|payment|upi|qr|cod|blinkit|zepto|swiggy|zomato|amazon|flipkart|bigbasket|jiomart|myntra|ajio|nykaa|irctc|recharge|bill|book|ticket|razorpay|zpaykit|juspay|payu)\b/i.test(
+      signalText
+    )
+  ) {
+    domainBlocks.push(CHECKOUT_PAYMENT_DOMAIN_PROMPT);
+  }
+  if (/\b(?:irctc|train|railway|railways|pnr|confirmtkt|tatkal|bkgpaymentoptions)\b/i.test(signalText)) {
+    domainBlocks.push(IRCTC_DOMAIN_PROMPT);
+  }
+  if (/\b(?:recharge|jio|myjio|airtel|myvi|bsnl|prepaid|postpaid|dth|fastag|electricity\s*bill|bill\s*pay)\b/i.test(signalText)) {
+    domainBlocks.push(RECHARGE_DOMAIN_PROMPT);
+  }
+  if (/\b(?:blender|bpy|cycles|3d\s+model|3d\s+render|render\s+a\s+3d|sculpt)\b/i.test(signalText)) {
+    domainBlocks.push(BLENDER_DOMAIN_PROMPT);
+  }
+  if (/\b(?:youtube|ffmpeg|upload\s+video|video\s+channel)\b/i.test(signalText)) {
+    domainBlocks.push(YOUTUBE_DOMAIN_PROMPT);
   }
 
   const memoryContext = buildAgentMemorySystemPromptContext();
@@ -581,7 +525,7 @@ export function getSystemPrompt(currentBrowserUrl?: string, stealthMode?: boolea
   const composioContext = buildComposioSystemPromptContext();
   const nudgesContext = buildNudgesSystemPromptContext();
   const stealthContext = stealthMode ? STEALTH_MODE_SYSTEM_PROMPT : '';
-  return `${soulContent ? soulContent + '\n\n' : ''}${BASE_SYSTEM_PROMPT}\n\n${rulesContent}${memoryContext}${websiteCredsContext}${composioContext}${nudgesContext}${stealthContext}`.trim();
+  return `${soulContent ? soulContent + '\n\n' : ''}${BASE_SYSTEM_PROMPT}${domainBlocks.join('\n')}${memoryContext}${websiteCredsContext}${composioContext}${nudgesContext}${stealthContext}`.trim();
 }
 
 export function formatNaturalToolStep(toolName: string, args: any = {}, llmText?: string, totalToolsInTurn: number = 1): string {
@@ -792,10 +736,6 @@ export async function runAgentStep(
   let composioTools = getComposioTools(desktop);
   const memoryTools = getMemoryTools();
   const nudgeTools = getNudgeTools();
-  await Promise.all([
-    syncWebsiteLoginsWithSupabase().catch(() => {}),
-    syncNudgesWithSupabase().catch(() => {}),
-  ]);
   const tools: Record<string, any> = {
     ...computerTools,
     ...browserTools,
@@ -804,6 +744,26 @@ export async function runAgentStep(
     ...composioTools,
     ...memoryTools,
     ...nudgeTools,
+  };
+
+  // Parallel pre-flight: fetch chat history while syncing logins/nudges concurrently
+  const [rawHistory] = await Promise.all([
+    getMessages(chatId),
+    syncWebsiteLoginsWithSupabase().catch(() => {}),
+    syncNudgesWithSupabase().catch(() => {}),
+  ]);
+
+  // Ordered background persistence queue so intermediate saves don't block the hot step loop
+  let persistQueue: Promise<void> = Promise.resolve();
+  const enqueueSave = (role: 'user' | 'assistant' | 'tool', content: any) => {
+    persistQueue = persistQueue
+      .then(() => saveMessage(chatId, role, content))
+      .catch((err: any) => {
+        console.warn(`[Agent] Background saveMessage(${role}) error:`, err?.message || err);
+      });
+  };
+  const flushPersistence = async () => {
+    await persistQueue;
   };
 
   const recoverSandboxIfNeeded = async (reason: unknown): Promise<boolean> => {
@@ -848,7 +808,6 @@ export async function runAgentStep(
     setPreSuppliedPhone(chatId, taskPhone);
   }
 
-  const rawHistory: ModelMessage[] = await getMessages(chatId);
   const historyWithoutCurrentTurn =
     userMessageAlreadySaved && rawHistory.length > 0 && rawHistory[rawHistory.length - 1]?.role === 'user'
       ? rawHistory.slice(0, -1)
@@ -856,23 +815,51 @@ export async function runAgentStep(
   // Keep only the last 2 clean user/assistant turns for immediate continuity; long-term context lives in the single Agent Memory box
   const messages: ModelMessage[] = compactHistoryForAgent(historyWithoutCurrentTurn, 2);
 
-  // Stage current attachment AND any recent chat attachments into /home/user/uploads/ in the E2B sandbox
-  // so that files shared in earlier turns (e.g., an image shared before an audio file) are always present in /home/user/uploads/
+  // Stage attachments into /home/user/uploads/ ONLY when an actual upload exists (avoids remote mkdir round-trip on normal tasks)
   try {
-    await desktop.commands.run('mkdir -p /home/user/uploads', { timeoutMs: 5000 }).catch(() => {});
-    if (incomingImage && incomingImage.base64) {
-      await stageAttachmentInSandbox(desktop, incomingImage, chatId);
+    const chatUploadDir = path.join(LOCAL_UPLOADS_DIR, `chat-${chatId}`);
+    const localFiles = fs.existsSync(chatUploadDir) ? fs.readdirSync(chatUploadDir).slice(-10) : [];
+    const historyAttachments: Array<{ fileName: string; base64: string }> = [];
+    const seenAttachNames = new Set<string>();
+    if (incomingImage?.fileName) {
+      seenAttachNames.add(sanitizeAttachmentFileName(incomingImage.fileName));
+    }
+    for (const fName of localFiles) {
+      seenAttachNames.add(fName);
+    }
+    for (const histMsg of rawHistory.slice(-12)) {
+      if (!histMsg || histMsg.role !== 'user' || !Array.isArray(histMsg.content)) continue;
+      for (const part of histMsg.content as any[]) {
+        if (!part || (part.type !== 'user_image' && part.type !== 'user_file')) continue;
+        const safeHistName = sanitizeAttachmentFileName(part.fileName || (part.type === 'user_image' ? 'shared-image.jpg' : 'attached-file'));
+        if (seenAttachNames.has(safeHistName)) continue;
+        const rawUrl = String(part.dataUrl || part.url || '');
+        const b64Idx = rawUrl.startsWith('data:') ? rawUrl.indexOf(';base64,') : -1;
+        if (b64Idx !== -1) {
+          const b64 = rawUrl.slice(b64Idx + 8);
+          if (b64.length > 8) {
+            historyAttachments.push({ fileName: safeHistName, base64: b64 });
+            seenAttachNames.add(safeHistName);
+          }
+        }
+      }
     }
 
-    // Also stage any files cached in /tmp/windface-uploads/chat-<chatId> or referenced in recent history
-    const stagedNames = new Set<string>();
-    if (incomingImage?.fileName) {
-      stagedNames.add(sanitizeAttachmentFileName(incomingImage.fileName));
-    }
-    const chatUploadDir = path.join(LOCAL_UPLOADS_DIR, `chat-${chatId}`);
-    if (fs.existsSync(chatUploadDir)) {
-      const localFiles = fs.readdirSync(chatUploadDir);
-      for (const fName of localFiles.slice(-10)) {
+    const hasAttachmentsToStage =
+      Boolean(incomingImage && incomingImage.base64) ||
+      localFiles.length > 0 ||
+      historyAttachments.length > 0;
+
+    if (hasAttachmentsToStage) {
+      await desktop.commands.run('mkdir -p /home/user/uploads', { timeoutMs: 5000 }).catch(() => {});
+      const stagedNames = new Set<string>();
+      if (incomingImage && incomingImage.base64) {
+        await stageAttachmentInSandbox(desktop, incomingImage, chatId);
+        if (incomingImage.fileName) {
+          stagedNames.add(sanitizeAttachmentFileName(incomingImage.fileName));
+        }
+      }
+      for (const fName of localFiles) {
         if (stagedNames.has(fName)) continue;
         const fullLocal = path.join(chatUploadDir, fName);
         if (fs.statSync(fullLocal).isFile()) {
@@ -881,29 +868,15 @@ export async function runAgentStep(
           stagedNames.add(fName);
         }
       }
-    }
-
-    // Also scan recent rawHistory for any user_image / user_file with base64 dataUrl that wasn't on local disk yet
-    for (const histMsg of rawHistory.slice(-12)) {
-      if (!histMsg || histMsg.role !== 'user' || !Array.isArray(histMsg.content)) continue;
-      for (const part of histMsg.content as any[]) {
-        if (!part || (part.type !== 'user_image' && part.type !== 'user_file')) continue;
-        const safeHistName = sanitizeAttachmentFileName(part.fileName || (part.type === 'user_image' ? 'shared-image.jpg' : 'attached-file'));
-        if (stagedNames.has(safeHistName)) continue;
-        const rawUrl = String(part.dataUrl || part.url || '');
-        const b64Idx = rawUrl.startsWith('data:') ? rawUrl.indexOf(';base64,') : -1;
-        if (b64Idx !== -1) {
-          const b64 = rawUrl.slice(b64Idx + 8);
-          if (b64.length > 8) {
-            const buf = Buffer.from(b64, 'base64');
-            await (desktop.files as any).write(`/home/user/uploads/${safeHistName}`, buf);
-            stagedNames.add(safeHistName);
-            try {
-              fs.mkdirSync(chatUploadDir, { recursive: true });
-              fs.writeFileSync(path.join(chatUploadDir, safeHistName), buf);
-            } catch {}
-          }
-        }
+      for (const item of historyAttachments) {
+        if (stagedNames.has(item.fileName)) continue;
+        const buf = Buffer.from(item.base64, 'base64');
+        await (desktop.files as any).write(`/home/user/uploads/${item.fileName}`, buf);
+        stagedNames.add(item.fileName);
+        try {
+          fs.mkdirSync(chatUploadDir, { recursive: true });
+          fs.writeFileSync(path.join(chatUploadDir, item.fileName), buf);
+        } catch {}
       }
     }
   } catch (stageErr: any) {
@@ -920,18 +893,18 @@ export async function runAgentStep(
   messages.push(userTask);
   if (!userMessageAlreadySaved) {
     if (incomingImage) {
-      await saveMessage(chatId, 'user', [
+      enqueueSave('user', [
         { type: 'text', text: task },
         buildSupabaseUserAttachmentBlock(incomingImage, chatId),
       ]);
     } else {
-      await saveMessage(chatId, 'user', task);
+      enqueueSave('user', task);
     }
   }
 
   const isTest = process.env.NODE_ENV === 'test' || process.argv.some(arg => arg.includes('test'));
   const envMaxSteps = process.env.MAX_STEPS ? parseInt(process.env.MAX_STEPS, 10) : undefined;
-  const MAX_STEPS = maxSteps ?? envMaxSteps ?? (isTest ? 40 : Infinity);
+  const MAX_STEPS = maxSteps ?? envMaxSteps ?? (isTest ? 40 : 25);
   let steps = 0;
   let consecutiveSilentTurns = 0;
   let consecutiveThinkingOnlyTurns = 0;
@@ -939,13 +912,32 @@ export async function runAgentStep(
   let finishVisualRejections = 0;
   let initialThoughtPrompted = false;
   const recentActions: string[] = [];
+  const recentSemanticActions: string[] = [];
   let loopReflectionInjected = false;
   let lastActionHadError = false;
   let consecutiveBrowserErrors = 0;
   let forceVisualInspection = false;
   let browserEvalCalls = 0;
   let lastBrowserDomSignature = '';
+  let lastPageFingerprint = '';
+  let stagnantTurns = 0;
+  let stagnationStage1Injected = false;
+  let stagnationStage2Injected = false;
+  let lastTurnRanBrowserAction = false;
+  const failedSelectorsByState = new Map<string, Set<string>>();
   const memoryAutoResolvedQuestions = new Set<string>();
+
+  const computePageFingerprint = (url: string, summary: string): string => {
+    const cleanUrl = (url || '').split('#')[0].trim().toLowerCase();
+    const cleanBody = (summary || '')
+      .replace(/\s+/g, ' ')
+      .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b/gi, '')
+      .trim()
+      .slice(0, 480);
+    return `${cleanUrl}|${cleanBody}`;
+  };
+  const normalizeSelectorKey = (sel: unknown): string =>
+    String(sel || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
   // Evaluate connected Composio integrations vs E2B VM in <1ms before Step 1
   const integrationAssessment = evaluateTaskIntegrationsMatch(task);
@@ -984,12 +976,14 @@ export async function runAgentStep(
   while (!context.stop) {
     if (Number.isFinite(MAX_STEPS) && steps >= MAX_STEPS) {
       log(`🛑 [Agent] Safety ceiling reached: stopped after ${MAX_STEPS} steps.`);
+      await flushPersistence();
       if (shouldCloseBrowser) await browser.close().catch(() => {});
-      return `Task stopped: Reached maximum execution safety limit of ${MAX_STEPS} steps.`;
+      return `I paused after ${MAX_STEPS} steps so the task wouldn't run endlessly. You can check Watch Live to see the current page or tell me how you'd like to proceed.`;
     }
 
     if (context.stop) {
       log(`[Agent] Task stopped by user mid-execution.`);
+      await flushPersistence();
       return "Task was manually stopped by the user.";
     }
 
@@ -1109,9 +1103,9 @@ export async function runAgentStep(
         ],
       };
     } else {
-      // ⚡ Fast Playwright DOM path: Zero screenshot latency + interactive element selectors!
+      // ⚡ Fast Playwright DOM path: Reuse fresh cached snapshot from batchActions or extract via parallelized CDP!
       console.log('[Agent] Fast Playwright path: Extracting DOM state & interactive selectors via CDP...');
-      const stateSummary = await browser.getStateSummary();
+      const stateSummary = browser.getRecentStateSummary(1500) || (await browser.getStateSummary());
       const activeUrl = browser.getCurrentUrl();
       latestStateSummary = stateSummary || '';
       latestActiveUrl = activeUrl || '';
@@ -1203,13 +1197,71 @@ export async function runAgentStep(
       currentTurnState
     ]);
 
-    console.log('[Agent] Reasoning next action...');
+    // Compute page fingerprint & stagnation progress BEFORE selecting adaptive reasoning tier
+    const currentPageFingerprint = isBrowserActive
+      ? computePageFingerprint(latestActiveUrl, latestStateSummary)
+      : '';
+    if (isBrowserActive && currentPageFingerprint) {
+      if (lastTurnRanBrowserAction && lastPageFingerprint && currentPageFingerprint === lastPageFingerprint) {
+        stagnantTurns++;
+      } else if (lastPageFingerprint && currentPageFingerprint !== lastPageFingerprint) {
+        stagnantTurns = 0;
+        stagnationStage1Injected = false;
+        stagnationStage2Injected = false;
+        loopReflectionInjected = false;
+      }
+      lastPageFingerprint = currentPageFingerprint;
+    } else if (!lastTurnRanBrowserAction) {
+      stagnantTurns = 0;
+    }
+
+    // Stage 3 early exit if the browser page has been completely stuck for 5 consecutive turns
+    if (stagnantTurns >= 5) {
+      log('🛑 [Agent] Page did not change after multiple attempts — pausing for your guidance.');
+      await Promise.all([
+        flushPersistence(),
+        browser.checkpointSessionBeforePause().catch(() => {}),
+      ]);
+      if (shouldCloseBrowser) await browser.close().catch(() => {});
+      const stuckSite = latestActiveUrl ? ` on ${latestActiveUrl}` : '';
+      return `I got stuck${stuckSite} because the page wasn't responding to further clicks or inputs after several different attempts. Open Watch Live to check the page or let me know how you'd like to continue.`;
+    }
+
+    // Stage 1 / Stage 2 stagnation interventions
+    if (stagnantTurns === 2 && !stagnationStage1Injected) {
+      stagnationStage1Injected = true;
+      console.warn(`⚠️ [Agent] Page state unchanged for ${stagnantTurns} turns — escalating reasoning & injecting strategy switch.`);
+      messages.push({
+        role: 'user',
+        content:
+          '[System Recovery - Stage 1]: The page state has not changed after your last 2 browser actions. Do NOT repeat the same selector or pattern. Switch strategy now: pick a different exact selector from Interactive Elements, use `browser_eval` to inspect/click the real element, scroll into view, or call `ask_user` if blocked by a login/captcha/popup.',
+      });
+    } else if (stagnantTurns === 3 && !stagnationStage2Injected) {
+      stagnationStage2Injected = true;
+      forceVisualInspection = true;
+      console.warn(`⚠️ [Agent] Page state still unchanged (${stagnantTurns} turns) — escalating to deep reasoning + visual check.`);
+      messages.push({
+        role: 'user',
+        content:
+          '[System Recovery - Stage 2]: The page is still unchanged after 3 attempts. Think carefully about whether a modal, overlay, login wall, out-of-stock state, or hidden field is blocking progress. Try one fundamentally different approach or call `ask_user` (with shareScreenshot: true) / `finish` with a clear explanation.',
+      });
+    }
+
+    // Adaptive reasoning depth: fast LOW by default, escalating MEDIUM -> HIGH only on errors/stagnation/visual checks
+    const reasoningTier: AgentReasoningTier =
+      stagnantTurns >= 3 || loopReflectionInjected || consecutiveBrowserErrors >= 2 || needVisualScreenshot
+        ? 'high'
+        : stagnantTurns >= 2 || consecutiveBrowserErrors >= 1 || lastActionHadError || (steps >= 10 && stagnantTurns >= 1)
+        ? 'medium'
+        : 'low';
+
+    console.log(`[Agent] Reasoning next action (tier=${reasoningTier}, step=${steps}, stagnant=${stagnantTurns})...`);
     
     // Call LLM with automatic fallback (Direct Gemini API gemini-4-hydrogen primary when GEMINI_API_KEY is set)
     let response: any;
     const candidateModels = modelOverride
       ? [{ id: 'override', provider: 'override' as const, instance: modelOverride, providerOptions: undefined }]
-      : getLlmCandidateModels('agent');
+      : getLlmCandidateModels('agent', reasoningTier);
 
     for (let idx = 0; idx < candidateModels.length; idx++) {
       const candidate = candidateModels[idx];
@@ -1224,7 +1276,7 @@ export async function runAgentStep(
             : toolsForModel;
         const generateOpts: any = {
           model: candidate.instance,
-          system: getSystemPrompt(isBrowserActive ? browser.getCurrentUrl() : undefined, stealthMode),
+          system: getSystemPrompt(isBrowserActive ? browser.getCurrentUrl() : undefined, stealthMode, task),
           messages: messagesForLlm,
           tools: activeToolsForTurn,
           maxOutputTokens: 4096,
@@ -1334,10 +1386,10 @@ export async function runAgentStep(
         }
       }
 
-      // Add assistant message to history immediately and persist in strict sequence before executing tools
+      // Add assistant message to history immediately and queue persistence asynchronously so tool execution starts right away
       messages.push(...response.responseMessages);
       for (const msg of response.responseMessages) {
-        await saveMessage(chatId, msg.role, msg.content);
+        enqueueSave(msg.role, msg.content);
       }
 
       // Reuse already-extracted turn state signature instead of scanning all frames a second time over CDP
@@ -1350,9 +1402,16 @@ export async function runAgentStep(
         lastBrowserDomSignature = currentDomSig;
       }
 
-      // Track action signature for loop / repetition detection
+      // Track both exact and semantic action signatures for loop / repetition detection
       const actionSignature = response.toolCalls
         .map((c: any) => `${c.toolName}:${JSON.stringify(c.input || c.args || {})}`)
+        .join('|');
+      const semanticActionSignature = response.toolCalls
+        .map((c: any) => {
+          const ci = c.input || c.args || {};
+          const target = ci.selector || ci.url || ci.direction || (Array.isArray(ci.actions) ? `batch:${ci.actions.length}` : '');
+          return `${c.toolName}:${String(target).trim().toLowerCase().slice(0, 80)}`;
+        })
         .join('|');
       
       // Progressive actions (like scrolling down a long product page) or single read-only page inspections after different actions are not stuck loops
@@ -1367,11 +1426,18 @@ export async function runAgentStep(
       if (actionSignature && !isProgressiveScroll && !skipReadOnlyTracking) {
         recentActions.push(actionSignature);
       }
+      if (semanticActionSignature && !isProgressiveScroll && !skipReadOnlyTracking) {
+        recentSemanticActions.push(semanticActionSignature);
+      }
 
-      // Detect 1-step exact repetition (3x identical action) OR 2-step alternating cycle (e.g. mouse_move -> left_click repeated)
+      // Detect 1-step exact/semantic repetition OR 2-step alternating cycle
       const isThreeIdentical =
         recentActions.length >= 3 &&
         recentActions.slice(-3).every(a => a === actionSignature && a.length > 0);
+      const isThreeSemanticStuck =
+        !domProgressed &&
+        recentSemanticActions.length >= 3 &&
+        recentSemanticActions.slice(-3).every(a => a === semanticActionSignature && a.length > 0);
 
       const isAlternatingPairLoop =
         !isReadOnlyInspection &&
@@ -1392,17 +1458,22 @@ export async function runAgentStep(
         recentActions[recentActions.length - 2] === recentActions[recentActions.length - 4] &&
         recentActions[recentActions.length - 4] === recentActions[recentActions.length - 6];
 
-      if (!loopReflectionInjected && (isThreeIdentical || isAlternatingPairLoop)) {
+      if (!loopReflectionInjected && (isThreeIdentical || isThreeSemanticStuck || isAlternatingPairLoop)) {
         loopReflectionInjected = true;
+        forceVisualInspection = true;
         console.warn('⚠️ [Agent] Repetition detected: Injecting self-reflection review nudge.');
         messages.push({
           role: 'user',
           content:
-            '[System Reflection]: You have repeated the same action pattern multiple times without completing the goal. Review what you are doing carefully:\n1. If a webpage is open, use Playwright tools (browser_click, browser_type, browser_scroll, browser_get_content) with the exact selectors listed under "Interactive Elements" — do NOT loop on desktop mouse_move/left_click.\n2. If the page is still loading or needs a different selector, try an alternative selector or scroll the element into view.\n3. If you are blocked by a login screen, delivery location prompt, OTP, or captcha, call "ask_user" with shareScreenshot: true.\n4. If the site is permanently unreachable, call "finish" with a clear explanation.'
+            '[System Reflection]: You have repeated the same action pattern multiple times without advancing the page. Switch approach immediately:\n1. Pick a different exact selector from "Interactive Elements" or use `browser_eval` to inspect/click the real control.\n2. If the element is off-screen, scroll it into view first.\n3. If blocked by a login screen, delivery location prompt, OTP, or captcha, call `ask_user` with shareScreenshot: true.\n4. If the site is permanently unreachable, call `finish` with a clear explanation.'
         });
       } else if (loopReflectionInjected && (isFiveIdentical || isSixAlternating)) {
         log('🛑 [Agent] Breaking stuck loop. The action has repeatedly failed.');
-        const failureSummary = `I was unable to complete the task because the action "${response.toolCalls[0].toolName}" repeatedly failed without state change.`;
+        const failureSummary = `I paused the task because "${response.toolCalls[0].toolName}" kept repeating without changing the page. Check Watch Live or tell me how you'd like to proceed.`;
+        await Promise.all([
+          flushPersistence(),
+          browser.checkpointSessionBeforePause().catch(() => {}),
+        ]);
         if (shouldCloseBrowser) await browser.close().catch(() => {});
         return failureSummary;
       }
@@ -1410,6 +1481,10 @@ export async function runAgentStep(
       const toolResults: any[] = [];
       let isFinish = false;
       let finishSummary = "";
+      lastTurnRanBrowserAction = response.toolCalls.some((c: any) => {
+        const tn = String(c?.toolName || '');
+        return tn.startsWith('browser_') && tn !== 'browser_get_content' && tn !== 'browser_screenshot';
+      });
       lastTurnUsedComposio = response.toolCalls.some((c: any) => {
         const tn = String(c?.toolName || '');
         return (
@@ -1434,6 +1509,7 @@ export async function runAgentStep(
         const call = response.toolCalls[callIdx];
         if (context.stop) {
           log(`[Agent] Task stopped by user mid-execution.`);
+          await flushPersistence();
           return "Task was manually stopped by the user.";
         }
 
@@ -1518,10 +1594,23 @@ export async function runAgentStep(
         }
 
         const targetTool = tools[call.toolName];
+        const selectorKeyForGuard =
+          (call.toolName === 'browser_click' || call.toolName === 'browser_type') && args?.selector
+            ? `${call.toolName}:${normalizeSelectorKey(args.selector)}`
+            : '';
         let result: any;
         if (!targetTool) {
           result = `Error: Tool ${call.toolName} not found.`;
           console.error(`[Agent] ${result}`);
+        } else if (
+          selectorKeyForGuard &&
+          currentPageFingerprint &&
+          failedSelectorsByState.get(currentPageFingerprint)?.has(selectorKeyForGuard)
+        ) {
+          // Fast-fail selector guard: do not re-wait on a selector that already failed on this exact unchanged page
+          const liveHints = browser.isOpen() ? await browser.getInteractiveElementsSummary(15).catch(() => '') : '';
+          result = `Error: Selector "${args.selector}" already failed on this exact unchanged page state. Pick a DIFFERENT selector from Interactive Elements below, scroll first, or use browser_eval:\n${liveHints || '(Call browser_scroll or browser_eval to inspect the DOM)'}`;
+          console.log(`[Agent] Fast-blocked repeated failing selector "${args.selector}" on unchanged page.`);
         } else if (
           (browser.isOpen() || webBrowserTaskActive) &&
           (call.toolName === 'mouse_move' ||
@@ -1557,6 +1646,7 @@ export async function runAgentStep(
                 if (preResolvedAskUserResult) {
                   return preResolvedAskUserResult;
                 }
+                await flushPersistence();
                 return await targetTool.execute(args);
               }
               const isColdBrowserStart =
@@ -1618,6 +1708,14 @@ export async function runAgentStep(
         const isBrowserTool = call.toolName.startsWith('browser_');
 
         if (isToolError) {
+          if (selectorKeyForGuard && currentPageFingerprint) {
+            let stateFails = failedSelectorsByState.get(currentPageFingerprint);
+            if (!stateFails) {
+              stateFails = new Set<string>();
+              failedSelectorsByState.set(currentPageFingerprint, stateFails);
+            }
+            stateFails.add(selectorKeyForGuard);
+          }
           if (isBrowserTool) {
             consecutiveBrowserErrors++;
             // Only escalate to slow visual screenshot if browser fails 2+ times consecutively
@@ -1741,7 +1839,7 @@ export async function runAgentStep(
         content: toolResults
       };
       messages.push(toolMsg);
-      await saveMessage(chatId, 'tool', toolMsg.content);
+      enqueueSave('tool', toolMsg.content);
 
       if (isFinish) {
         console.log(`[Agent] Task finished! Summary: ${finishSummary}`);
@@ -1749,7 +1847,10 @@ export async function runAgentStep(
           const curUrl = browser.getCurrentUrl();
           if (curUrl) recordTaskLoginActivity(curUrl, task, finishSummary);
         } catch {}
-        await browser.checkpointSessionBeforePause().catch(() => {});
+        await Promise.all([
+          flushPersistence(),
+          browser.checkpointSessionBeforePause().catch(() => {}),
+        ]);
         if (shouldCloseBrowser) {
           await browser.close().catch(() => {});
         }
@@ -1780,10 +1881,11 @@ export async function runAgentStep(
             content: [reasoningBlock]
           };
           messages.push(assistantTurn);
-          await saveMessage(chatId, 'assistant', assistantTurn.content);
+          enqueueSave('assistant', assistantTurn.content);
 
           if (consecutiveThinkingOnlyTurns >= 3) {
             log('🛑 [Agent] Stopping task: model returned 3 thinking-only responses without acting.');
+            await flushPersistence();
             if (shouldCloseBrowser) await browser.close().catch(() => {});
             return 'Task stopped: Model returned 3 consecutive thinking-only responses without taking action.';
           }
@@ -1803,6 +1905,7 @@ export async function runAgentStep(
 
         if (consecutiveSilentTurns >= 3) {
           log('🛑 [Agent] Stopping task: 3 consecutive silent/empty attempts detected without action.');
+          await flushPersistence();
           if (shouldCloseBrowser) await browser.close().catch(() => {});
           return 'Task stopped: Model returned 3 consecutive empty responses without taking action.';
         }
@@ -1854,13 +1957,16 @@ export async function runAgentStep(
       const msg: ModelMessage = { role: 'assistant', content: assistantContent };
       messages.push(msg);
       if (reasoningTrim) {
-        await saveMessage(chatId, 'assistant', [{ type: 'reasoning', text: reasoningTrim }]);
+        enqueueSave('assistant', [{ type: 'reasoning', text: reasoningTrim }]);
       }
       try {
         const curUrl = browser.getCurrentUrl();
         if (curUrl) recordTaskLoginActivity(curUrl, task, response.text || '');
       } catch {}
-      await browser.checkpointSessionBeforePause().catch(() => {});
+      await Promise.all([
+        flushPersistence(),
+        browser.checkpointSessionBeforePause().catch(() => {}),
+      ]);
       if (shouldCloseBrowser) {
         await browser.close().catch(() => {});
       }
@@ -1868,7 +1974,10 @@ export async function runAgentStep(
     }
   }
 
-  await browser.checkpointSessionBeforePause().catch(() => {});
+  await Promise.all([
+    flushPersistence(),
+    browser.checkpointSessionBeforePause().catch(() => {}),
+  ]);
   if (shouldCloseBrowser) {
     await browser.close().catch(() => {});
   }

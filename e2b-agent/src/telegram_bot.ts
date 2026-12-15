@@ -237,6 +237,7 @@ if (!isTest) {
   process.env.GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 }
 let token = (process.env.TELEGRAM_BOT_TOKEN || (isTest ? 'test-bot-token' : '')).trim();
+const isBotStopped = (process.env.BOT_STOPPED ?? 'true') === 'true';
 
 const lastOutboundTextByChat = new Map<number, { text: string; replyTo: number; sentAt: number }>();
 const lastOutboundPhotoByChat = new Map<number, { sig: string; sentAt: number }>();
@@ -252,6 +253,7 @@ export async function safeSendMessage(
   text: string,
   options?: TelegramBot.SendMessageOptions
 ): Promise<TelegramBot.Message | null> {
+  if (!isTest && isBotStopped) return null;
   try {
     const rawText = String(text ?? '');
     const trimmed = rawText.trim();
@@ -294,6 +296,7 @@ export async function safeSendPhoto(
   photo: string | Buffer | NodeJS.ReadableStream,
   options?: TelegramBot.SendPhotoOptions
 ): Promise<TelegramBot.Message | null> {
+  if (!isTest && isBotStopped) return null;
   try {
     const isBufferOrTypedArray = Buffer.isBuffer(photo) || photo instanceof Uint8Array;
     if (
@@ -371,6 +374,7 @@ export async function safeSendDocument(
   options?: TelegramBot.SendDocumentOptions,
   fileOptions?: TelegramBot.FileOptions
 ): Promise<TelegramBot.Message | null> {
+  if (!isTest && isBotStopped) return null;
   try {
     if (!doc || (typeof doc === 'string' && !doc.trim()) || ((Buffer.isBuffer(doc) || doc instanceof Uint8Array) && (doc as any).length === 0)) {
       return null;
@@ -449,7 +453,7 @@ export async function sendStandaloneUpiQrCard(
   }
 }
 
-const isBotStopped = (process.env.BOT_STOPPED ?? 'true') === 'true';
+// Telegram polling is disabled by default so Windface operates as a clean Mobile & Web Backend API server.
 
 /**
  * Cleanly abort any existing singleton polling loop before starting a new one.
@@ -522,7 +526,7 @@ if (!isTest && !isBotStopped && token) {
   process.once('SIGINT', handleGracefulShutdown);
   process.once('SIGTERM', handleGracefulShutdown);
 } else if (isBotStopped) {
-  console.log('Web Dashboard & E2B Desktop Agent running (Telegram Bot polling disabled).');
+  console.log('Windface Mobile & Web Backend API running with E2B Desktop Agent.');
 }
 
 let lastPollingErrorLogAt = 0;
@@ -2003,11 +2007,11 @@ if (!isTest) {
     const supabaseSummary = await getSupabaseHealthSummary();
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(
-      process.env.BOT_STOPPED === 'true'
-        ? `Windface Telegram Bot is STOPPED (Telegram Polling: STOPPED, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
+      isBotStopped
+        ? `Windface Backend API is running on port ${appPort} (Mode: Mobile & Web API, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
         : isPollingActive
-        ? `Windface Telegram Bot is running on port ${appPort} (Telegram Polling: ACTIVE, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
-        : `Windface Server is listening on port ${appPort}, but TELEGRAM_BOT_TOKEN is missing from .env (E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
+        ? `Windface Server is running on port ${appPort} (Mode: API + Telegram, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
+        : `Windface Backend API is running on port ${appPort} (Mode: Mobile & Web API, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
     );
   };
   if (typeof (globalThis as any).__attachWindfaceHttpHandler === 'function') {
@@ -2832,13 +2836,13 @@ export async function ensureActiveSandbox(
   options?: { forceReconnect?: boolean; notifyTelegram?: boolean }
 ): Promise<Sandbox> {
   clearIdleTimeout(chatId);
-  const notifyTelegram = options?.notifyTelegram ?? true;
+  const notifyTelegram = (options?.notifyTelegram ?? !isBotStopped) && !isBotStopped;
   let desktop = activeDesktops.get(chatId);
 
   // 1. Fast warm check if handle is already in memory
   if (desktop && !options?.forceReconnect) {
     try {
-      await desktop.setTimeout(30 * 60 * 1000, { requestTimeoutMs: 4000 });
+      await desktop.setTimeout(30 * 60 * 1000, { requestTimeoutMs: 3000 });
       startHeartbeat(chatId, desktop);
       return desktop;
     } catch (warmErr: any) {
@@ -2866,7 +2870,7 @@ export async function ensureActiveSandbox(
     for (const [otherChatId, warmDesktop] of activeDesktops.entries()) {
       if (otherChatId === chatId) continue;
       try {
-        await warmDesktop.setTimeout(30 * 60 * 1000, { requestTimeoutMs: 3500 });
+        await warmDesktop.setTimeout(30 * 60 * 1000, { requestTimeoutMs: 3000 });
         desktop = warmDesktop;
         activeDesktops.set(chatId, desktop);
         startHeartbeat(chatId, desktop);
@@ -2874,7 +2878,7 @@ export async function ensureActiveSandbox(
         if (sharedBrowser && !activeBrowsers.has(chatId)) {
           activeBrowsers.set(chatId, sharedBrowser);
         }
-        await createSession(chatId, desktop.sandboxId).catch(() => {});
+        void createSession(chatId, desktop.sandboxId).catch(() => {});
         return desktop;
       } catch {}
     }
@@ -2898,16 +2902,16 @@ export async function ensureActiveSandbox(
         timeoutMs: 30 * 60 * 1000,
         lifecycle: { onTimeout: 'pause', autoResume: true },
       } as any);
-      await connected.setTimeout(30 * 60 * 1000, { requestTimeoutMs: 4000 }).catch(() => {});
+      await connected.setTimeout(30 * 60 * 1000, { requestTimeoutMs: 3000 }).catch(() => {});
 
       let ready = false;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          await connected.commands.run('true', { timeoutMs: 6000 });
+          await connected.commands.run('true', { timeoutMs: 5000 });
           ready = true;
           break;
         } catch {
-          if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
+          if (attempt === 0) await new Promise((r) => setTimeout(r, 250));
         }
       }
       if (!ready) {
@@ -2921,6 +2925,7 @@ export async function ensureActiveSandbox(
       const existingBrowser = activeBrowsers.get(chatId);
       if (existingBrowser) {
         existingBrowser.setDesktop(desktop);
+        existingBrowser.prewarmInBackground();
       }
       console.log(`[Sandbox] Fast-resumed sandbox ${desktop.sandboxId} for chatId ${chatId}.`);
       return desktop;
@@ -2951,7 +2956,7 @@ export async function ensureActiveSandbox(
       lifecycle: { onTimeout: 'pause', autoResume: true },
     } as any);
   }
-  await createSession(chatId, desktop.sandboxId);
+  void createSession(chatId, desktop.sandboxId).catch(() => {});
   activeDesktops.set(chatId, desktop);
   startHeartbeat(chatId, desktop);
   if (desiredVp && desiredVp.mode === 'mobile') {
@@ -2965,6 +2970,7 @@ export async function ensureActiveSandbox(
     if (desiredVp) {
       await existingBrowser.setViewportConfig(desiredVp, false).catch(() => {});
     }
+    existingBrowser.prewarmInBackground();
   }
   console.log(`[Sandbox] Created fresh sandbox ${desktop.sandboxId} for chatId ${chatId}.`);
   return desktop;
@@ -3993,16 +3999,27 @@ Respond in JSON: { "extractedSummary": "string with all extracted details", "mem
       void generateAndPersistAiConversationTitle(chatId, text, Boolean(incomingImage));
     }
 
+    const trimmedForRouter = text.trim();
+    const isConversationalQuestionOrMemory =
+      /^(?:what\s+is|who\s+is|how\s+does|explain|tell\s+me\s+about|why\s+is|hi\b|hello\b|hey\b|thanks\b|thank\s+you\b|my\s+(?:name|address|phone|number|email|pin)\b|remember\s+that|save\s+my\b)/i.test(
+        trimmedForRouter
+      );
+    const needsStealthDeleteCheck =
+      Boolean(stealthMode) &&
+      /\b(?:delete|wipe|erase|destroy|remove\s+my\s+account)\b/i.test(trimmedForRouter);
     const isObviousActionTask =
-      Boolean(effectiveAgentTaskOverride) ||
-      /^\/nudge(?:\s+|$)/i.test(text.trim()) ||
-      (!incomingImage &&
-        (/^(?:go\s+to|open|navigate|visit|buy|order|search|find|click|scroll|login|log\s+in|sign\s+in|checkout|pay|share\s+screenshot|take\s+screenshot|show\s+me|render|run|send|post|schedule|fetch)\b/i.test(
-          text.trim()
-        ) ||
-          /\b(?:screenshot|qr\s*code|upi\s*link|add\s+.*\s+to\s+cart|go\s+to\s+cart|go\s+to\s+payment|composio|gmail|google\s+calendar|google\s+drive|google\s+docs|google\s+sheets|github|gitlab|slack|discord|notion|linear|jira|asana|trello|hubspot|salesforce|stripe|shopify|spotify|figma)\b/i.test(
-            text
-          )));
+      !needsStealthDeleteCheck &&
+      (Boolean(effectiveAgentTaskOverride) ||
+        /^\/nudge(?:\s+|$)/i.test(trimmedForRouter) ||
+        (!incomingImage &&
+          !isConversationalQuestionOrMemory &&
+          (/https?:\/\/|\b[a-z0-9-]+\.(?:com|in|org|io|net|co\.in|ai)\b/i.test(trimmedForRouter) ||
+            /^(?:go\s+to|open|navigate|visit|buy|order|book|recharge|compare|check|track|search|find|click|scroll|login|log\s+in|sign\s+in|checkout|pay|share\s+screenshot|take\s+screenshot|show\s+me|render|run|send|post|schedule|fetch|download|watch|play)\b/i.test(
+              trimmedForRouter
+            ) ||
+            /\b(?:blinkit|zepto|swiggy|zomato|amazon|flipkart|irctc|myntra|ajio|nykaa|bigbasket|jiomart|makemytrip|bookmyshow|youtube|jio\s+recharge|airtel\s+recharge|mobile\s+recharge|train\s+ticket|flight\s+ticket|electricity\s+bill|screenshot|qr\s*code|upi\s*link|add\s+.*\s+to\s+cart|go\s+to\s+cart|go\s+to\s+payment|composio|gmail|google\s+calendar|google\s+drive|google\s+docs|google\s+sheets|github|gitlab|slack|discord|notion|linear|jira|asana|trello|hubspot|salesforce|stripe|shopify|spotify|figma)\b/i.test(
+              trimmedForRouter
+            ))));
 
     let routerDecision: {
       type: 'CONVERSATION' | 'TASK';
@@ -4241,7 +4258,7 @@ Respond in strict JSON format:
     }
 
     // IT IS A TASK - Ensure Active or Auto-Resumed Sandbox
-    let desktop = await ensureActiveSandbox(chatId, { notifyTelegram: true });
+    let desktop = await ensureActiveSandbox(chatId, { notifyTelegram: !isBotStopped });
 
     let upiQrDeliveredInTurn = false;
 
@@ -4331,6 +4348,17 @@ Respond in strict JSON format:
       }
     }
 
+    // Pre-warm Chrome/CDP in parallel with Step 1 LLM planning for web/shopping/browsing tasks
+    const taskForPrewarm = effectiveAgentTaskOverride || text;
+    const isLikelyNonBrowserOnly =
+      /^\/nudge(?:\s+|$)/i.test(taskForPrewarm.trim()) ||
+      /\b(?:composio|gmail|google\s+calendar|google\s+drive|google\s+docs|google\s+sheets|github|slack|notion|linear|jira|blender|python\s+script)\b/i.test(
+        taskForPrewarm
+      );
+    if (!browserManager.isOpen() && !isLikelyNonBrowserOnly) {
+      browserManager.prewarmInBackground();
+    }
+
     let currentTask: string | undefined = effectiveAgentTaskOverride || text;
     let currentTaskImage: IncomingChatImage | undefined = incomingImage;
     let currentTaskAlreadySaved = true;
@@ -4355,7 +4383,9 @@ Respond in strict JSON format:
         if (statusMsg === lastSentStatus) return;
         lastSentStatus = statusMsg;
         pushLiveStepLog(chatId, statusMsg);
-        safeSendMessage(bot, chatId, statusMsg);
+        if (!isBotStopped) {
+          safeSendMessage(bot, chatId, statusMsg);
+        }
       };
 
       const onSendImage = async (buf: Buffer, caption?: string) => {
@@ -4666,8 +4696,10 @@ Respond in strict JSON format:
         }
       }
 
-      const updatedSnap = await getSupabaseContextSnapshot(chatId);
-      syncChatThreadWithMessages(chatId, updatedSnap.messages);
+      // Refresh thread preview cache asynchronously so SSE `done` fires immediately for mobile/web clients
+      void getSupabaseContextSnapshot(chatId)
+        .then((updatedSnap) => syncChatThreadWithMessages(chatId, updatedSnap.messages))
+        .catch(() => {});
 
       const queue = messageQueues.get(chatId);
       const imgQueue = queuedTaskImagesByChat.get(chatId);

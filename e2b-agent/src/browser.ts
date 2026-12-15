@@ -335,6 +335,11 @@ export class BrowserManager {
   private cachedPageUrl = '';
   private cachedPageTitle = '';
   private cachedPageSnippet = '';
+  private lastStateSummaryCache: { text: string; url: string; capturedAt: number } | null = null;
+  private proxyVerifiedAt = 0;
+  private proxyVerifiedUser = '';
+  private lastOriginCaptureAt = 0;
+  private lastOriginCaptureOrigin = '';
   private viewportConfig: ViewportConfig;
   private capturedOriginsCache = new Map<
     string,
@@ -469,9 +474,35 @@ export class BrowserManager {
         this.storageHydrated = false;
         this.ensurePageInFlight = null;
         this.upiGatewayBaseUrl = undefined;
+        this.proxyVerifiedAt = 0;
+        this.proxyVerifiedUser = '';
+        this.lastStateSummaryCache = null;
       }
     }
     this.desktop = desktop;
+  }
+
+  public prewarmInBackground(): void {
+    if (!this.desktop || this.isOpen() || this.ensurePageInFlight) return;
+    void this.ensurePage().catch(() => {});
+  }
+
+  public getRecentStateSummary(maxAgeMs = 1500): string | null {
+    if (!this.lastStateSummaryCache || !this.isOpen() || !this.page || this.page.isClosed()) {
+      return null;
+    }
+    if (Date.now() - this.lastStateSummaryCache.capturedAt > maxAgeMs) {
+      return null;
+    }
+    const currentUrl = this.getCurrentUrl();
+    if (currentUrl && this.lastStateSummaryCache.url && currentUrl !== this.lastStateSummaryCache.url) {
+      return null;
+    }
+    return this.lastStateSummaryCache.text;
+  }
+
+  public invalidateStateSummaryCache(): void {
+    this.lastStateSummaryCache = null;
   }
 
   public getProxyConfig(): OxylabsConfig {
@@ -485,7 +516,7 @@ export class BrowserManager {
    * Hot-reloads proxy configuration from environment variables and updates the sandbox proxy bridge on port 8888
    * if credentials or session parameters changed.
    */
-  public async refreshProxyBridgeIfNeeded(): Promise<void> {
+  public async refreshProxyBridgeIfNeeded(force = false): Promise<void> {
     if (!this.desktop) return;
     if (!this.explicitProxyOption) {
       this.proxyConfig = getOxylabsConfig();
@@ -493,6 +524,15 @@ export class BrowserManager {
     if (!this.proxyConfig.enabled) return;
 
     const expectedProxyUser = buildOxylabsUsername(this.proxyConfig);
+    if (
+      !force &&
+      this.proxyVerifiedAt > 0 &&
+      this.proxyVerifiedUser === expectedProxyUser &&
+      Date.now() - this.proxyVerifiedAt < 60_000
+    ) {
+      return;
+    }
+
     const check = await this.desktop.commands
       .run(
         `(ss -tlpn 2>/dev/null | grep -q ":8888 " && grep -q "DIRECT_FALLBACK_V7" /home/user/e2b_proxy_bridge.py 2>/dev/null && grep -q "EXPECTED_USER=${expectedProxyUser}" /home/user/e2b_proxy_bridge.py 2>/dev/null) && echo "PROXY_OK" || true`,
@@ -508,8 +548,10 @@ export class BrowserManager {
         'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &',
         { timeoutMs: 5000 }
       );
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((r) => setTimeout(r, 250));
     }
+    this.proxyVerifiedAt = Date.now();
+    this.proxyVerifiedUser = expectedProxyUser;
   }
 
   private async connectSandboxChrome(): Promise<PptrBrowser> {
@@ -534,87 +576,11 @@ export class BrowserManager {
     const hasProxy = !this.proxyConfig.enabled || (netCheck.stdout.includes('8888') && netCheck.stdout.includes('PROXY_V7_OK'));
     const hasCdpBridge = netCheck.stdout.includes('9223');
 
-    if (hasChromePort && !hasHealthyChrome) {
-      console.warn('[BrowserManager] Detected zombie/unresponsive Chrome on port 9222. Restarting Chrome cleanly...');
-      await desktop.commands
-        .run('pkill -9 -f google-chrome >/dev/null 2>&1 || fuser -k 9222/tcp >/dev/null 2>&1 || true', { timeoutMs: 4000 })
-        .catch(() => {});
-    }
+    const needProxyStart = this.proxyConfig.enabled && !hasProxy;
+    const needChromeStart = !hasHealthyChrome;
+    const needCdpStart = !hasCdpBridge;
 
-    // 1. Setup Oxylabs authenticated proxy bridge if enabled and not up-to-date
-    if (this.proxyConfig.enabled && !hasProxy) {
-      console.log(
-        `[BrowserManager] Launching Oxylabs Residential Proxy bridge V7 on port 8888 (${this.proxyConfig.host}, user: ${expectedProxyUser})...`
-      );
-      const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
-      await writeSandboxFile(desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
-      await desktop.commands.run(
-        'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &',
-        { timeoutMs: 5000 }
-      );
-      for (let i = 0; i < 12; i++) {
-        const pCheck = await desktop.commands.run('ss -tlpn | grep 8888 || true', { timeoutMs: 3000 }).catch(() => ({ stdout: '' }));
-        if (pCheck.stdout.includes('8888')) break;
-        await new Promise((r) => setTimeout(r, 250));
-      }
-    }
-
-    // 2. Launch Chrome ONLY if it is not already running & healthy (preserves open tabs on resumed sandboxes!)
-    if (!hasHealthyChrome) {
-      console.log('[BrowserManager] Chrome not running. Initializing Chrome in E2B sandbox...');
-      let proxyFlags = '';
-      if (this.proxyConfig.enabled) {
-        proxyFlags =
-          '--proxy-server="http://127.0.0.1:8888" ' +
-          '--proxy-bypass-list="<-loopback>;127.0.0.1;localhost;*.e2b.app;*.e2b.dev"';
-      }
-
-      if (this.viewportConfig.mode === 'mobile') {
-        await resizeSandboxX11Display(desktop, this.viewportConfig.width, this.viewportConfig.height).catch(() => false);
-      }
-      const launchUa = this.viewportConfig.isMobile ? MOBILE_USER_AGENT : DESKTOP_USER_AGENT;
-      const launchChromeCmd = `
-rm -f /home/user/.config/chrome-profile/Singleton* 2>/dev/null || true
-DISPLAY_TO_USE=\${DISPLAY:-:99}
-if [ ! -e "/tmp/.X11-unix/X\${DISPLAY_TO_USE#:}" ]; then
-  DETECTED_X=\$(ls /tmp/.X11-unix/ 2>/dev/null | sed 's/^X/:/' | head -n 1)
-  if [ -n "\$DETECTED_X" ]; then DISPLAY_TO_USE="\$DETECTED_X"; fi
-fi
-DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
-  --no-sandbox \\
-  --no-first-run \\
-  --no-default-browser-check \\
-  --disable-dev-shm-usage \\
-  --disable-blink-features=AutomationControlled \\
-  --disable-features=TrackingProtection3pcd,BlockThirdPartyCookies,SameSiteByDefaultCookies,CookiesWithoutSameSiteMustBeSecure \\
-  --disable-site-isolation-trials \\
-  --disable-quic \\
-  --webrtc-ip-handling-policy=disable_non_proxied_udp \\
-  --enforce-webrtc-ip-permission-check \\
-  --force-webrtc-ip-handling-policy \\
-  --window-position=0,0 \\
-  --window-size=${this.viewportConfig.width},${this.viewportConfig.height} \\
-  --user-agent="${launchUa}" \\
-  --user-data-dir=/home/user/.config/chrome-profile \\
-  --remote-debugging-port=9222 \\
-  --remote-allow-origins="*" \\
-  ${proxyFlags} \\
-  about:blank </dev/null >/tmp/chrome.log 2>&1 &
-`;
-      await desktop.commands.run(`bash -c '${launchChromeCmd}'`, { timeoutMs: 8000 });
-
-      for (let i = 0; i < 25; i++) {
-        const cCheck = await desktop.commands.run('ss -tlpn | grep 9222 || true', { timeoutMs: 3000 }).catch(() => ({ stdout: '' }));
-        if (cCheck.stdout.includes('9222')) break;
-        await new Promise((r) => setTimeout(r, 350));
-      }
-    } else {
-      console.log('[BrowserManager] Found existing Chrome process running. Preserving active browser tabs!');
-    }
-
-    const startCdpBridge = async () => {
-      console.log('[BrowserManager] Starting CDP socket bridge on port 9223...');
-      const cdpForwarderScript = `
+    const cdpForwarderScript = `
 import socket, threading, re
 
 def forward_client(src, dst):
@@ -662,23 +628,114 @@ def server():
 
 server()
 `;
-      await writeSandboxFile(desktop, '/home/user/e2b_cdp_bridge.py', cdpForwarderScript);
-      await desktop.commands.run(
-        'fuser -k 9223/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_cdp_bridge.py </dev/null >/home/user/forwarder.log 2>&1 &',
-        { timeoutMs: 5000 }
+
+    // Stage any required helper scripts in parallel before the single one-shot bootstrap command
+    const prepWrites: Promise<any>[] = [];
+    if (needProxyStart) {
+      console.log(
+        `[BrowserManager] Preparing Oxylabs Residential Proxy bridge V7 on port 8888 (${this.proxyConfig.host}, user: ${expectedProxyUser})...`
+      );
+      const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
+      prepWrites.push(writeSandboxFile(desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript));
+    }
+    if (needCdpStart) {
+      prepWrites.push(writeSandboxFile(desktop, '/home/user/e2b_cdp_bridge.py', cdpForwarderScript));
+    }
+    if (needChromeStart && this.viewportConfig.mode === 'mobile') {
+      prepWrites.push(
+        resizeSandboxX11Display(desktop, this.viewportConfig.width, this.viewportConfig.height).catch(() => false)
+      );
+    }
+    if (prepWrites.length > 0) {
+      await Promise.all(prepWrites);
+    }
+
+    if (needProxyStart || needChromeStart || needCdpStart) {
+      let proxyFlags = '';
+      if (this.proxyConfig.enabled) {
+        proxyFlags =
+          '--proxy-server="http://127.0.0.1:8888" ' +
+          '--proxy-bypass-list="<-loopback>;127.0.0.1;localhost;*.e2b.app;*.e2b.dev"';
+      }
+      const launchUa = this.viewportConfig.isMobile ? MOBILE_USER_AGENT : DESKTOP_USER_AGENT;
+      const bootstrapParts: string[] = [];
+
+      if (hasChromePort && !hasHealthyChrome) {
+        console.warn('[BrowserManager] Detected zombie/unresponsive Chrome on port 9222. Restarting Chrome cleanly...');
+        bootstrapParts.push('pkill -9 -f google-chrome >/dev/null 2>&1 || fuser -k 9222/tcp >/dev/null 2>&1 || true');
+      }
+
+      if (needProxyStart) {
+        bootstrapParts.push(
+          'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &'
+        );
+        bootstrapParts.push(
+          'for i in $(seq 1 30); do ss -tlpn 2>/dev/null | grep -q ":8888 " && break; sleep 0.1; done'
+        );
+      }
+
+      if (needChromeStart) {
+        console.log('[BrowserManager] Chrome not running. Bootstrapping Chrome + bridges in one-shot VM startup...');
+        bootstrapParts.push(`
+rm -f /home/user/.config/chrome-profile/Singleton* 2>/dev/null || true
+DISPLAY_TO_USE=\${DISPLAY:-:99}
+if [ ! -e "/tmp/.X11-unix/X\${DISPLAY_TO_USE#:}" ]; then
+  DETECTED_X=\$(ls /tmp/.X11-unix/ 2>/dev/null | sed 's/^X/:/' | head -n 1)
+  if [ -n "\$DETECTED_X" ]; then DISPLAY_TO_USE="\$DETECTED_X"; fi
+fi
+DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
+  --no-sandbox \\
+  --no-first-run \\
+  --no-default-browser-check \\
+  --disable-dev-shm-usage \\
+  --disable-blink-features=AutomationControlled \\
+  --disable-features=TrackingProtection3pcd,BlockThirdPartyCookies,SameSiteByDefaultCookies,CookiesWithoutSameSiteMustBeSecure \\
+  --disable-site-isolation-trials \\
+  --disable-quic \\
+  --webrtc-ip-handling-policy=disable_non_proxied_udp \\
+  --enforce-webrtc-ip-permission-check \\
+  --force-webrtc-ip-handling-policy \\
+  --window-position=0,0 \\
+  --window-size=${this.viewportConfig.width},${this.viewportConfig.height} \\
+  --user-agent="${launchUa}" \\
+  --user-data-dir=/home/user/.config/chrome-profile \\
+  --remote-debugging-port=9222 \\
+  --remote-allow-origins="*" \\
+  ${proxyFlags} \\
+  about:blank </dev/null >/tmp/chrome.log 2>&1 &`);
+      } else {
+        console.log('[BrowserManager] Found existing Chrome process running. Preserving active browser tabs!');
+      }
+
+      if (needCdpStart) {
+        bootstrapParts.push(
+          'fuser -k 9223/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_cdp_bridge.py </dev/null >/home/user/forwarder.log 2>&1 &'
+        );
+      }
+
+      // Wait locally inside the VM (100ms ticks, zero remote RPC polling overhead!) until 9222 + 9223 respond
+      bootstrapParts.push(
+        'for i in $(seq 1 80); do if curl -sf --max-time 1 http://127.0.0.1:9222/json/version >/dev/null 2>&1 && ss -tlpn 2>/dev/null | grep -q ":9223 "; then echo "BOOTSTRAP_READY"; break; fi; sleep 0.1; done'
       );
 
-      for (let i = 0; i < 15; i++) {
-        const bCheck = await desktop.commands.run('ss -tlpn | grep 9223 || true', { timeoutMs: 2500 }).catch(() => ({ stdout: '' }));
-        if (bCheck.stdout.includes('9223')) break;
-        await new Promise((r) => setTimeout(r, 250));
-      }
-    };
-
-    // 3. Ensure CDP socket bridge (0.0.0.0:9223 -> 127.0.0.1:9222) is active
-    if (!hasCdpBridge) {
-      await startCdpBridge();
+      await desktop.commands.run(`bash -c '${bootstrapParts.join('\n')}'`, { timeoutMs: 14000 }).catch(() => {});
+    } else {
+      console.log('[BrowserManager] Existing Chrome, proxy, and CDP bridge are all warm. Connecting immediately!');
     }
+
+    if (this.proxyConfig.enabled) {
+      this.proxyVerifiedAt = Date.now();
+      this.proxyVerifiedUser = expectedProxyUser;
+    }
+
+    const restartCdpBridge = async () => {
+      console.log('[BrowserManager] Restarting CDP socket bridge on port 9223...');
+      await writeSandboxFile(desktop, '/home/user/e2b_cdp_bridge.py', cdpForwarderScript);
+      await desktop.commands.run(
+        'fuser -k 9223/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_cdp_bridge.py </dev/null >/home/user/forwarder.log 2>&1 & for i in $(seq 1 25); do ss -tlpn 2>/dev/null | grep -q ":9223 " && break; sleep 0.1; done',
+        { timeoutMs: 6000 }
+      );
+    };
 
     const host = desktop.getHost(9223);
     const versionUrl = `https://${host}/json/version`;
@@ -687,20 +744,20 @@ server()
     let bridgeRestarted = false;
     for (let attempt = 0; attempt < 6; attempt++) {
       try {
-        const res = await fetch(versionUrl, { signal: AbortSignal.timeout(3000) });
+        const res = await fetch(versionUrl, { signal: AbortSignal.timeout(2500) });
         if (res.ok) {
           versionData = await res.json();
           break;
         }
       } catch {
-        // If an existing CDP bridge isn't responding after 2 tries, restart it immediately instead of burning 45s
+        // If an existing CDP bridge isn't responding after 2 tries, restart it immediately instead of burning time
         if (attempt === 1 && hasCdpBridge && !bridgeRestarted) {
           bridgeRestarted = true;
           console.warn('[BrowserManager] Existing CDP bridge on 9223 unresponsive. Restarting bridge...');
-          await startCdpBridge().catch(() => {});
+          await restartCdpBridge().catch(() => {});
           continue;
         }
-        await new Promise((r) => setTimeout(r, 400));
+        await new Promise((r) => setTimeout(r, 250));
       }
     }
 
@@ -962,17 +1019,19 @@ server()
       this.patchEvaluateForTsx(this.page.mainFrame());
     }
 
-    await Promise.race([
-      this.hydrateSessionFromCheckpoint(),
-      new Promise<void>((resolve) =>
-        setTimeout(() => {
-          console.warn('[BrowserManager] hydrateSessionFromCheckpoint timed out after 6s, continuing navigation.');
-          resolve();
-        }, 6000)
-      ),
+    await Promise.all([
+      Promise.race([
+        this.hydrateSessionFromCheckpoint(),
+        new Promise<void>((resolve) =>
+          setTimeout(() => {
+            console.warn('[BrowserManager] hydrateSessionFromCheckpoint timed out after 3s, continuing navigation.');
+            resolve();
+          }, 3000)
+        ),
+      ]),
+      this.applyViewportToActivePage(this.page),
+      this.injectStealthScripts(this.page),
     ]);
-    await this.applyViewportToActivePage(this.page);
-    await this.injectStealthScripts(this.page);
     return this.page;
   }
 
@@ -1235,12 +1294,13 @@ server()
       }
     } catch {}
 
+    this.invalidateStateSummaryCache();
     try {
       await page.goto(targetUrl, {
         waitUntil: 'domcontentloaded',
         timeout: 12000,
       });
-      await new Promise((r) => setTimeout(r, 450));
+      await new Promise((r) => setTimeout(r, 200));
     } catch (e: any) {
       const errMsg = String(e?.message || e || '');
       if (errMsg.toLowerCase().includes('timeout') || e?.name === 'TimeoutError') {
@@ -1269,6 +1329,7 @@ server()
         errMsg.includes('ERR_CONNECTION_RESET')
       ) {
         console.warn(`[BrowserManager] Proxy/tunnel error on ${targetUrl} (${errMsg}). Refreshing proxy session...`);
+        this.proxyVerifiedAt = 0;
         rotateOxylabsSession(this.proxyConfig);
         if (this.desktop) {
           const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
@@ -1277,7 +1338,9 @@ server()
             'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &',
             { timeoutMs: 5000 }
           );
-          await new Promise((r) => setTimeout(r, 600));
+          this.proxyVerifiedAt = Date.now();
+          this.proxyVerifiedUser = buildOxylabsUsername(this.proxyConfig);
+          await new Promise((r) => setTimeout(r, 450));
           try {
             await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 12000 });
           } catch (retryErr: any) {
@@ -1461,6 +1524,7 @@ server()
    * Dispatches full React-compatible pointer/mouse events on the target element.
    */
   public async click(selector: string): Promise<string> {
+    this.invalidateStateSummaryCache();
     const page = await this.ensurePage();
     const trimmed = selector.trim();
     const textHint = this.extractTextHintFromSelector(trimmed);
@@ -1888,6 +1952,7 @@ server()
    * Automatically handles multi-box OTP inputs (4-6 single-digit inputs) and 1-step phone number pivots from OTP modals.
    */
   public async type(selector: string, text: string, pressEnter: boolean = false): Promise<string> {
+    this.invalidateStateSummaryCache();
     const page = await this.ensurePage();
     const trimmed = selector.trim();
     const textHint = this.extractTextHintFromSelector(trimmed);
@@ -2070,6 +2135,7 @@ server()
   }
 
   public async pressKey(key: string): Promise<string> {
+    this.invalidateStateSummaryCache();
     const page = await this.ensurePage();
     await page.keyboard.press(key);
     return `Pressed key: ${key}`;
@@ -2134,6 +2200,7 @@ server()
   }
 
   public async scroll(options: ScrollOptions = {}): Promise<string> {
+    this.invalidateStateSummaryCache();
     const page = await this.ensurePage();
     const direction = options.direction || 'down';
     const amount = options.amount ?? 500;
@@ -2240,6 +2307,7 @@ server()
   }
 
   public async evaluate(script: string): Promise<string> {
+    this.invalidateStateSummaryCache();
     const page = await this.ensurePage();
     const rawFrames = this.getActiveFrames(page);
     const MAX_EVAL_RESULT_CHARS = 12000;
@@ -2451,10 +2519,17 @@ server()
         }
       }
 
-      // Brief settle between batched steps
-      await new Promise((r) => setTimeout(r, 350));
+      // Adaptive settle between batched steps (short for clicks/typing/scrolls, slightly longer after navigate)
+      const isLastStep = i === steps.length - 1;
+      const settleMs = step.action === 'navigate' ? 220 : isLastStep ? 120 : 140;
+      if (step.action !== 'wait') {
+        await new Promise((r) => setTimeout(r, settleMs));
+      }
 
-      if (stopOnQrFound && step.action !== 'extract_qr' && step.action !== 'navigate') {
+      const liveUrlLower = this.getCurrentUrl().toLowerCase();
+      const likelyPaymentUrl =
+        /checkout|payment|pay|cart|zpaykit|razorpay|juspay|payu|easebuzz|upi|bkgpaymentoptions/i.test(liveUrlLower);
+      if (stopOnQrFound && likelyPaymentUrl && step.action !== 'extract_qr' && step.action !== 'navigate') {
         const quickQr = await this.tryFastScanUpiUri();
         if (quickQr) {
           const fullQrResult = await this.extractQrCode();
@@ -2464,7 +2539,7 @@ server()
       }
     }
 
-    const stateSummary = await this.getStateSummary(2000);
+    const stateSummary = await this.getStateSummary(2200);
     return `${logs.join('\n')}\n\n${stateSummary}`;
   }
 
@@ -3149,16 +3224,15 @@ ${detailsBlock}🔗 Tap to Pay on Mobile: ${links.payUrl}
         await this.recoverBrokenCheckoutIframe(this.page).catch(() => {});
         url = this.page.url();
       }
-      let title = await this.page.title().catch(() => '');
-      let content = '';
-      try {
-        content = await this.getContent(undefined, maxLength);
-      } catch {
-        content = '(Unable to extract page text)';
-      }
+      // Run title, content, and interactive selector scans in parallel over CDP!
+      let [title, content, interactiveElements] = await Promise.all([
+        this.page.title().catch(() => ''),
+        this.getContent(undefined, maxLength).catch(() => '(Unable to extract page text)'),
+        this.getInteractiveElementsSummary(30).catch(() => ''),
+      ]);
 
-      const lowerTitle = title.toLowerCase();
-      const lowerContent = content.toLowerCase();
+      const lowerTitle = String(title || '').toLowerCase();
+      const lowerContent = String(content || '').toLowerCase();
       const isBlocked =
         lowerTitle.includes('access denied') ||
         lowerTitle.includes('attention required') ||
@@ -3170,13 +3244,31 @@ ${detailsBlock}🔗 Tap to Pay on Mobile: ${links.payUrl}
         const recovered = await this.handleCloudflareChallenge(this.page, 12000).catch(() => false);
         if (recovered) {
           url = this.page.url();
-          title = await this.page.title().catch(() => '');
-          content = await this.getContent(undefined, maxLength).catch(() => content);
+          [title, content, interactiveElements] = await Promise.all([
+            this.page.title().catch(() => ''),
+            this.getContent(undefined, maxLength).catch(() => content),
+            this.getInteractiveElementsSummary(30).catch(() => interactiveElements),
+          ]);
         }
       }
 
-      const interactiveElements = await this.getInteractiveElementsSummary(30);
-      await this.captureLivePageOriginState(this.page).catch(() => {});
+      // Throttle non-blocking origin state capture (max once every 15s per origin) so it never slows down step turns
+      const originNow = (() => {
+        try {
+          return new URL(url).origin;
+        } catch {
+          return '';
+        }
+      })();
+      if (
+        originNow &&
+        (originNow !== this.lastOriginCaptureOrigin || Date.now() - this.lastOriginCaptureAt > 15_000)
+      ) {
+        this.lastOriginCaptureOrigin = originNow;
+        this.lastOriginCaptureAt = Date.now();
+        void this.captureLivePageOriginState(this.page).catch(() => {});
+      }
+
       this.cachedPageUrl = url || '';
       this.cachedPageTitle = title || '';
       this.cachedPageSnippet = (content || '').slice(0, 1200);
@@ -3184,11 +3276,13 @@ ${detailsBlock}🔗 Tap to Pay on Mobile: ${links.payUrl}
         ? `\n- Interactive Elements (Use these exact selectors with browser_click / browser_type / browser_batch_actions):\n${interactiveElements}`
         : '';
 
-      return `[Current Browser Page State]:
+      const formatted = `[Current Browser Page State]:
 - URL: ${url}
 - Title: "${title}"${interactiveSection}
 - Visible Content Preview:
 ${content}`;
+      this.lastStateSummaryCache = { text: formatted, url: url || '', capturedAt: Date.now() };
+      return formatted;
     } catch (err: any) {
       return `[Browser State]: Error inspecting page state: ${err.message}`;
     }

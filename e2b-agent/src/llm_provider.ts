@@ -65,13 +65,21 @@ export function getGoogleGenAIClient(): GoogleGenAI {
   return cachedGenAiClient;
 }
 
+let cachedGoogleProvider: ReturnType<typeof createGoogleGenerativeAI> | null = null;
+let cachedGoogleProviderKey = '';
+
 function getGoogleProvider() {
-  return createGoogleGenerativeAI({
-    apiKey: getGeminiApiKey(),
-    headers: {
-      'User-Agent': 'aistudio-build',
-    },
-  });
+  const apiKey = getGeminiApiKey();
+  if (!cachedGoogleProvider || cachedGoogleProviderKey !== apiKey) {
+    cachedGoogleProvider = createGoogleGenerativeAI({
+      apiKey,
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    });
+    cachedGoogleProviderKey = apiKey;
+  }
+  return cachedGoogleProvider;
 }
 
 function getAntigravityAnthropicProvider() {
@@ -109,6 +117,8 @@ function normalizeDirectGeminiModelId(raw: string): string {
   return 'gemini-4-hydrogen';
 }
 
+export type AgentReasoningTier = 'low' | 'medium' | 'high';
+
 export interface LlmModelCandidate {
   id: string;
   provider: 'gemini' | 'antigravity_proxy';
@@ -120,11 +130,19 @@ export interface LlmModelCandidate {
  * Returns ordered candidate models for the autonomous agent loop (`agent.ts`)
  * and router/assistant calls (`telegram_bot.ts`).
  *
- * When `GEMINI_API_KEY` is configured, calls go directly to the official Gemini API
- * using `gemini-4-hydrogen` (no Antigravity proxy).
- * If `GEMINI_API_KEY` is not set, falls back to the Antigravity proxy.
+ * Uses fast `low` thinking by default for snappy per-step latency, and dynamically
+ * escalates to `medium` or `high` when the agent encounters errors, complex blockers,
+ * or stagnation/loop recovery.
  */
-export function getLlmCandidateModels(mode: 'agent' | 'router' = 'agent'): LlmModelCandidate[] {
+export function getLlmCandidateModels(
+  mode: 'agent' | 'router' = 'agent',
+  reasoningTier?: AgentReasoningTier
+): LlmModelCandidate[] {
+  const effectiveTier: AgentReasoningTier =
+    reasoningTier === 'high' || reasoningTier === 'medium' || reasoningTier === 'low'
+      ? reasoningTier
+      : 'low';
+
   if (hasGeminiApiKey()) {
     const google = getGoogleProvider();
     const rawPrimary = (process.env.GEMINI_MODEL || process.env.LLM_MODEL || 'gemini-4-hydrogen').trim();
@@ -137,7 +155,6 @@ export function getLlmCandidateModels(mode: 'agent' | 'router' = 'agent'): LlmMo
         'gemini-3.5-flash-lite',
       ])
     );
-    const thinkingLevel = mode === 'router' ? 'low' : 'medium';
 
     return modelIds.map((id) => ({
       id,
@@ -147,7 +164,7 @@ export function getLlmCandidateModels(mode: 'agent' | 'router' = 'agent'): LlmMo
         ? {
             google: {
               thinkingConfig: {
-                thinkingLevel,
+                thinkingLevel: effectiveTier,
               },
             },
           }
@@ -157,16 +174,23 @@ export function getLlmCandidateModels(mode: 'agent' | 'router' = 'agent'): LlmMo
 
   // Fallback to Antigravity proxy only when GEMINI_API_KEY is not configured
   const anthropic = getAntigravityAnthropicProvider();
+  const tierProxyDefault =
+    effectiveTier === 'high'
+      ? 'gemini-4-hydrogen-high'
+      : effectiveTier === 'medium'
+      ? 'gemini-4-hydrogen-medium'
+      : 'gemini-4-hydrogen-low';
   const primaryProxyId = (
     process.env.ANTIGRAVITY_MODEL ||
     process.env.LLM_MODEL ||
-    'gemini-4-hydrogen-medium'
+    tierProxyDefault
   ).trim();
   const proxyModelIds = Array.from(
     new Set([
+      mode === 'agent' && reasoningTier ? tierProxyDefault : primaryProxyId,
       primaryProxyId,
-      'gemini-4-hydrogen-medium',
       'gemini-4-hydrogen-low',
+      'gemini-4-hydrogen-medium',
       'gemini-4-hydrogen-high',
       'gemini-3.5-flash-lite',
       'gemini-3.8-flash-tiered',
