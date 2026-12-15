@@ -43,6 +43,7 @@ import {
   type ScreenshotMeta,
   type ViewportConfig,
 } from './browser';
+import { getActiveProxySummary } from './proxy';
 import {
   getSession,
   createSession,
@@ -235,6 +236,10 @@ if (!isTest) {
   process.env.PROXY_SESSTIME = (process.env.PROXY_SESSTIME || '30').trim();
   process.env.COMPOSIO_API_KEY = (process.env.COMPOSIO_API_KEY || '').trim();
   process.env.GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
+  process.env.TAILSCALE_ENABLED = (process.env.TAILSCALE_ENABLED || '').trim();
+  process.env.TAILSCALE_AUTHKEY = (process.env.TAILSCALE_AUTHKEY || '').trim();
+  process.env.TAILSCALE_EXIT_NODE = (process.env.TAILSCALE_EXIT_NODE || '').trim();
+  process.env.TAILSCALE_HOSTNAME = (process.env.TAILSCALE_HOSTNAME || 'windface-e2b').trim();
 }
 let token = (process.env.TELEGRAM_BOT_TOKEN || (isTest ? 'test-bot-token' : '')).trim();
 const isBotStopped = (process.env.BOT_STOPPED ?? 'true') === 'true';
@@ -2005,13 +2010,14 @@ if (!isTest) {
     const hasE2b = Boolean((process.env.E2B_API_KEY || '').trim());
     const llmSummary = getActiveLlmProviderSummary();
     const supabaseSummary = await getSupabaseHealthSummary();
+    const proxySummary = getActiveProxySummary();
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(
       isBotStopped
-        ? `Windface Backend API is running on port ${appPort} (Mode: Mobile & Web API, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
+        ? `Windface Backend API is running on port ${appPort} (Mode: Mobile & Web API, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, Proxy: ${proxySummary}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
         : isPollingActive
-        ? `Windface Server is running on port ${appPort} (Mode: API + Telegram, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
-        : `Windface Backend API is running on port ${appPort} (Mode: Mobile & Web API, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
+        ? `Windface Server is running on port ${appPort} (Mode: API + Telegram, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, Proxy: ${proxySummary}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
+        : `Windface Backend API is running on port ${appPort} (Mode: Mobile & Web API, E2B Key: ${hasE2b ? 'LOADED' : 'MISSING'}, Proxy: ${proxySummary}, LLM: ${llmSummary}, Supabase: ${supabaseSummary}).\n`
     );
   };
   if (typeof (globalThis as any).__attachWindfaceHttpHandler === 'function') {

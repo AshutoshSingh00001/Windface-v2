@@ -9,7 +9,10 @@ import {
   buildOxylabsUsername,
   generatePythonProxyScript,
   rotateOxylabsSession,
+  getTailscaleProxyConfig,
+  generateTailscaleBootstrapScript,
   type OxylabsConfig,
+  type TailscaleProxyConfig,
 } from './proxy';
 import { buildE2bUpiGatewayPy } from './upi_page';
 import {
@@ -512,15 +515,82 @@ export class BrowserManager {
     return this.proxyConfig;
   }
 
+  private async ensureTailscaleProxyReady(
+    desktop: Sandbox,
+    tsConfig: TailscaleProxyConfig
+  ): Promise<boolean> {
+    const scriptPath = '/home/user/.tailscale_bootstrap.sh';
+    try {
+      console.log(`[BrowserManager] Starting Tailscale Exit Node proxy on 127.0.0.1:8888 (exit: ${tsConfig.exitNode})...`);
+      const script = generateTailscaleBootstrapScript(tsConfig, 8888);
+      await writeSandboxFile(desktop, scriptPath, script);
+      const res = await desktop.commands
+        .run(`chmod 600 ${scriptPath} && bash ${scriptPath}; EC=$?; rm -f ${scriptPath}; exit $EC`, {
+          timeoutMs: 45000,
+        })
+        .catch((err: any) => ({
+          stdout: String(err?.result?.stdout || ''),
+          stderr: String(err?.result?.stderr || err?.message || ''),
+        }));
+      const out = `${res?.stdout || ''}\n${res?.stderr || ''}`.trim();
+      const readyMatch = out.match(/TAILSCALE_PROXY_READY\s+IP=([^\s]+)/);
+      if (readyMatch) {
+        console.log(
+          `[BrowserManager] Tailscale Exit Node proxy READY on 127.0.0.1:8888 (exit: ${tsConfig.exitNode}, outbound IP: ${readyMatch[1]}).`
+        );
+        return true;
+      }
+      console.warn(
+        `[BrowserManager] Tailscale Exit Node (${tsConfig.exitNode}) not reachable (${out.replace(/\s+/g, ' ').slice(0, 240)}). Falling back to backup proxy if configured.`
+      );
+      return false;
+    } catch (err: any) {
+      await desktop.commands.run(`rm -f ${scriptPath}`, { timeoutMs: 3000 }).catch(() => {});
+      console.warn('[BrowserManager] Tailscale bootstrap error:', err?.message || err);
+      return false;
+    }
+  }
+
   /**
    * Hot-reloads proxy configuration from environment variables and updates the sandbox proxy bridge on port 8888
-   * if credentials or session parameters changed.
+   * if credentials or session parameters changed. Prefers Tailscale Exit Node when configured.
    */
   public async refreshProxyBridgeIfNeeded(force = false): Promise<void> {
     if (!this.desktop) return;
     if (!this.explicitProxyOption) {
       this.proxyConfig = getOxylabsConfig();
     }
+
+    const tsConfig = getTailscaleProxyConfig();
+    if (tsConfig.enabled) {
+      const expectedTsKey = `tailscale:${tsConfig.exitNode}`;
+      if (
+        !force &&
+        this.proxyVerifiedAt > 0 &&
+        this.proxyVerifiedUser === expectedTsKey &&
+        Date.now() - this.proxyVerifiedAt < 60_000
+      ) {
+        return;
+      }
+      const tsCheck = await this.desktop.commands
+        .run(
+          `(ss -tlpn 2>/dev/null | grep -q ":8888 " && pgrep -x tailscaled >/dev/null 2>&1 && ( /home/user/.tailscale-bin/tailscale --socket=/home/user/.tailscale/tailscaled.sock status --json 2>/dev/null || tailscale --socket=/home/user/.tailscale/tailscaled.sock status --json 2>/dev/null ) | grep -qE '"BackendState"[[:space:]]*:[[:space:]]*"Running"') && echo "TS_PROXY_OK" || true`,
+          { timeoutMs: 4000 }
+        )
+        .catch(() => ({ stdout: '' }));
+      if (tsCheck.stdout.includes('TS_PROXY_OK')) {
+        this.proxyVerifiedAt = Date.now();
+        this.proxyVerifiedUser = expectedTsKey;
+        return;
+      }
+      const tsReady = await this.ensureTailscaleProxyReady(this.desktop, tsConfig);
+      if (tsReady) {
+        this.proxyVerifiedAt = Date.now();
+        this.proxyVerifiedUser = expectedTsKey;
+        return;
+      }
+    }
+
     if (!this.proxyConfig.enabled) return;
 
     const expectedProxyUser = buildOxylabsUsername(this.proxyConfig);
@@ -563,20 +633,33 @@ export class BrowserManager {
     if (!this.explicitProxyOption) {
       this.proxyConfig = getOxylabsConfig();
     }
+    const tsConfig = getTailscaleProxyConfig();
 
     const expectedProxyUser = buildOxylabsUsername(this.proxyConfig);
     const netCheck = await desktop.commands
       .run(
-        `ss -tlpn || true; (curl -sf --max-time 2 http://127.0.0.1:9222/json/version >/dev/null 2>&1 && echo "CHROME_CDP_OK" || true); (grep -q "DIRECT_FALLBACK_V7" /home/user/e2b_proxy_bridge.py 2>/dev/null && grep -q "EXPECTED_USER=${expectedProxyUser}" /home/user/e2b_proxy_bridge.py 2>/dev/null) && echo "PROXY_V7_OK" || true`,
+        `ss -tlpn || true; (curl -sf --max-time 2 http://127.0.0.1:9222/json/version >/dev/null 2>&1 && echo "CHROME_CDP_OK" || true); (pgrep -x tailscaled >/dev/null 2>&1 && ( /home/user/.tailscale-bin/tailscale --socket=/home/user/.tailscale/tailscaled.sock status --json 2>/dev/null || tailscale --socket=/home/user/.tailscale/tailscaled.sock status --json 2>/dev/null ) | grep -qE '"BackendState"[[:space:]]*:[[:space:]]*"Running"') && echo "TS_PROXY_OK" || true; (grep -q "DIRECT_FALLBACK_V7" /home/user/e2b_proxy_bridge.py 2>/dev/null && grep -q "EXPECTED_USER=${expectedProxyUser}" /home/user/e2b_proxy_bridge.py 2>/dev/null) && echo "PROXY_V7_OK" || true`,
         { timeoutMs: 6000 }
       )
       .catch(() => ({ stdout: '' }));
     const hasChromePort = netCheck.stdout.includes('9222');
     const hasHealthyChrome = hasChromePort && netCheck.stdout.includes('CHROME_CDP_OK');
-    const hasProxy = !this.proxyConfig.enabled || (netCheck.stdout.includes('8888') && netCheck.stdout.includes('PROXY_V7_OK'));
+    const hasPort8888 = netCheck.stdout.includes('8888');
+    const hasTailscaleProxy = hasPort8888 && netCheck.stdout.includes('TS_PROXY_OK');
+    const hasOxylabsProxy = hasPort8888 && netCheck.stdout.includes('PROXY_V7_OK');
     const hasCdpBridge = netCheck.stdout.includes('9223');
 
-    const needProxyStart = this.proxyConfig.enabled && !hasProxy;
+    let usingTailscaleProxy = false;
+    if (tsConfig.enabled) {
+      if (hasTailscaleProxy) {
+        usingTailscaleProxy = true;
+      } else {
+        usingTailscaleProxy = await this.ensureTailscaleProxyReady(desktop, tsConfig);
+      }
+    }
+
+    const anyProxyEnabled = usingTailscaleProxy || this.proxyConfig.enabled;
+    const needProxyStart = !usingTailscaleProxy && this.proxyConfig.enabled && !hasOxylabsProxy;
     const needChromeStart = !hasHealthyChrome;
     const needCdpStart = !hasCdpBridge;
 
@@ -652,7 +735,7 @@ server()
 
     if (needProxyStart || needChromeStart || needCdpStart) {
       let proxyFlags = '';
-      if (this.proxyConfig.enabled) {
+      if (anyProxyEnabled) {
         proxyFlags =
           '--proxy-server="http://127.0.0.1:8888" ' +
           '--proxy-bypass-list="<-loopback>;127.0.0.1;localhost;*.e2b.app;*.e2b.dev"';
@@ -723,7 +806,10 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
       console.log('[BrowserManager] Existing Chrome, proxy, and CDP bridge are all warm. Connecting immediately!');
     }
 
-    if (this.proxyConfig.enabled) {
+    if (usingTailscaleProxy) {
+      this.proxyVerifiedAt = Date.now();
+      this.proxyVerifiedUser = `tailscale:${tsConfig.exitNode}`;
+    } else if (this.proxyConfig.enabled) {
       this.proxyVerifiedAt = Date.now();
       this.proxyVerifiedUser = expectedProxyUser;
     }

@@ -69,6 +69,178 @@ export function getOxylabsConfig(): OxylabsConfig {
   };
 }
 
+export interface TailscaleProxyConfig {
+  enabled: boolean;
+  authKey: string;
+  exitNode: string;
+  hostname: string;
+}
+
+/**
+ * Returns Tailscale Exit Node proxy configuration from environment variables.
+ * Automatically activates when both TAILSCALE_AUTHKEY and TAILSCALE_EXIT_NODE are set
+ * (unless TAILSCALE_ENABLED=false).
+ */
+export function getTailscaleProxyConfig(): TailscaleProxyConfig {
+  const authKey = (process.env.TAILSCALE_AUTHKEY || '').trim();
+  const exitNode = (process.env.TAILSCALE_EXIT_NODE || '').trim();
+  const hostname = (process.env.TAILSCALE_HOSTNAME || 'windface-e2b').trim() || 'windface-e2b';
+  const explicitFlag = (process.env.TAILSCALE_ENABLED || '').trim().toLowerCase();
+  const enabled =
+    explicitFlag !== 'false' &&
+    explicitFlag !== '0' &&
+    Boolean(authKey) &&
+    Boolean(exitNode);
+
+  return {
+    enabled,
+    authKey,
+    exitNode,
+    hostname,
+  };
+}
+
+export function getActiveProxySummary(): string {
+  const ts = getTailscaleProxyConfig();
+  if (ts.enabled) {
+    return `Tailscale Exit Node (${ts.exitNode})`;
+  }
+  const oxy = getOxylabsConfig();
+  if (oxy.enabled && oxy.username) {
+    return `Oxylabs (${oxy.country || 'in'}${oxy.city ? '/' + oxy.city : ''})`;
+  }
+  return 'Direct';
+}
+
+/**
+ * Generates an in-sandbox bash script that installs Tailscale static binaries into
+ * /home/user/.tailscale-bin (no sudo/apt needed), runs tailscaled in userspace-networking
+ * mode with an outbound HTTP proxy on 127.0.0.1:<localPort>, connects to the configured
+ * exit node, and verifies outbound IP connectivity.
+ */
+export function generateTailscaleBootstrapScript(
+  config: TailscaleProxyConfig,
+  localPort = 8888
+): string {
+  const safeExitNode = config.exitNode.replace(/[^a-zA-Z0-9._:-]/g, '');
+  const safeHostname = config.hostname.replace(/[^a-zA-Z0-9-]/g, '') || 'windface-e2b';
+  const safePort = Math.max(1024, Math.min(65535, Math.round(localPort || 8888)));
+  const escapedAuthKey = config.authKey.replace(/'/g, `'\\''`);
+
+  return `#!/usr/bin/env bash
+# TAILSCALE_EXIT_PROXY_V1
+# EXIT_NODE=${safeExitNode}
+set -e
+TS_DIR="/home/user/.tailscale"
+TS_BIN_DIR="/home/user/.tailscale-bin"
+TS_SOCK="$TS_DIR/tailscaled.sock"
+TS_STATE="$TS_DIR/tailscaled.state"
+mkdir -p "$TS_DIR" "$TS_BIN_DIR"
+chmod 700 "$TS_DIR"
+
+TAILSCALED_BIN=""
+TAILSCALE_BIN=""
+if [ -x "$TS_BIN_DIR/tailscaled" ] && [ -x "$TS_BIN_DIR/tailscale" ]; then
+  TAILSCALED_BIN="$TS_BIN_DIR/tailscaled"
+  TAILSCALE_BIN="$TS_BIN_DIR/tailscale"
+elif command -v tailscaled >/dev/null 2>&1 && command -v tailscale >/dev/null 2>&1; then
+  TAILSCALED_BIN="$(command -v tailscaled)"
+  TAILSCALE_BIN="$(command -v tailscale)"
+else
+  ARCH_RAW="$(uname -m)"
+  TS_ARCH="amd64"
+  if [ "$ARCH_RAW" = "aarch64" ] || [ "$ARCH_RAW" = "arm64" ]; then
+    TS_ARCH="arm64"
+  fi
+  TGZ_NAME="$(curl -fsSL --max-time 10 https://pkgs.tailscale.com/stable/ | grep -oE "tailscale_[0-9]+\\.[0-9]+\\.[0-9]+_\${TS_ARCH}\\.tgz" | head -n 1)"
+  if [ -z "$TGZ_NAME" ]; then
+    echo "TAILSCALE_INSTALL_FAILED: could not resolve tarball"
+    exit 1
+  fi
+  curl -fsSL --max-time 25 "https://pkgs.tailscale.com/stable/$TGZ_NAME" -o /tmp/tailscale.tgz
+  tar -xzf /tmp/tailscale.tgz -C /tmp
+  EXTRACTED_DIR="/tmp/\${TGZ_NAME%.tgz}"
+  cp "$EXTRACTED_DIR/tailscaled" "$TS_BIN_DIR/tailscaled"
+  cp "$EXTRACTED_DIR/tailscale" "$TS_BIN_DIR/tailscale"
+  chmod +x "$TS_BIN_DIR/tailscaled" "$TS_BIN_DIR/tailscale"
+  rm -rf /tmp/tailscale.tgz "$EXTRACTED_DIR"
+  TAILSCALED_BIN="$TS_BIN_DIR/tailscaled"
+  TAILSCALE_BIN="$TS_BIN_DIR/tailscale"
+fi
+
+# Firecracker microVMs (E2B) only have link-local 169.254.x.x on eth0, which causes Tailscale netmon
+# to think the network is offline. Bringing dummy0 up with a non-link-local IP lets tailscaled connect
+# while leaving eth0 and the default route completely untouched.
+sudo -n ip addr add 10.250.250.1/32 dev dummy0 2>/dev/null || true
+sudo -n ip link set dummy0 up 2>/dev/null || true
+
+# Stop any prior Python proxy holding the local proxy port
+if ss -tlpn 2>/dev/null | grep -q ":${safePort} " && ! pgrep -x tailscaled >/dev/null 2>&1; then
+  fuser -k ${safePort}/tcp >/dev/null 2>&1 || true
+  sleep 0.2
+fi
+
+if ! pgrep -x tailscaled >/dev/null 2>&1 || ! ss -tlpn 2>/dev/null | grep -q ":${safePort} "; then
+  pkill -x tailscaled >/dev/null 2>&1 || true
+  sleep 0.2
+  rm -f "$TS_SOCK"
+  nohup "$TAILSCALED_BIN" \\
+    --tun=userspace-networking \\
+    --state="$TS_STATE" \\
+    --socket="$TS_SOCK" \\
+    --socks5-server=127.0.0.1:1055 \\
+    --outbound-http-proxy-listen=127.0.0.1:${safePort} \\
+    </dev/null >/home/user/tailscaled.log 2>&1 &
+  for i in $(seq 1 50); do
+    if [ -S "$TS_SOCK" ] && ss -tlpn 2>/dev/null | grep -q ":${safePort} "; then
+      break
+    fi
+    sleep 0.1
+  done
+fi
+
+if [ ! -S "$TS_SOCK" ]; then
+  echo "TAILSCALE_DAEMON_FAILED"
+  exit 1
+fi
+
+"$TAILSCALE_BIN" --socket="$TS_SOCK" up \\
+  --authkey='${escapedAuthKey}' \\
+  --hostname="${safeHostname}" \\
+  --exit-node="${safeExitNode}" \\
+  --exit-node-allow-lan-access=false \\
+  --accept-dns=true \\
+  --accept-routes=false \\
+  --timeout=15s >/home/user/tailscale_up.log 2>&1 || true
+
+# Confirm Tailscale actually reached Running state (prevents leaking direct US E2B IP when logged out)
+if ! "$TAILSCALE_BIN" --socket="$TS_SOCK" status --json 2>/dev/null | grep -qE '"BackendState"[[:space:]]*:[[:space:]]*"Running"'; then
+  echo "TAILSCALE_NOT_RUNNING EXIT=${safeExitNode}"
+  "$TAILSCALE_BIN" --socket="$TS_SOCK" status 2>&1 | head -n 10 || true
+  exit 2
+fi
+
+# Verify outbound HTTP proxy connectivity through the exit node
+OUT_IP=""
+for i in 1 2; do
+  OUT_IP="$(curl -sf --max-time 6 -x http://127.0.0.1:${safePort} https://api.ipify.org 2>/dev/null || true)"
+  if [ -n "$OUT_IP" ]; then
+    break
+  fi
+  sleep 1
+done
+
+if [ -n "$OUT_IP" ]; then
+  echo "TAILSCALE_PROXY_READY IP=$OUT_IP EXIT=${safeExitNode}"
+  exit 0
+else
+  echo "TAILSCALE_EXIT_UNREACHABLE EXIT=${safeExitNode}"
+  "$TAILSCALE_BIN" --socket="$TS_SOCK" status 2>&1 | head -n 12 || true
+  exit 2
+fi
+`;
+}
+
 export function rotateOxylabsSession(config: OxylabsConfig): OxylabsConfig {
   const nextSessionId = String(Math.floor(1000000000 + Math.random() * 9000000000));
   config.sessionId = nextSessionId;
