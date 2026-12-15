@@ -261,15 +261,44 @@ if ! "$TAILSCALE_BIN" --socket="$TS_SOCK" status --json 2>/dev/null | grep -qE '
   exit 2
 fi
 
-# Verify outbound HTTP proxy connectivity through the exit node
-OUT_IP=""
-for i in 1 2; do
-  OUT_IP="$(curl -sf --max-time 6 -x http://127.0.0.1:${safePort} https://api.ipify.org 2>/dev/null || true)"
-  if [ -n "$OUT_IP" ]; then
-    break
-  fi
-  sleep 1
-done
+# Verify outbound HTTP proxy connectivity through the exit node.
+# After E2B VM pause/resume, tailscaled can briefly hold stale DERP/WireGuard sockets before noticing time jump.
+OUT_IP="$(curl -sf --max-time 6 -x http://127.0.0.1:${safePort} https://api.ipify.org 2>/dev/null || true)"
+if [ -z "$OUT_IP" ]; then
+  # Nudge magicsock/DERP immediately with a peer ping and retry
+  "$TAILSCALE_BIN" --socket="$TS_SOCK" ping -c 1 --timeout=5s "${safeExitNode}" >/dev/null 2>&1 || true
+  OUT_IP="$(curl -sf --max-time 8 -x http://127.0.0.1:${safePort} https://api.ipify.org 2>/dev/null || true)"
+fi
+
+if [ -z "$OUT_IP" ]; then
+  # Flush stale post-pause TCP/DERP sockets cleanly by restarting tailscaled (keeping state intact)
+  pkill -x tailscaled >/dev/null 2>&1 || true
+  sleep 0.2
+  rm -f "$TS_SOCK"
+  nohup "$TAILSCALED_BIN" \\
+    --tun=userspace-networking \\
+    --state="$TS_STATE" \\
+    --socket="$TS_SOCK" \\
+    --socks5-server=127.0.0.1:1055 \\
+    --outbound-http-proxy-listen=127.0.0.1:${safePort} \\
+    </dev/null >/home/user/tailscaled.log 2>&1 &
+  for i in $(seq 1 40); do
+    if [ -S "$TS_SOCK" ] && ss -tlpn 2>/dev/null | grep -q ":${safePort} "; then
+      break
+    fi
+    sleep 0.1
+  done
+  "$TAILSCALE_BIN" --socket="$TS_SOCK" up \\
+    --authkey='${escapedAuthKey}' \\
+    --hostname="${safeHostname}" \\
+    --exit-node="${safeExitNode}" \\
+    --exit-node-allow-lan-access=false \\
+    --accept-dns=true \\
+    --accept-routes=false \\
+    --timeout=15s >/home/user/tailscale_up.log 2>&1 || true
+  "$TAILSCALE_BIN" --socket="$TS_SOCK" ping -c 1 --timeout=5s "${safeExitNode}" >/dev/null 2>&1 || true
+  OUT_IP="$(curl -sf --max-time 8 -x http://127.0.0.1:${safePort} https://api.ipify.org 2>/dev/null || true)"
+fi
 
 if [ -n "$OUT_IP" ]; then
   echo "TAILSCALE_PROXY_READY IP=$OUT_IP EXIT=${safeExitNode}"
