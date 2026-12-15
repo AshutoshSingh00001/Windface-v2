@@ -344,6 +344,9 @@ export class BrowserManager {
   private lastOriginCaptureAt = 0;
   private lastOriginCaptureOrigin = '';
   private viewportConfig: ViewportConfig;
+  private lastAppliedViewportKey = '';
+  private lastConnectWasWarm = false;
+  private hasHydratedCheckpoint = false;
   private capturedOriginsCache = new Map<
     string,
     { localStorage: Array<{ name: string; value: string }>; sessionStorage: Array<{ name: string; value: string }> }
@@ -358,18 +361,32 @@ export class BrowserManager {
     this.onScreenshotCallback = options.onScreenshot;
   }
 
+  private getViewportKey(vp: ViewportConfig): string {
+    return `${vp.mode}:${vp.width}x${vp.height}:${vp.deviceScaleFactor}:${vp.isMobile ? 1 : 0}:${vp.hasTouch ? 1 : 0}`;
+  }
+
   public getViewportConfig(): ViewportConfig {
     return { ...this.viewportConfig };
   }
 
   public async setViewportConfig(
     input: Parameters<typeof normalizeViewportConfig>[0],
-    applyLive = true
+    applyLive = true,
+    resizeX11 = false
   ): Promise<{ viewport: ViewportConfig; appliedLive: boolean }> {
-    this.viewportConfig = normalizeViewportConfig(input);
+    const nextVp = normalizeViewportConfig(input);
+    const nextKey = this.getViewportKey(nextVp);
+    const sameConfig = nextKey === this.getViewportKey(this.viewportConfig);
+    this.viewportConfig = nextVp;
+
+    // 0ms no-op if this exact viewport is already applied on the live page
+    if (sameConfig && this.lastAppliedViewportKey === nextKey && !resizeX11) {
+      return { viewport: this.getViewportConfig(), appliedLive: true };
+    }
+
     let appliedLive = false;
     if (applyLive) {
-      if (this.desktop) {
+      if (resizeX11 && this.desktop) {
         await resizeSandboxX11Display(
           this.desktop,
           this.viewportConfig.width,
@@ -454,6 +471,9 @@ export class BrowserManager {
             await cdp.detach().catch(() => {});
           }
         }
+      }
+      if (applied) {
+        this.lastAppliedViewportKey = this.getViewportKey(vp);
       }
     } catch {}
     return applied;
@@ -662,6 +682,7 @@ export class BrowserManager {
     const needProxyStart = !usingTailscaleProxy && this.proxyConfig.enabled && !hasOxylabsProxy;
     const needChromeStart = !hasHealthyChrome;
     const needCdpStart = !hasCdpBridge;
+    this.lastConnectWasWarm = hasHealthyChrome && !needChromeStart;
 
     const cdpForwarderScript = `
 import socket, threading, re
@@ -723,11 +744,6 @@ server()
     }
     if (needCdpStart) {
       prepWrites.push(writeSandboxFile(desktop, '/home/user/e2b_cdp_bridge.py', cdpForwarderScript));
-    }
-    if (needChromeStart && this.viewportConfig.mode === 'mobile') {
-      prepWrites.push(
-        resizeSandboxX11Display(desktop, this.viewportConfig.width, this.viewportConfig.height).catch(() => false)
-      );
     }
     if (prepWrites.length > 0) {
       await Promise.all(prepWrites);
@@ -1106,19 +1122,30 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
       this.patchEvaluateForTsx(this.page.mainFrame());
     }
 
-    await Promise.all([
-      Promise.race([
-        this.hydrateSessionFromCheckpoint(),
-        new Promise<void>((resolve) =>
-          setTimeout(() => {
-            console.warn('[BrowserManager] hydrateSessionFromCheckpoint timed out after 3s, continuing navigation.');
-            resolve();
-          }, 3000)
-        ),
-      ]),
+    // Skip blocking checkpoint hydration when reconnecting to an already-warm Chrome with its live profile;
+    // on cold launch, tighten hydration wait to 1.2s so startup never stalls for 3s.
+    const shouldHydrateNow = !this.lastConnectWasWarm && !this.hasHydratedCheckpoint;
+    if (shouldHydrateNow) {
+      this.hasHydratedCheckpoint = true;
+    }
+    const initTasks: Promise<any>[] = [
       this.applyViewportToActivePage(this.page),
       this.injectStealthScripts(this.page),
-    ]);
+    ];
+    if (shouldHydrateNow) {
+      initTasks.push(
+        Promise.race([
+          this.hydrateSessionFromCheckpoint(),
+          new Promise<void>((resolve) =>
+            setTimeout(() => {
+              console.warn('[BrowserManager] hydrateSessionFromCheckpoint timed out after 1.2s, continuing navigation.');
+              resolve();
+            }, 1200)
+          ),
+        ])
+      );
+    }
+    await Promise.all(initTasks);
     return this.page;
   }
 
@@ -2399,12 +2426,70 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
   }
 
   /**
-   * Waits briefly for SPA/Next.js pages (e.g. Zepto, Blinkit) to paint real visible content
+   * Instant DOM visual health snapshot (<50ms) to detect blank/error pages before invoking
+   * the vision screenshot reviewer.
+   */
+  public async getVisualHealthSnapshot(): Promise<{
+    url: string;
+    title: string;
+    textLen: number;
+    paintedImgs: number;
+    isChromeError: boolean;
+    isLikelyBlank: boolean;
+  }> {
+    const page = await this.ensurePage();
+    const url = page.url() || '';
+    const isChromeError = url.toLowerCase().startsWith('chrome-error://');
+    if (isChromeError) {
+      return { url, title: '', textLen: 0, paintedImgs: 0, isChromeError: true, isLikelyBlank: true };
+    }
+    const snap = await Promise.race([
+      page
+        .evaluate(() => {
+          const textLen = (document.body?.innerText || '').trim().length;
+          const imgs = Array.from(document.querySelectorAll('img'));
+          let paintedImgs = 0;
+          for (const img of imgs) {
+            const rect = img.getBoundingClientRect();
+            if (img.complete && img.naturalWidth > 20 && rect.width > 20 && rect.height > 20 && rect.top < window.innerHeight + 200) {
+              paintedImgs++;
+            }
+          }
+          const hasCanvasOrSvg = Array.from(document.querySelectorAll('canvas, svg')).some((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 80 && r.height > 80;
+          });
+          return {
+            title: document.title || '',
+            textLen,
+            paintedImgs,
+            hasCanvasOrSvg,
+          };
+        })
+        .catch(() => null),
+      new Promise<null>((r) => setTimeout(() => r(null), 600)),
+    ]);
+    if (!snap) {
+      return { url, title: '', textLen: 0, paintedImgs: 0, isChromeError: false, isLikelyBlank: false };
+    }
+    const isLikelyBlank = snap.textLen < 20 && snap.paintedImgs === 0 && !snap.hasCanvasOrSvg;
+    return {
+      url,
+      title: snap.title,
+      textLen: snap.textLen,
+      paintedImgs: snap.paintedImgs,
+      isChromeError: false,
+      isLikelyBlank,
+    };
+  }
+
+  /**
+   * Waits briefly (capped to 2.5s by default) for SPA/Next.js pages to paint real visible content
    * and images before snapping a user-facing screenshot. Exits immediately if already painted.
    */
-  public async waitForVisualReadiness(maxWaitMs: number = 5000): Promise<void> {
+  public async waitForVisualReadiness(maxWaitMs: number = 2500): Promise<void> {
     const page = await this.ensurePage();
-    const deadline = Date.now() + Math.max(500, maxWaitMs);
+    const deadline = Date.now() + Math.max(400, Math.min(maxWaitMs, 3000));
     while (Date.now() < deadline) {
       const readiness = await Promise.race([
         page
@@ -2422,25 +2507,24 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
               const r = el.getBoundingClientRect();
               return r.width > 80 && r.height > 80;
             });
-            const hasMeaningfulContent = textLen >= 40 || paintedImgs >= 2 || (textLen >= 15 && hasCanvasOrSvg);
             return {
               readyState: document.readyState,
-              hasMeaningfulContent,
               textLen,
               paintedImgs,
+              hasMeaningfulContent: textLen >= 60 || paintedImgs >= 2 || (textLen >= 20 && hasCanvasOrSvg),
             };
           })
           .catch(() => null),
-        new Promise<null>((r) => setTimeout(() => r(null), 900)),
+        new Promise<null>((r) => setTimeout(() => r(null), 600)),
       ]);
-      if (readiness && readiness.hasMeaningfulContent && (readiness.readyState === 'complete' || readiness.textLen >= 120 || readiness.paintedImgs >= 3)) {
+      if (readiness && readiness.hasMeaningfulContent) {
         break;
       }
-      await new Promise((r) => setTimeout(r, 350));
+      await new Promise((r) => setTimeout(r, 200));
     }
     await Promise.race([
       page.evaluate(() => document.fonts.ready).catch(() => {}),
-      new Promise((r) => setTimeout(r, 800)),
+      new Promise((r) => setTimeout(r, 400)),
     ]);
   }
 
@@ -2452,13 +2536,20 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
     await this.onScreenshotCallback(buffer);
   }
 
-  public async takeScreenshot(fullPage: boolean = false, selector?: string, notifyCallback: boolean = true): Promise<Buffer> {
+  public async takeScreenshot(
+    fullPage: boolean = false,
+    selector?: string,
+    notifyCallback: boolean = true,
+    skipFontWait: boolean = false
+  ): Promise<Buffer> {
     const page = await this.ensurePage();
 
-    await Promise.race([
-      page.evaluate(() => document.fonts.ready).catch(() => {}),
-      new Promise((r) => setTimeout(r, 1200)),
-    ]);
+    if (!skipFontWait) {
+      await Promise.race([
+        page.evaluate(() => document.fonts.ready).catch(() => {}),
+        new Promise((r) => setTimeout(r, 600)),
+      ]);
+    }
 
     let rawShot: Buffer | Uint8Array | string;
     const screenshotOptions: any = {
@@ -2486,14 +2577,17 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
           }))
           .catch(() => ({ w: 1920, h: 1080 }));
 
-        if (dims.w + dims.h > 9000 || dims.h > 4500) {
+        const maxFullHeight = this.viewportConfig.isMobile
+          ? Math.max(900, Math.round(Math.min(dims.w, 600) * 3.5))
+          : 3600;
+        if (dims.w + dims.h > 9000 || dims.h > maxFullHeight) {
           rawShot = await page.screenshot({
             ...screenshotOptions,
             clip: {
               x: 0,
               y: 0,
               width: Math.min(dims.w, 1920),
-              height: Math.min(dims.h, 4320),
+              height: Math.min(dims.h, maxFullHeight),
             },
           });
         } else {

@@ -102,9 +102,9 @@ export function getBrowserTools(
     }),
 
     browser_screenshot: tool({
-      description: 'Capture a clean screenshot of the current web browser page and send it to the user after an automatic visual quality check. Call this ONLY when the user explicitly asked for a screenshot, image, photo, or visual view. Defaults to the crisp visible viewport (fullPage: false) unless fullPage: true is specifically needed.',
+      description: 'Capture a clean viewport screenshot of the current web browser page and send it to the user after an automatic visual quality check. Call this ONLY when the user explicitly asked for a screenshot, image, photo, or visual view. Always captures the crisp visible screen viewport (fullPage: false) unless the user specifically asked for a full-page/long scrolling screenshot.',
       inputSchema: z.object({
-        fullPage: z.boolean().optional().describe('Set true only if the user asked for the entire scrollable page; defaults to false for a crisp, readable viewport capture.'),
+        fullPage: z.boolean().optional().describe('Must remain false unless the user explicitly wrote "full page" or "long screenshot".'),
         selector: z.string().optional().describe('Optional selector to capture a screenshot of a specific element or container instead of the whole page.')
       }),
       execute: async ({ fullPage, selector }: { fullPage?: boolean; selector?: string }) => {
@@ -113,16 +113,37 @@ export function getBrowserTools(
           if (deliver && !browserManager.hasScreenshotDelivery()) {
             throw new Error('Screenshot delivery is not configured.');
           }
+          const reviewCtx = options?.getReviewContext ? options.getReviewContext() : {};
+          const userExplicitlyWantedFullPage =
+            /\b(?:full[\s-]?page|entire\s+page|whole\s+page|long\s+screenshot|scrolling\s+screenshot|scroll\s+screenshot)\b/i.test(
+              reviewCtx.task || ''
+            );
+          const effectiveFullPage = Boolean(fullPage) && userExplicitlyWantedFullPage;
+
           if (!deliver) {
-            const buffer = await browserManager.takeScreenshot(fullPage ?? false, selector, false);
+            const buffer = await browserManager.takeScreenshot(effectiveFullPage, selector, false);
             return `Screenshot captured internally (${buffer.length} bytes). Note: The user did NOT request a screenshot for this task, so no photo was sent to the user. Please complete the task using text/finish without sending images.`;
           }
 
-          // Wait for SPA/Next.js hydration & visible images before snapping
-          await browserManager.waitForVisualReadiness(5000);
-          let buffer = await browserManager.takeScreenshot(fullPage ?? false, selector, false);
+          // Wait briefly (capped to 2.5s) for SPA/Next.js paint
+          await browserManager.waitForVisualReadiness(2500);
 
-          const reviewCtx = options?.getReviewContext ? options.getReviewContext() : {};
+          // Fast 0ms DOM pre-check catches chrome-error:// or blank pages without spending an LLM call
+          let domHealth = await browserManager.getVisualHealthSnapshot();
+          if (domHealth.isChromeError) {
+            return `[SCREENSHOT_REJECTED_BY_VISION_REVIEW] Screenshot was NOT sent because the browser is on an error page (${domHealth.url}). Navigate to the valid website URL first, then call browser_screenshot again.`;
+          }
+          if (domHealth.isLikelyBlank) {
+            await new Promise((r) => setTimeout(r, 1500));
+            await browserManager.waitForVisualReadiness(1800);
+            domHealth = await browserManager.getVisualHealthSnapshot();
+            if (domHealth.isChromeError || domHealth.isLikelyBlank) {
+              return `[SCREENSHOT_REJECTED_BY_VISION_REVIEW] Screenshot was NOT sent because the page is still blank/unrendered (textLen=${domHealth.textLen}, imgs=${domHealth.paintedImgs}). Wait for it to finish loading or reload the URL, then call browser_screenshot again.`;
+            }
+          }
+
+          let buffer = await browserManager.takeScreenshot(effectiveFullPage, selector, false, true);
+
           let review = await reviewScreenshotBeforeDelivery(buffer, {
             task: reviewCtx.task,
             url: reviewCtx.url || browserManager.getCurrentUrl(),
@@ -130,12 +151,12 @@ export function getBrowserTools(
             mimeType: 'image/jpeg',
           });
 
-          // If page was still loading/blank, wait once and recapture automatically before rejecting
+          // If page was still loading/hydrating, wait once briefly and recapture before rejecting
           if (!review.approved && review.retryableByWaiting) {
-            console.log(`[browser_screenshot] Vision review rejected initial capture ("${review.reason}") — waiting for page paint and recapturing...`);
-            await new Promise((r) => setTimeout(r, 3000));
-            await browserManager.waitForVisualReadiness(4000);
-            buffer = await browserManager.takeScreenshot(fullPage ?? false, selector, false);
+            console.log(`[browser_screenshot] Vision review rejected initial capture ("${review.reason}") — quick wait & recapture...`);
+            await new Promise((r) => setTimeout(r, 1800));
+            await browserManager.waitForVisualReadiness(1800);
+            buffer = await browserManager.takeScreenshot(effectiveFullPage, selector, false, true);
             review = await reviewScreenshotBeforeDelivery(buffer, {
               task: reviewCtx.task,
               url: reviewCtx.url || browserManager.getCurrentUrl(),

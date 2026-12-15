@@ -1722,6 +1722,15 @@ export async function runAgentStep(
           console.log(`[Agent] Fast-blocked repeated failing selector "${args.selector}" on unchanged page.`);
         } else if (
           (browser.isOpen() || webBrowserTaskActive) &&
+          call.toolName === 'run_bash' &&
+          /\b(?:scrot|gnome-screenshot|xfce4-screenshooter|maim|xwd|import\s+-window\s+root)\b/i.test(String(args?.command || '')) &&
+          !requestsExplicitDesktopScreenshot
+        ) {
+          // Block raw X11 bash screenshot workarounds (e.g. scrot) on web tasks
+          result =
+            'Error: Do NOT use bash screenshot tools like "scrot" during web tasks—they capture the raw Linux desktop and Chrome address bar. Call "browser_screenshot" instead to send a clean, mobile/viewport-matched web screenshot.';
+        } else if (
+          (browser.isOpen() || webBrowserTaskActive) &&
           call.toolName === 'desktop_screenshot' &&
           !args?.displayFile &&
           !requestsExplicitDesktopScreenshot

@@ -54,6 +54,7 @@ REJECT (approved: false) if ANY of these are true:
 2. Still loading: visible browser tab loading spinner, blank page mid-redirect, "Loading..." spinner, or skeleton/shimmer placeholders only with no loaded text/images.
 3. Error / block page: browser error (ERR_*, chrome-error, "This site can't be reached"), 404 Page Not Found, Cloudflare "Just a moment..." / "Verify you are human" / CAPTCHA / Access Denied wall${userExplicitlyAskedForError ? ' (UNLESS this matches what the user specifically asked to inspect)' : ''}.
 4. Raw desktop browser frame for a web page request: shows Linux XFCE panel ("Applications"), Chrome address bar, or "--no-sandbox" banner while the page inside is blank/loading or cut off.
+5. Blocking app-download modal or ultra-tall broken strip: a huge "Download the app" / "Open in app" / login interstitial covering and dimming the main screen (tell the agent to click the close X or "Continue on web" button first), OR a super-tall skinny strip with a giant empty white void / skeleton loaders filling the bottom half.
 
 APPROVE (approved: true) if:
 - Real, legible website/app UI, products, text, media, or render content is visibly painted and matches what the user asked to see (minor cookie bars or normal site popups are fine if the main page content is clearly visible).
@@ -61,8 +62,8 @@ APPROVE (approved: true) if:
 Respond ONLY with valid JSON (no markdown fences):
 {"approved":true|false,"reason":"brief 1-sentence reason","retryableByWaiting":true|false,"suggestedAction":"what to do next if rejected, or empty string if approved"}`;
 
-  const candidates = getLlmCandidateModels('agent', 'low');
-  if (!candidates || candidates.length === 0) {
+  const rawCandidates = getLlmCandidateModels('router', 'low');
+  if (!rawCandidates || rawCandidates.length === 0) {
     return {
       approved: true,
       reason: 'No vision model configured; skipping visual gate.',
@@ -71,6 +72,15 @@ Respond ONLY with valid JSON (no markdown fences):
       skipped: true,
     };
   }
+
+  // Prefer fast lightweight non-thinking models first so screenshot review finishes in ~1-2s
+  const fastScore = (id: string): number => {
+    const lower = id.toLowerCase();
+    if (lower.includes('flash-lite')) return 0;
+    if (lower.includes('flash')) return 1;
+    return 2;
+  };
+  const candidates = [...rawCandidates].sort((a, b) => fastScore(a.id) - fastScore(b.id));
 
   for (let i = 0; i < Math.min(candidates.length, 2); i++) {
     const candidate = candidates[i];
@@ -86,11 +96,11 @@ Respond ONLY with valid JSON (no markdown fences):
             ],
           },
         ],
-        maxOutputTokens: 1024,
+        maxOutputTokens: 256,
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(18000),
+        abortSignal: AbortSignal.timeout(5000),
       };
-      if (candidate.providerOptions) {
+      if (candidate.providerOptions && !candidate.id.toLowerCase().includes('flash')) {
         generateOpts.providerOptions = candidate.providerOptions;
       }
 

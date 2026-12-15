@@ -2134,29 +2134,51 @@ export function getChatViewportConfig(
   return existing ? { ...existing } : normalizeViewportConfig(fallbackMode);
 }
 
+function isSameViewportConfig(a?: ViewportConfig, b?: ViewportConfig): boolean {
+  if (!a || !b) return false;
+  return (
+    a.mode === b.mode &&
+    a.width === b.width &&
+    a.height === b.height &&
+    a.isMobile === b.isMobile &&
+    a.deviceScaleFactor === b.deviceScaleFactor
+  );
+}
+
 export async function applyChatViewportConfig(
   chatId: number,
-  config: ViewportConfig
+  config: ViewportConfig,
+  options?: { resizeX11?: boolean }
 ): Promise<boolean> {
-  chatViewportByChat.set(chatId, { ...config });
-  let appliedLive = false;
+  const prev = chatViewportByChat.get(chatId);
   const browser = activeBrowsers.get(chatId);
+  const unchanged =
+    isSameViewportConfig(prev, config) &&
+    (!browser || isSameViewportConfig(browser.getViewportConfig(), config));
+
+  chatViewportByChat.set(chatId, { ...config });
+
+  if (unchanged && !options?.resizeX11) {
+    return true;
+  }
+
+  let appliedLive = false;
   if (browser) {
     try {
       const res = await Promise.race([
-        browser.setViewportConfig(config, true),
+        browser.setViewportConfig(config, true, Boolean(options?.resizeX11)),
         new Promise<{ viewport: ViewportConfig; appliedLive: boolean }>((r) =>
-          setTimeout(() => r({ viewport: config, appliedLive: false }), 5000)
+          setTimeout(() => r({ viewport: config, appliedLive: false }), 3000)
         ),
       ]);
       appliedLive = res.appliedLive;
     } catch {}
-  } else {
+  } else if (options?.resizeX11) {
     const desktop = activeDesktops.get(chatId);
     if (desktop) {
       appliedLive = await Promise.race([
         resizeSandboxX11Display(desktop, config.width, config.height).catch(() => false),
-        new Promise<boolean>((r) => setTimeout(() => r(false), 4500)),
+        new Promise<boolean>((r) => setTimeout(() => r(false), 3000)),
       ]);
     }
   }
@@ -4387,7 +4409,9 @@ Respond in strict JSON format:
     } else {
       browserManager.setDesktop(desktop);
       browserManager.setOnScreenshot(screenshotHandler);
-      await browserManager.setViewportConfig(chatVp, true).catch(() => {});
+      if (!isSameViewportConfig(browserManager.getViewportConfig(), chatVp)) {
+        await browserManager.setViewportConfig(chatVp, true, false).catch(() => {});
+      }
     }
 
     // Pre-warm Chrome/CDP in parallel with Step 1 LLM planning for web/shopping/browsing tasks
