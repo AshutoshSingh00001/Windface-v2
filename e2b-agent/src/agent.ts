@@ -47,16 +47,20 @@ const BASE_SYSTEM_PROMPT = `You are Windface, a fast autonomous AI agent control
      * Amazon India: \`https://www.amazon.in/s?k=<query>\`
      * Flipkart: \`https://www.flipkart.com/search?q=<query>\`
      * Google: \`https://www.google.com/search?q=<query>\`
+   - **No URL Guessing**: NEVER invent internal category or product URLs (e.g., \`/c/groceries/...\`, \`/product/...\`). If a navigation returns \`[PAGE_404]\`, immediately go to the store homepage and use the visible search bar or links instead of guessing more URLs.
    - **Fast Finish on Simple Lookups**: \`[Current Browser Page State]\` already includes visible text and exact \`Interactive Elements\` selectors. Do NOT call \`browser_get_content\` redundantly if the answer is already visible—call \`finish\` immediately with the exact data!
    - Use exact selectors from \`Interactive Elements\`, or \`browser_eval\` for SPAs/React drawers/multi-box OTPs (never return full \`outerHTML\` or \`<script>\`).
    - Call \`browser_screenshot\` ONLY if the user explicitly asked for a screenshot/image/visual view. Never send unsolicited screenshots.
    - Use \`send_sandbox_image\` / \`send_sandbox_file\` to deliver generated images or files directly in Chat.
-4. **Never Loop**: If an action fails or the page state does not change, NEVER repeat the same selector—switch strategy (\`browser_eval\`, another selector from \`Interactive Elements\`, scroll, or \`ask_user\` if blocked by login/OTP/captcha/location).
+4. **Never Loop & Tell-Then-Switch Store Fallback**:
+   - If an action fails or the page state does not change, NEVER repeat the same selector—switch strategy (\`browser_eval\`, another selector from \`Interactive Elements\`, scroll, or \`ask_user\` if blocked by login/OTP/captcha/location).
+   - **Tell-Then-Switch**: Never silently abandon the store the user asked for. If the requested store hits a confirmed block (\`[PAGE_BLOCKED]\`), is unavailable, or is out of stock after checking its live UI, briefly inform the user what went wrong and which backup store you are opening next—and NEVER switch to a store the user explicitly rejected in chat.
 5. **Strict Scope**: Do ONLY what the user requested. On \`finish(summary)\`, include the full actual answer/results directly in \`summary\`.
 
-## Interactive Questions (\`ask_user\`), Memory & Logins
-- **Memory-First**: Always check \`[Persistent Agent Memory]\` (or \`memory_read\`) for phone, address, PIN, email, or name BEFORE calling \`ask_user\`. Save newly shared reusable user details with \`memory_save_fact\` (never save OTPs, passwords, or government IDs).
-- **No Fake Options**: When calling \`ask_user\`, inspect the live page first and ONLY include \`options\` that genuinely exist and are enabled on the page (pass \`options: []\` for free-text inputs like OTPs). Always set \`question\`, \`options\`, \`contextTitle\`, and \`customInputPlaceholder\`.
+## Interactive Questions (\`ask_user\`), Memory, Location & Logins
+- **Location / PIN-First & Memory-First**: Always check \`[Persistent Agent Memory]\` (or \`memory_read\`) for phone, delivery address, PIN code, email, or name BEFORE calling \`ask_user\`. On grocery, food delivery, and e-commerce sites, set the delivery location/PIN first so real local stock loads; if no address/PIN is saved yet and the site requires one, call \`ask_user\` once (their answer will be saved to Agent Memory automatically). Save newly shared reusable user details with \`memory_save_fact\` (never save OTPs, passwords, or government IDs).
+- **Live One-Time OTP Rule**: OTPs are strictly one-time—NEVER cache, reuse, guess, or substitute a phone number for an OTP. Always call \`ask_user\` with \`options: []\` for a fresh live OTP.
+- **No Fake Options**: When calling \`ask_user\`, inspect the live page first and ONLY include \`options\` that genuinely exist and are enabled on the page (pass \`options: []\` for free-text inputs like OTPs or delivery addresses). Always set \`question\`, \`options\`, \`contextTitle\`, and \`customInputPlaceholder\`.
 - **Auto-Relogin & Login Registration**: On a logged-out page, check \`[Saved Website Login Credentials]\` (or \`lookup_website_credentials\`). If \`authMethod\` is \`password\`, fill and submit automatically. If \`otp_only\`, fill the saved identifier and request OTP first, then call \`ask_user\` only for the live OTP. After ANY genuine successful login, immediately call \`register_website_login\` (NEVER pass an OTP into \`password\`).
 - **Daily Nudges**: When \`[NUDGES MODE]\` is active or the user asks for a daily/recurring task, call \`nudge_create_repetitive_task\`.`;
 
@@ -301,18 +305,14 @@ export function hasPendingMidTaskSteering(chatId: number): boolean {
   return Boolean(list && list.length > 0);
 }
 
-export function setPreSuppliedOtp(chatId: number, otp: string): void {
-  const clean = (otp || '').trim();
-  if (!/^\d{4,6}$/.test(clean)) return;
-  preSuppliedOtpByChat.set(chatId, { otp: clean, timestamp: Date.now() });
+// OTPs are strictly one-time and must NEVER be stored, cached, or auto-replayed across prompts.
+export function setPreSuppliedOtp(chatId: number, _otp: string): void {
+  preSuppliedOtpByChat.delete(chatId);
 }
 
-export function consumePreSuppliedOtp(chatId: number, maxAgeMs: number = 60000): string | null {
-  const entry = preSuppliedOtpByChat.get(chatId);
-  if (!entry) return null;
+export function consumePreSuppliedOtp(chatId: number, _maxAgeMs: number = 60000): string | null {
   preSuppliedOtpByChat.delete(chatId);
-  if (Date.now() - entry.timestamp > maxAgeMs) return null;
-  return entry.otp;
+  return null;
 }
 
 export function setPreSuppliedPhone(chatId: number, phone: string): void {
@@ -394,6 +394,46 @@ export function clearMidTaskSteering(chatId: number): void {
   inFlightMidTaskEvaluationsByChat.delete(chatId);
   preSuppliedOtpByChat.delete(chatId);
   preSuppliedPhoneByChat.delete(chatId);
+}
+
+const REJECTED_STORE_ALIAS_MAP: Record<string, string> = {
+  bigbasket: 'BigBasket',
+  'big basket': 'BigBasket',
+  bb: 'BigBasket',
+  blinkit: 'Blinkit',
+  zepto: 'Zepto',
+  jiomart: 'JioMart',
+  'jio mart': 'JioMart',
+  swiggy: 'Swiggy',
+  instamart: 'Swiggy Instamart',
+  zomato: 'Zomato',
+  amazon: 'Amazon',
+  flipkart: 'Flipkart',
+  myntra: 'Myntra',
+  meesho: 'Meesho',
+  nykaa: 'Nykaa',
+  ajio: 'AJIO',
+};
+
+export function extractRejectedStores(texts: string[]): string[] {
+  const found = new Set<string>();
+  const storeGroup = 'big\\s*basket|bigbasket|blinkit|zepto|jio\\s*mart|jiomart|swiggy|instamart|zomato|amazon|flipkart|myntra|meesho|nykaa|ajio|bb';
+  const pattern = new RegExp(
+    `\\b(?:not|no|don['’]?t\\s+(?:use|try|go\\s+to|order\\s+from|open)|do\\s+not\\s+(?:use|try|go\\s+to|order\\s+from|open)|avoid|skip|never\\s+(?:use|try|go\\s+to)|instead\\s+of)\\s+(?:from\\s+|on\\s+|the\\s+)?(${storeGroup})\\b`,
+    'gi'
+  );
+  for (const raw of texts) {
+    const str = String(raw || '');
+    if (!str) continue;
+    let m: RegExpExecArray | null;
+    pattern.lastIndex = 0;
+    while ((m = pattern.exec(str)) !== null) {
+      const normKey = m[1].toLowerCase().replace(/\s+/g, ' ').trim();
+      const canonical = REJECTED_STORE_ALIAS_MAP[normKey] || REJECTED_STORE_ALIAS_MAP[normKey.replace(/\s+/g, '')];
+      if (canonical) found.add(canonical);
+    }
+  }
+  return Array.from(found);
 }
 
 /**
@@ -904,7 +944,7 @@ export async function runAgentStep(
 
   const isTest = process.env.NODE_ENV === 'test' || process.argv.some(arg => arg.includes('test'));
   const envMaxSteps = process.env.MAX_STEPS ? parseInt(process.env.MAX_STEPS, 10) : undefined;
-  const MAX_STEPS = maxSteps ?? envMaxSteps ?? (isTest ? 40 : 25);
+  const MAX_STEPS = maxSteps ?? envMaxSteps ?? (isTest ? 40 : 100);
   let steps = 0;
   let consecutiveSilentTurns = 0;
   let consecutiveThinkingOnlyTurns = 0;
@@ -924,8 +964,24 @@ export async function runAgentStep(
   let stagnationStage1Injected = false;
   let stagnationStage2Injected = false;
   let lastTurnRanBrowserAction = false;
+  let consecutiveNavHops = 0;
+  let recentBadNavCount = 0;
+  let navThrashNudgeCount = 0;
   const failedSelectorsByState = new Map<string, Set<string>>();
   const memoryAutoResolvedQuestions = new Set<string>();
+  const recentUserTextsForStoreFilter = rawHistory
+    .slice(-10)
+    .filter((m: any) => m?.role === 'user')
+    .map((m: any) =>
+      typeof m.content === 'string'
+        ? m.content
+        : Array.isArray(m.content)
+        ? m.content.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join(' ')
+        : ''
+    );
+  const rejectedStoresSet = new Set<string>(
+    extractRejectedStores([task, ...recentUserTextsForStoreFilter])
+  );
 
   const computePageFingerprint = (url: string, summary: string): string => {
     const cleanUrl = (url || '').split('#')[0].trim().toLowerCase();
@@ -1012,6 +1068,10 @@ export async function runAgentStep(
         }
       }
 
+      for (const s of extractRejectedStores(earlySteeringUpdates)) {
+        rejectedStoresSet.add(s);
+      }
+
       messages.push({
         role: 'user',
         content: `[Live Mid-Task Direction Update from User]: While you are working on this task, the user sent an updated instruction changing/refining your current direction:\n- ${combinedEarly}${autoBrowserPivotNote}\n\nImmediately adapt your current work and next tool actions to follow this updated direction without restarting from scratch.`,
@@ -1088,17 +1148,21 @@ export async function runAgentStep(
       forceVisualInspection = false;
     } else if (!isBrowserActive) {
       console.log('[Agent] Fast start: Providing instant Integrations-First & E2B VM state without screenshot delay.');
+      const step1RejectedBanner =
+        rejectedStoresSet.size > 0
+          ? `\n\n[Rejected Stores — DO NOT USE]: The user explicitly rejected: ${Array.from(rejectedStoresSet).join(', ')}. Never navigate to or switch to any of these stores.`
+          : '';
       currentTurnState = {
         role: 'user',
         content: [
           {
             type: 'text',
             text:
-              steps === 1
+              (steps === 1
                 ? `${integrationAssessment.routingDirective}\n\n[Memory-First Reminder]: Check your pre-loaded Persistent Agent Memory in the system prompt (or call \`memory_read\`) for any phone number, address, PIN code, email, or name before calling \`ask_user\`.`
                 : webBrowserTaskActive
                 ? '[Browser State]: The Playwright web browser is not attached yet (Chrome may still be warming up or the previous navigation timed out). Do NOT use desktop mouse_move or left_click—call "browser_navigate" with the target URL to attach and load the page.'
-                : '[Workspace State]: Composio Integration Tools, Memory Tools, and E2B VM (Playwright Browser & Linux Bash) are ready. Proceed with the next action or call finish if complete.',
+                : '[Workspace State]: Composio Integration Tools, Memory Tools, and E2B VM (Playwright Browser & Linux Bash) are ready. Proceed with the next action or call finish if complete.') + step1RejectedBanner,
           },
         ],
       };
@@ -1164,9 +1228,13 @@ export async function runAgentStep(
           }
         }
       }
+      const rejectedStoresBanner =
+        rejectedStoresSet.size > 0
+          ? `\n\n[Rejected Stores — DO NOT USE]: The user explicitly rejected: ${Array.from(rejectedStoresSet).join(', ')}. Never navigate to or switch to any of these stores.`
+          : '';
       currentTurnState = {
         role: 'user',
-        content: [{ type: 'text', text: `${step1RoutingPrefix}${stateSummary}${domainCredBanner}${paymentPageBanner}` }],
+        content: [{ type: 'text', text: `${step1RoutingPrefix}${stateSummary}${domainCredBanner}${paymentPageBanner}${rejectedStoresBanner}` }],
       };
     }
 
@@ -1175,6 +1243,9 @@ export async function runAgentStep(
     const liveSteeringUpdates = consumeMidTaskSteering(chatId);
     if (liveSteeringUpdates.length > 0) {
       const combinedSteering = liveSteeringUpdates.join('\n- ');
+      for (const s of extractRejectedStores(liveSteeringUpdates)) {
+        rejectedStoresSet.add(s);
+      }
       console.log(`[Agent] Applying live mid-task steering update on step ${steps}: ${combinedSteering}`);
       log(`Pivoting task direction: ${liveSteeringUpdates[liveSteeringUpdates.length - 1].slice(0, 75)}`);
       messages.push({
@@ -1247,11 +1318,30 @@ export async function runAgentStep(
       });
     }
 
-    // Adaptive reasoning depth: fast LOW by default, escalating MEDIUM -> HIGH only on errors/stagnation/visual checks
+    // Navigation / 404 thrash guard: stop blind URL hopping and force homepage UI search or tell-then-switch
+    const isNavThrashing = consecutiveNavHops >= 3 || recentBadNavCount >= 2;
+    if (isNavThrashing && navThrashNudgeCount < 3) {
+      navThrashNudgeCount++;
+      const rejectedNote =
+        rejectedStoresSet.size > 0
+          ? ` Remember: NEVER switch to ${Array.from(rejectedStoresSet).join(', ')}.`
+          : '';
+      console.warn(
+        `⚠️ [Agent] Navigation thrash detected (hops=${consecutiveNavHops}, badNavs=${recentBadNavCount}) — injecting recovery directive.`
+      );
+      messages.push({
+        role: 'user',
+        content: `[System Recovery - Stop URL Hopping]: You have done repeated navigations or hit 404/blocked pages without making on-page progress. STOP guessing internal URLs. Go to the store's homepage and use the visible location picker and search bar—OR if the requested store is genuinely blocked/unavailable, briefly tell the user what failed and which backup store you are trying next.${rejectedNote}`,
+      });
+      consecutiveNavHops = 0;
+      recentBadNavCount = 0;
+    }
+
+    // Adaptive reasoning depth: fast LOW by default, escalating MEDIUM -> HIGH only on errors/stagnation/thrash/visual checks
     const reasoningTier: AgentReasoningTier =
-      stagnantTurns >= 3 || loopReflectionInjected || consecutiveBrowserErrors >= 2 || needVisualScreenshot
+      stagnantTurns >= 3 || loopReflectionInjected || consecutiveBrowserErrors >= 2 || isNavThrashing || needVisualScreenshot
         ? 'high'
-        : stagnantTurns >= 2 || consecutiveBrowserErrors >= 1 || lastActionHadError || (steps >= 10 && stagnantTurns >= 1)
+        : stagnantTurns >= 2 || consecutiveBrowserErrors >= 1 || lastActionHadError || recentBadNavCount >= 1 || (steps >= 10 && stagnantTurns >= 1)
         ? 'medium'
         : 'low';
 
@@ -1540,44 +1630,46 @@ export async function runAgentStep(
         // Tool arguments can contain credentials or private user data.
         console.log(`[Agent] Calling tool: ${call.toolName}`);
         
-        // Pre-resolve ask_user BEFORE logging "Pausing to check in with you" if the user already provided the OTP/phone or it's in Agent Memory!
+        // Pre-resolve ask_user ONLY for reusable facts (phone/address/PIN/email/name) — NEVER for one-time OTPs!
         let preResolvedAskUserResult: string | null = null;
+        let askUserQuestionStr = '';
+        let askUserIsOtpQuestion = false;
         if (call.toolName === 'ask_user') {
           paymentPageAskedInRun = true;
-          const qStr = String(args?.question || '');
-          if (/\botp\b|verification\s*code|code\s+sent|4-digit|6-digit/i.test(qStr)) {
-            const preOtp = consumePreSuppliedOtp(chatId);
-            if (preOtp) {
-              console.log(`[Agent] Auto-resolving ask_user with pre-supplied OTP from user: ${preOtp}`);
-              log(`Entering the OTP (${preOtp}) you just shared`);
-              preResolvedAskUserResult = `User responded: "${preOtp}"`;
-            }
-          }
-          if (!preResolvedAskUserResult && /\b(?:phone|mobile|contact\s*number|whatsapp|number\s+to\s+log\s*in|phone\s*number|number\s+you\s+use)\b/i.test(qStr)) {
-            const prePhone = consumePreSuppliedPhone(chatId);
-            if (prePhone) {
-              console.log(`[Agent] Auto-resolving ask_user with pre-supplied phone number from user: ${prePhone}`);
-              log(`Using your phone number (${prePhone}) directly`);
-              if (browser.isOpen()) {
-                const pivotRes = await browser.pivotPhoneNumberOnLoginModal(prePhone).catch(() => null);
-                if (pivotRes) {
-                  preResolvedAskUserResult = `User responded: "${prePhone}"\n[Browser Auto-Pivot Already Executed]: ${pivotRes} Now ask the user for the OTP sent to ${prePhone}.`;
+          askUserQuestionStr = String(args?.question || '');
+          askUserIsOtpQuestion =
+            /\b(?:otp|one[-\s]?time\s*password|verification\s*code|passcode|security\s*code|code\s+sent|4[-\s]?digit|6[-\s]?digit|2fa|two[-\s]?factor)\b/i.test(
+              askUserQuestionStr
+            );
+
+          // Strict OTP Isolation: OTPs are strictly one-time — never auto-resolve via phone cache or Agent Memory.
+          if (!askUserIsOtpQuestion) {
+            if (/\b(?:phone|mobile|contact\s*number|whatsapp|number\s+to\s+log\s*in|phone\s*number|number\s+you\s+use)\b/i.test(askUserQuestionStr)) {
+              const prePhone = consumePreSuppliedPhone(chatId);
+              if (prePhone) {
+                console.log(`[Agent] Auto-resolving ask_user with pre-supplied phone number from user: ${prePhone}`);
+                log(`Using your phone number (${prePhone}) directly`);
+                if (browser.isOpen()) {
+                  const pivotRes = await browser.pivotPhoneNumberOnLoginModal(prePhone).catch(() => null);
+                  if (pivotRes) {
+                    preResolvedAskUserResult = `User responded: "${prePhone}"\n[Browser Auto-Pivot Already Executed]: ${pivotRes} Now ask the user for the OTP sent to ${prePhone}.`;
+                  }
+                }
+                if (!preResolvedAskUserResult) {
+                  preResolvedAskUserResult = `User responded: "${prePhone}". Use phone number ${prePhone} immediately to fill the login/phone field.`;
                 }
               }
-              if (!preResolvedAskUserResult) {
-                preResolvedAskUserResult = `User responded: "${prePhone}". Use phone number ${prePhone} immediately to fill the login/phone field.`;
-              }
             }
-          }
-          if (!preResolvedAskUserResult) {
-            const qKey = qStr.trim().toLowerCase().slice(0, 120);
-            if (!memoryAutoResolvedQuestions.has(qKey)) {
-              const memoryAutoAnswer = findMemoryAutoResolutionForQuestion(qStr, getSoulPrompt());
-              if (memoryAutoAnswer) {
-                memoryAutoResolvedQuestions.add(qKey);
-                console.log(`[Agent] Memory-First auto-resolved ask_user without prompting user for: "${qStr}"`);
-                log('Found your saved details in Agent Memory — filling them in directly');
-                preResolvedAskUserResult = memoryAutoAnswer;
+            if (!preResolvedAskUserResult) {
+              const qKey = askUserQuestionStr.trim().toLowerCase().slice(0, 120);
+              if (!memoryAutoResolvedQuestions.has(qKey)) {
+                const memoryAutoAnswer = findMemoryAutoResolutionForQuestion(askUserQuestionStr, getSoulPrompt());
+                if (memoryAutoAnswer) {
+                  memoryAutoResolvedQuestions.add(qKey);
+                  console.log(`[Agent] Memory-First auto-resolved ask_user without prompting user for: "${askUserQuestionStr}"`);
+                  log('Found your saved details in Agent Memory — filling them in directly');
+                  preResolvedAskUserResult = memoryAutoAnswer;
+                }
               }
             }
           }
@@ -1704,8 +1796,66 @@ export async function runAgentStep(
           }
         }
 
+        // Auto-save delivery address / PIN code when the user answers a live location/address ask_user prompt
+        if (
+          call.toolName === 'ask_user' &&
+          !preResolvedAskUserResult &&
+          !askUserIsOtpQuestion &&
+          typeof result === 'string' &&
+          /\b(?:address|delivery\s+location|shipping\s+address|pin\s*code|pincode|postal\s*code|zip\s*code|area|locality|landmark|deliver\s+to|delivery\s+area|location)\b/i.test(
+            askUserQuestionStr
+          )
+        ) {
+          const quotedMatch = result.match(/User responded:\s*"([\s\S]+?)"(?:\s*$|\s*\n)/i);
+          const rawUserReply = (quotedMatch?.[1] || result)
+            .replace(/^User responded:\s*/i, '')
+            .replace(/^["']|["']$/g, '')
+            .trim();
+          const isNonAnswer =
+            !rawUserReply ||
+            rawUserReply.length < 5 ||
+            rawUserReply.length > 260 ||
+            /^(?:yes|no|ok|okay|skip|cancel|stop|none|later|upi|cod|cash on delivery|task concluded\.?|error)/i.test(
+              rawUserReply
+            ) ||
+            /^\d{4,5}$/.test(rawUserReply);
+          if (!isNonAnswer) {
+            const memoryFact = /^[1-8]\d{5}$/.test(rawUserReply)
+              ? `Delivery PIN Code: ${rawUserReply}`
+              : `Delivery Address / Location: ${rawUserReply}`;
+            try {
+              appendAgentMemoryFact(memoryFact);
+              console.log(`[Agent] Auto-saved user's delivery location/PIN to Agent Memory: "${memoryFact}"`);
+            } catch (memErr) {
+              console.warn('[Agent] Failed to auto-save delivery address to Agent Memory:', memErr);
+            }
+          }
+        }
+
         const isToolError = typeof result === 'string' && (result.startsWith('Error') || result.includes('Failed'));
         const isBrowserTool = call.toolName.startsWith('browser_');
+
+        // Track navigation/404 thrashing vs real on-page progress
+        if (call.toolName === 'browser_navigate') {
+          consecutiveNavHops++;
+          if (
+            typeof result === 'string' &&
+            (result.startsWith('[PAGE_404]') || result.startsWith('[PAGE_BLOCKED]') || result.startsWith('[CHROME_ERROR]'))
+          ) {
+            recentBadNavCount++;
+          }
+        } else if (
+          !isToolError &&
+          (call.toolName === 'browser_click' ||
+            call.toolName === 'browser_type' ||
+            call.toolName === 'browser_batch_actions' ||
+            call.toolName === 'browser_eval' ||
+            call.toolName === 'ask_user')
+        ) {
+          consecutiveNavHops = 0;
+          recentBadNavCount = 0;
+          navThrashNudgeCount = 0;
+        }
 
         if (isToolError) {
           if (selectorKeyForGuard && currentPageFingerprint) {

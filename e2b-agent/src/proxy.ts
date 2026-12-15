@@ -213,6 +213,47 @@ fi
   --accept-routes=false \\
   --timeout=15s >/home/user/tailscale_up.log 2>&1 || true
 
+# If paused ephemeral sandbox had an expired machine key in tailscaled.state, force fresh re-auth cleanly
+if ! "$TAILSCALE_BIN" --socket="$TS_SOCK" status --json 2>/dev/null | grep -qE '"BackendState"[[:space:]]*:[[:space:]]*"Running"'; then
+  "$TAILSCALE_BIN" --socket="$TS_SOCK" up \\
+    --force-reauth \\
+    --reset \\
+    --authkey='${escapedAuthKey}' \\
+    --hostname="${safeHostname}" \\
+    --exit-node="${safeExitNode}" \\
+    --exit-node-allow-lan-access=false \\
+    --accept-dns=true \\
+    --accept-routes=false \\
+    --timeout=15s >/home/user/tailscale_up.log 2>&1 || true
+fi
+
+if ! "$TAILSCALE_BIN" --socket="$TS_SOCK" status --json 2>/dev/null | grep -qE '"BackendState"[[:space:]]*:[[:space:]]*"Running"'; then
+  pkill -x tailscaled >/dev/null 2>&1 || true
+  sleep 0.2
+  rm -f "$TS_SOCK" "$TS_STATE"
+  nohup "$TAILSCALED_BIN" \\
+    --tun=userspace-networking \\
+    --state="$TS_STATE" \\
+    --socket="$TS_SOCK" \\
+    --socks5-server=127.0.0.1:1055 \\
+    --outbound-http-proxy-listen=127.0.0.1:${safePort} \\
+    </dev/null >/home/user/tailscaled.log 2>&1 &
+  for i in $(seq 1 40); do
+    if [ -S "$TS_SOCK" ] && ss -tlpn 2>/dev/null | grep -q ":${safePort} "; then
+      break
+    fi
+    sleep 0.1
+  done
+  "$TAILSCALE_BIN" --socket="$TS_SOCK" up \\
+    --authkey='${escapedAuthKey}' \\
+    --hostname="${safeHostname}" \\
+    --exit-node="${safeExitNode}" \\
+    --exit-node-allow-lan-access=false \\
+    --accept-dns=true \\
+    --accept-routes=false \\
+    --timeout=15s >/home/user/tailscale_up.log 2>&1 || true
+fi
+
 # Confirm Tailscale actually reached Running state (prevents leaking direct US E2B IP when logged out)
 if ! "$TAILSCALE_BIN" --socket="$TS_SOCK" status --json 2>/dev/null | grep -qE '"BackendState"[[:space:]]*:[[:space:]]*"Running"'; then
   echo "TAILSCALE_NOT_RUNNING EXIT=${safeExitNode}"

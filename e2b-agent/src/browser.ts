@@ -900,7 +900,7 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
     } catch {}
   }
 
-  public async handleCloudflareChallenge(page: any, maxWaitMs = 12000): Promise<boolean> {
+  public async handleCloudflareChallenge(page: any, maxWaitMs = 9000): Promise<boolean> {
     const isWafIpBlocked = async (): Promise<boolean> => {
       try {
         return await page.evaluate(() => {
@@ -942,9 +942,10 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
       return false;
     }
 
-    if ((await isWafIpBlocked()) && this.desktop && this.proxyConfig.enabled) {
+    const usingTailscale = getTailscaleProxyConfig().enabled;
+    if ((await isWafIpBlocked()) && this.desktop && this.proxyConfig.enabled && !usingTailscale) {
       console.log('[BrowserManager] WAF IP block ("access denied") detected. Rotating residential proxy IP...');
-      for (let attempt = 1; attempt <= 3; attempt++) {
+      for (let attempt = 1; attempt <= 2; attempt++) {
         rotateOxylabsSession(this.proxyConfig);
         const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
         await writeSandboxFile(this.desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
@@ -1414,31 +1415,43 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
         errMsg.includes('ERR_CONNECTION_CLOSED') ||
         errMsg.includes('ERR_CONNECTION_RESET')
       ) {
-        console.warn(`[BrowserManager] Proxy/tunnel error on ${targetUrl} (${errMsg}). Refreshing proxy session...`);
+        console.warn(`[BrowserManager] Proxy/tunnel error on ${targetUrl} (${errMsg}). Refreshing active proxy...`);
         this.proxyVerifiedAt = 0;
-        rotateOxylabsSession(this.proxyConfig);
         if (this.desktop) {
-          const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
-          await writeSandboxFile(this.desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
-          await this.desktop.commands.run(
-            'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &',
-            { timeoutMs: 5000 }
-          );
-          this.proxyVerifiedAt = Date.now();
-          this.proxyVerifiedUser = buildOxylabsUsername(this.proxyConfig);
-          await new Promise((r) => setTimeout(r, 450));
-          try {
-            await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 12000 });
-          } catch (retryErr: any) {
-            const proxyLog = await this.desktop.commands
-              .run('cat /home/user/proxy.log 2>/dev/null || true', { timeoutMs: 4000 })
-              .catch(() => ({ stdout: '' }));
-            if (proxyLog.stdout.includes('traffic limit reached') || proxyLog.stdout.includes('407 Proxy Authentication')) {
-              throw new Error(
-                'Oxylabs Proxy Error: Residential bandwidth limit reached or credentials rejected (407). Please update PROXY_USERNAME/PROXY_PASSWORD in .env.'
-              );
+          const tsConfig = getTailscaleProxyConfig();
+          if (tsConfig.enabled) {
+            // Re-verify / re-auth Tailscale Exit Node first — never blindly overwrite port 8888 with Oxylabs!
+            await this.refreshProxyBridgeIfNeeded(true);
+            await new Promise((r) => setTimeout(r, 300));
+            await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 12000 }).catch((retryErr: any) => {
+              if (!String(retryErr?.message || '').toLowerCase().includes('timeout') && retryErr?.name !== 'TimeoutError') {
+                throw retryErr;
+              }
+            });
+          } else {
+            rotateOxylabsSession(this.proxyConfig);
+            const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
+            await writeSandboxFile(this.desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
+            await this.desktop.commands.run(
+              'fuser -k 8888/tcp >/dev/null 2>&1 || true; nohup python3 /home/user/e2b_proxy_bridge.py </dev/null >/home/user/proxy.log 2>&1 &',
+              { timeoutMs: 5000 }
+            );
+            this.proxyVerifiedAt = Date.now();
+            this.proxyVerifiedUser = buildOxylabsUsername(this.proxyConfig);
+            await new Promise((r) => setTimeout(r, 450));
+            try {
+              await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 12000 });
+            } catch (retryErr: any) {
+              const proxyLog = await this.desktop.commands
+                .run('cat /home/user/proxy.log 2>/dev/null || true', { timeoutMs: 4000 })
+                .catch(() => ({ stdout: '' }));
+              if (proxyLog.stdout.includes('traffic limit reached') || proxyLog.stdout.includes('407 Proxy Authentication')) {
+                throw new Error(
+                  'Oxylabs Proxy Error: Residential bandwidth limit reached or credentials rejected (407). Please update PROXY_USERNAME/PROXY_PASSWORD in .env.'
+                );
+              }
+              throw retryErr;
             }
-            throw retryErr;
           }
         } else {
           throw e;
@@ -1448,13 +1461,61 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
       }
     }
 
-    await this.handleCloudflareChallenge(page);
+    await this.handleCloudflareChallenge(page, 9000);
     if ((page.url() || '').includes('/checkout')) {
       await this.recoverBrokenCheckoutIframe(page).catch(() => {});
     }
 
     const title = await page.title().catch(() => '');
     const currentUrl = page.url();
+    const health = await Promise.race([
+      page
+        .evaluate(() => {
+          const text = (document.body?.innerText || '').replace(/\s+/g, ' ').trim();
+          return {
+            bodyHead: text.slice(0, 600).toLowerCase(),
+            bodyLen: text.length,
+          };
+        })
+        .catch(() => ({ bodyHead: '', bodyLen: 0 })),
+      new Promise<{ bodyHead: string; bodyLen: number }>((resolve) =>
+        setTimeout(() => resolve({ bodyHead: '', bodyLen: 0 }), 600)
+      ),
+    ]);
+
+    const lowerTitle = (title || '').toLowerCase();
+    const lowerUrl = (currentUrl || '').toLowerCase();
+    const bodyHead = health.bodyHead || '';
+
+    if (lowerUrl.startsWith('chrome-error://')) {
+      return `[CHROME_ERROR] Navigation to ${targetUrl} failed (landed on ${currentUrl}). Check network/URL and retry or inform the user.`;
+    }
+
+    const isBlockedPage =
+      lowerTitle.includes('just a moment') ||
+      lowerTitle.includes('attention required') ||
+      lowerTitle.includes('access denied') ||
+      lowerTitle.includes('the request could not be satisfied') ||
+      bodyHead.includes('sorry, you have been blocked') ||
+      bodyHead.includes('verify you are human') ||
+      bodyHead.includes('the request could not be satisfied') ||
+      (bodyHead.includes('access denied') && health.bodyLen < 900);
+
+    if (isBlockedPage) {
+      return `[PAGE_BLOCKED] Navigated to ${currentUrl} (Title: "${title}"), but the site showed a bot/access block page. Do NOT retry the exact same URL in a loop—tell the user what happened and what store you are trying next, or ask the user.`;
+    }
+
+    const is404Page =
+      /\b404\b|page\s+not\s+found|not\s+found/i.test(lowerTitle) ||
+      (health.bodyLen < 1200 &&
+        /\b(?:page\s+not\s+found|back\s+to\s+homepage|404\s+error|we\s+couldn'?t\s+find\s+(?:this|that)\s+page|something\s+went\s+wrong)\b/i.test(
+          bodyHead
+        ));
+
+    if (is404Page) {
+      return `[PAGE_404] Navigated to ${currentUrl} (Title: "${title}"), which is a 404 / invalid page. Do NOT guess more category or product URLs—go to the site homepage and use the visible search bar or links.`;
+    }
+
     return `Successfully navigated to: ${currentUrl} (Title: "${title}")`;
   }
 

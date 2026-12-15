@@ -14,8 +14,6 @@ import {
   updateSoulLiveDirective,
   clearSoulLiveDirectives,
   beginMidTaskEvaluation,
-  setPreSuppliedOtp,
-  consumePreSuppliedOtp,
   setPreSuppliedPhone,
   consumePreSuppliedPhone,
   extractUserSuppliedPhone,
@@ -3183,13 +3181,12 @@ export async function handleMidTaskIncomingMessage(
   }
 
   // ⚡ ZERO-LATENCY (0ms) FAST-PATH 2: 4-6 digit OTP code sent mid-task (e.g. "4829", "otp 4829", or "4829 is the otp")
+  // OTPs are strictly one-time: forward immediately to any active ask_user / live turn, NEVER cache or store.
   const extractedFastOtp = !incomingImage ? extractUserSuppliedOtp(trimmed) : null;
   if (extractedFastOtp) {
     const otpCode = extractedFastOtp;
-    const directive = `The user provided the OTP verification code: ${otpCode}. Enter ${otpCode} into the OTP inputs immediately.`;
-    setPreSuppliedOtp(chatId, otpCode);
+    const directive = `The user provided the one-time OTP verification code: ${otpCode}. Enter ${otpCode} into the OTP inputs immediately.`;
     enqueueMidTaskSteering(chatId, directive);
-    activeTaskByChat.set(chatId, `${activeTask} · [OTP: ${otpCode}]`);
 
     if (pendingUserAnswers.has(chatId)) {
       const resolver = pendingUserAnswers.get(chatId)!;
@@ -4474,15 +4471,16 @@ Respond in strict JSON format:
         shareScreenshot: boolean,
         meta?: AskUserMeta
       ): Promise<string> => {
-        // 1. Check if the user ALREADY supplied the OTP or phone number right before onAskUser was invoked
-        const isAskingOtp = /\botp\b|verification\s*code|code\s+sent|4-digit|6-digit/i.test(question);
-        const isAskingPhone = /\b(?:phone|mobile|contact\s*number|whatsapp|number\s+to\s+log\s*in|phone\s*number|number\s+you\s+use)\b/i.test(
-          question
-        );
-        if (isAskingOtp) {
-          const preOtp = consumePreSuppliedOtp(chatId);
-          if (preOtp) return preOtp;
-        }
+        // 1. Strict OTP Isolation: OTPs are strictly one-time — NEVER auto-resolve OTP prompts from cache or phone numbers!
+        const isAskingOtp =
+          /\b(?:otp|one[-\s]?time\s*password|verification\s*code|passcode|security\s*code|code\s+sent|4[-\s]?digit|6[-\s]?digit|2fa|two[-\s]?factor)\b/i.test(
+            question
+          );
+        const isAskingPhone =
+          !isAskingOtp &&
+          /\b(?:phone|mobile|contact\s*number|whatsapp|number\s+to\s+log\s*in|phone\s*number|number\s+you\s+use)\b/i.test(
+            question
+          );
         if (isAskingPhone) {
           const prePhone = consumePreSuppliedPhone(chatId);
           if (prePhone) return prePhone;
