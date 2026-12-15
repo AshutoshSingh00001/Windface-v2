@@ -1,42 +1,23 @@
-# Dependencies
-node_modules/
-.pnp
-.pnp.js
+# Built application files
+*.apk
+*.ap_
+*.aab
+*.dex
 
-# Environment variables & secrets
-.env
-.env.local
-.env.*.local
-e2b-agent/.env
-e2b-agent/.env.local
-!.env.example
-!e2b-agent/.env.example
-
-# Build & compiled output
-dist/
+# Gradle & Build outputs
+.gradle/
 build/
-out/
-*.tsbuildinfo
+app/build/
+.kotlin/
+.build-outputs/
 
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
+# Local configuration & secrets
+local.properties
+.env
+!.env.example
 
-# OS metadata
-.DS_Store
-Thumbs.db
-
-# IDE / Editor
-.vscode/
+# Android Studio / IDE
 .idea/
-
-# Local runtime cache stores
-.windface-messages-store.json
-.windface-dashboard-store.json
-e2b-agent/.windface-messages-store.json
-e2b-agent/.windface-dashboard-store.json
-
+*.iml
+.vscode/
+.DS_Store

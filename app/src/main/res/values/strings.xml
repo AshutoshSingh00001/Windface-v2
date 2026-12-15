@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Windface</string>
+    <string name="tagline">Say it. Windface gets it done.</string>
+    <string name="subtitle">One AI agent for every Indian app — groceries, trains, cabs, hotels and bills.</string>
+    <string name="cd_windface_logo">Windface logo</string>
+    <string name="cd_open_menu">Open navigation menu</string>
+    <string name="cd_new_chat">New conversation</string>
+    <string name="cd_attach">Attach files, nudges, or stealth mode</string>
+    <string name="cd_voice_input">Voice input</string>
+    <string name="cd_send_message">Send message</string>
+    <string name="cd_stop_agent">Stop agent</string>
+    <string name="cd_upi_qr">UPI payment QR code</string>
+</resources>
