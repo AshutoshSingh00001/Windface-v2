@@ -1487,7 +1487,22 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
     const lowerUrl = (currentUrl || '').toLowerCase();
     const bodyHead = health.bodyHead || '';
 
-    if (lowerUrl.startsWith('chrome-error://')) {
+    if (lowerUrl.startsWith('chrome-error://') || bodyHead.includes('err_tunnel_connection_failed') || bodyHead.includes('err_proxy_connection_failed')) {
+      if (this.desktop && getTailscaleProxyConfig().enabled) {
+        console.warn(`[BrowserManager] Landed on ${currentUrl} (tunnel/proxy error). Auto-healing Tailscale proxy bridge and retrying ${targetUrl}...`);
+        await this.refreshProxyBridgeIfNeeded(true).catch(() => {});
+        await new Promise((r) => setTimeout(r, 400));
+        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch((retryErr: any) => {
+          if (!String(retryErr?.message || '').toLowerCase().includes('timeout') && retryErr?.name !== 'TimeoutError') {
+            console.warn(`[BrowserManager] Retry after Tailscale auto-heal threw: ${retryErr?.message || retryErr}`);
+          }
+        });
+        const retryUrl = page.url();
+        const retryTitle = await page.title().catch(() => '');
+        if (!retryUrl.toLowerCase().startsWith('chrome-error://')) {
+          return `Successfully navigated to: ${retryUrl} (Title: "${retryTitle}")`;
+        }
+      }
       return `[CHROME_ERROR] Navigation to ${targetUrl} failed (landed on ${currentUrl}). Check network/URL and retry or inform the user.`;
     }
 
@@ -2383,6 +2398,60 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
     return `Scrolled ${direction} by ${amount}px.`;
   }
 
+  /**
+   * Waits briefly for SPA/Next.js pages (e.g. Zepto, Blinkit) to paint real visible content
+   * and images before snapping a user-facing screenshot. Exits immediately if already painted.
+   */
+  public async waitForVisualReadiness(maxWaitMs: number = 5000): Promise<void> {
+    const page = await this.ensurePage();
+    const deadline = Date.now() + Math.max(500, maxWaitMs);
+    while (Date.now() < deadline) {
+      const readiness = await Promise.race([
+        page
+          .evaluate(() => {
+            const textLen = (document.body?.innerText || '').trim().length;
+            const imgs = Array.from(document.querySelectorAll('img'));
+            let paintedImgs = 0;
+            for (const img of imgs) {
+              const rect = img.getBoundingClientRect();
+              if (img.complete && img.naturalWidth > 20 && rect.width > 20 && rect.height > 20 && rect.top < window.innerHeight + 200) {
+                paintedImgs++;
+              }
+            }
+            const hasCanvasOrSvg = Array.from(document.querySelectorAll('canvas, svg')).some((el) => {
+              const r = el.getBoundingClientRect();
+              return r.width > 80 && r.height > 80;
+            });
+            const hasMeaningfulContent = textLen >= 40 || paintedImgs >= 2 || (textLen >= 15 && hasCanvasOrSvg);
+            return {
+              readyState: document.readyState,
+              hasMeaningfulContent,
+              textLen,
+              paintedImgs,
+            };
+          })
+          .catch(() => null),
+        new Promise<null>((r) => setTimeout(() => r(null), 900)),
+      ]);
+      if (readiness && readiness.hasMeaningfulContent && (readiness.readyState === 'complete' || readiness.textLen >= 120 || readiness.paintedImgs >= 3)) {
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    await Promise.race([
+      page.evaluate(() => document.fonts.ready).catch(() => {}),
+      new Promise((r) => setTimeout(r, 800)),
+    ]);
+  }
+
+  public async deliverScreenshotBuffer(buffer: Buffer): Promise<void> {
+    if (!this.onScreenshotCallback) {
+      throw new Error('Screenshot delivery is not configured.');
+    }
+    this.lastScreenshot = buffer;
+    await this.onScreenshotCallback(buffer);
+  }
+
   public async takeScreenshot(fullPage: boolean = false, selector?: string, notifyCallback: boolean = true): Promise<Buffer> {
     const page = await this.ensurePage();
 
@@ -2444,10 +2513,7 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
     this.lastScreenshot = buffer;
 
     if (notifyCallback) {
-      if (!this.onScreenshotCallback) {
-        throw new Error('Screenshot delivery is not configured.');
-      }
-      await this.onScreenshotCallback(buffer);
+      await this.deliverScreenshotBuffer(buffer);
     }
 
     return buffer;

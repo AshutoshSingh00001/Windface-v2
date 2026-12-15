@@ -5,8 +5,12 @@ import {
   registerAgentWebsiteLogin,
   lookupWebsiteCredentialsForDomain,
 } from '../dashboard_store';
+import { reviewScreenshotBeforeDelivery } from '../screenshot_review';
 
-export function getBrowserTools(browserManager: BrowserManager, options?: { allowDelivery?: boolean }) {
+export function getBrowserTools(
+  browserManager: BrowserManager,
+  options?: { allowDelivery?: boolean; getReviewContext?: () => { task?: string; url?: string } }
+) {
   return {
     browser_navigate: tool({
       description: 'Navigate the web browser to a specified URL. Use this tool whenever you need to visit a website or web app.',
@@ -98,9 +102,9 @@ export function getBrowserTools(browserManager: BrowserManager, options?: { allo
     }),
 
     browser_screenshot: tool({
-      description: 'Capture a screenshot of the current web browser page and send it to the user. Call this ONLY when the user explicitly asked for a screenshot, image, photo, or visual view. Do NOT call this if the user did not request a screenshot.',
+      description: 'Capture a clean screenshot of the current web browser page and send it to the user after an automatic visual quality check. Call this ONLY when the user explicitly asked for a screenshot, image, photo, or visual view. Defaults to the crisp visible viewport (fullPage: false) unless fullPage: true is specifically needed.',
       inputSchema: z.object({
-        fullPage: z.boolean().optional().describe('Capture the entire scrollable page (defaults to true); set false for only the visible viewport.'),
+        fullPage: z.boolean().optional().describe('Set true only if the user asked for the entire scrollable page; defaults to false for a crisp, readable viewport capture.'),
         selector: z.string().optional().describe('Optional selector to capture a screenshot of a specific element or container instead of the whole page.')
       }),
       execute: async ({ fullPage, selector }: { fullPage?: boolean; selector?: string }) => {
@@ -109,12 +113,44 @@ export function getBrowserTools(browserManager: BrowserManager, options?: { allo
           if (deliver && !browserManager.hasScreenshotDelivery()) {
             throw new Error('Screenshot delivery is not configured.');
           }
-          const buffer = await browserManager.takeScreenshot(fullPage ?? true, selector, deliver);
-          if (deliver) {
-            return `Screenshot captured and delivered to the user successfully (${buffer.length} bytes).`;
-          } else {
+          if (!deliver) {
+            const buffer = await browserManager.takeScreenshot(fullPage ?? false, selector, false);
             return `Screenshot captured internally (${buffer.length} bytes). Note: The user did NOT request a screenshot for this task, so no photo was sent to the user. Please complete the task using text/finish without sending images.`;
           }
+
+          // Wait for SPA/Next.js hydration & visible images before snapping
+          await browserManager.waitForVisualReadiness(5000);
+          let buffer = await browserManager.takeScreenshot(fullPage ?? false, selector, false);
+
+          const reviewCtx = options?.getReviewContext ? options.getReviewContext() : {};
+          let review = await reviewScreenshotBeforeDelivery(buffer, {
+            task: reviewCtx.task,
+            url: reviewCtx.url || browserManager.getCurrentUrl(),
+            source: 'browser',
+            mimeType: 'image/jpeg',
+          });
+
+          // If page was still loading/blank, wait once and recapture automatically before rejecting
+          if (!review.approved && review.retryableByWaiting) {
+            console.log(`[browser_screenshot] Vision review rejected initial capture ("${review.reason}") — waiting for page paint and recapturing...`);
+            await new Promise((r) => setTimeout(r, 3000));
+            await browserManager.waitForVisualReadiness(4000);
+            buffer = await browserManager.takeScreenshot(fullPage ?? false, selector, false);
+            review = await reviewScreenshotBeforeDelivery(buffer, {
+              task: reviewCtx.task,
+              url: reviewCtx.url || browserManager.getCurrentUrl(),
+              source: 'browser',
+              mimeType: 'image/jpeg',
+            });
+          }
+
+          if (!review.approved) {
+            console.warn(`[browser_screenshot] Delivery BLOCKED by Vision Quality Gate: ${review.reason}`);
+            return `[SCREENSHOT_REJECTED_BY_VISION_REVIEW] Screenshot was NOT sent to the user because the visual quality review detected an unclean view: ${review.reason}${review.suggestedAction ? ` Next step: ${review.suggestedAction}` : ' Wait for the page to finish loading, navigate to the right URL, or dismiss blocking overlays, then call browser_screenshot again.'}`;
+          }
+
+          await browserManager.deliverScreenshotBuffer(buffer);
+          return `Screenshot passed visual quality review (${review.reason}) and was delivered to the user successfully (${buffer.length} bytes).`;
         } catch (err: any) {
           return `Error capturing browser screenshot: ${err.message}`;
         }

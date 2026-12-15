@@ -2,13 +2,14 @@ import { z } from 'zod';
 import { tool } from 'ai';
 import { Sandbox } from '@e2b/desktop';
 import { calculatePngLuminance } from '../png';
+import { reviewScreenshotBeforeDelivery } from '../screenshot_review';
 
 export { calculatePngLuminance } from '../png';
 
 export function getComputerTools(
   desktop: Sandbox,
   onSendImage?: (buffer: Buffer, caption?: string) => Promise<void> | void,
-  options?: { allowDelivery?: boolean },
+  options?: { allowDelivery?: boolean; getReviewContext?: () => { task?: string; url?: string } },
   onSendFile?: (buffer: Buffer, fileName: string, mimeType?: string, caption?: string) => Promise<void> | void
 ): any {
   return {
@@ -204,10 +205,21 @@ Please fix the Blender script lighting and camera, re-render, and resend.`;
           const isSuppressed = onSendImage && (onSendImage.toString().includes('suppressedDelivered') || (onSendImage as any).allowDelivery === false);
           const deliver = (options?.allowDelivery !== false) && !isSuppressed;
           if (deliver) {
+            const reviewCtx = options?.getReviewContext ? options.getReviewContext() : {};
+            const review = await reviewScreenshotBeforeDelivery(buf, {
+              task: reviewCtx.task,
+              url: reviewCtx.url,
+              source: 'desktop',
+              mimeType: 'image/png',
+            });
+            if (!review.approved) {
+              console.warn(`[desktop_screenshot] Delivery BLOCKED by Vision Quality Gate: ${review.reason}`);
+              return `[SCREENSHOT_REJECTED_BY_VISION_REVIEW] Desktop screenshot was NOT sent to the user because the visual quality review detected an unclean view: ${review.reason}${review.suggestedAction ? ` Next step: ${review.suggestedAction}` : ' For web pages, always use browser_screenshot after the page finishes loading.'}`;
+            }
             if (onSendImage) {
               await onSendImage(buf, caption);
             }
-            return `Screenshot captured and delivered to the user successfully (${buf.length} bytes).`;
+            return `Screenshot passed visual quality review (${review.reason}) and was delivered to the user successfully (${buf.length} bytes).`;
           } else {
             return `Screenshot captured internally (${buf.length} bytes). Note: The user did NOT request a screenshot for this task, so no photo was sent to the user. Please complete the task using text/finish without sending images.`;
           }

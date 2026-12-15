@@ -5489,7 +5489,10 @@ export function renderWindfaceDashboardHtml(initialMascot?: {
       const targetChatId = activeChatId;
       const myEpoch = chatSwitchEpoch;
       try {
-        const res = await fetch('/api/dashboard/chat/screenshot' + (targetChatId > 0 ? '?chatId=' + encodeURIComponent(targetChatId) : ''));
+        const res = await fetch(
+          '/api/dashboard/chat/screenshot' + (targetChatId > 0 ? '?chatId=' + encodeURIComponent(targetChatId) : ''),
+          { headers: { 'X-Windface-Client': 'web-dashboard' } }
+        );
         if (!res.ok || myEpoch !== chatSwitchEpoch || targetChatId !== activeChatId) return;
         const data = await res.json();
         if (data && data.ok && data.imageDataUrl && myEpoch === chatSwitchEpoch && targetChatId === activeChatId) {
@@ -5551,10 +5554,12 @@ export function renderWindfaceDashboardHtml(initialMascot?: {
           text,
           chatId: activeChatId > 0 ? activeChatId : undefined,
           stealthMode: isStealthModeEnabled(),
+          client: 'web-dashboard',
+          viewport: 'desktop',
         };
         const res = await fetch('/api/dashboard/chat/send', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Windface-Client': 'web-dashboard' },
           body: JSON.stringify(payload),
         });
         const data = await res.json();
@@ -8399,6 +8404,8 @@ export function renderWindfaceDashboardHtml(initialMascot?: {
           chatId: activeChatId > 0 ? activeChatId : undefined,
           nudgeMode: isNudgeSubmission,
           stealthMode: isStealthModeEnabled(),
+          client: 'web-dashboard',
+          viewport: 'desktop',
         };
         if (attachedImage) {
           payload.imageDataUrl = attachedImage.dataUrl;
@@ -8407,7 +8414,7 @@ export function renderWindfaceDashboardHtml(initialMascot?: {
         }
         const res = await fetch('/api/dashboard/chat/send', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Windface-Client': 'web-dashboard' },
           body: JSON.stringify(payload),
         });
         const data = await res.json();
@@ -9509,11 +9516,13 @@ export function renderWindfaceDashboardHtml(initialMascot?: {
 
         const res = await fetch('/api/dashboard/chat/send', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Windface-Client': 'web-dashboard' },
           body: JSON.stringify({
             text: promptText,
             chatId: activeChatId > 0 ? activeChatId : undefined,
             stealthMode: isStealthModeEnabled(),
+            client: 'web-dashboard',
+            viewport: 'desktop',
           }),
         });
         const data = await res.json();
@@ -9557,11 +9566,13 @@ export function renderWindfaceDashboardHtml(initialMascot?: {
         renderChatMessages([], [], null, [], true, true);
         const res = await fetch('/api/dashboard/chat/send', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Windface-Client': 'web-dashboard' },
           body: JSON.stringify({
             text: promptText,
             chatId: activeChatId > 0 ? activeChatId : undefined,
             stealthMode: isStealthModeEnabled(),
+            client: 'web-dashboard',
+            viewport: 'desktop',
           }),
         });
         const data = await res.json();

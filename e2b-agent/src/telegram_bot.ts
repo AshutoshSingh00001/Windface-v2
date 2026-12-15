@@ -692,6 +692,7 @@ if (!isTest) {
 
       if (pathname === '/api/dashboard/chat/viewport' && (req.method === 'POST' || req.method === 'GET')) {
         const primaryChatId = await getPrimaryChatId();
+        const isWebDash = isWindfaceWebDashboardRequest(req);
         if (req.method === 'GET') {
           const requestedChatId = Number(reqUrl.searchParams.get('chatId') || 0);
           const chatId =
@@ -701,7 +702,7 @@ if (!isTest) {
           sendJson(res, 200, {
             ok: true,
             chatId,
-            viewport: getChatViewportConfig(chatId),
+            viewport: getChatViewportConfig(chatId, isWebDash ? 'desktop' : 'mobile'),
           });
           return;
         }
@@ -711,18 +712,24 @@ if (!isTest) {
           Number.isFinite(requestedChatId) && requestedChatId > 0
             ? Math.trunc(requestedChatId)
             : getActiveWebChatId(primaryChatId);
-        const normalized = normalizeViewportConfig(
-          typeof body?.viewport === 'string' || (body?.viewport && typeof body.viewport === 'object')
-            ? body.viewport
-            : {
-                mode: body?.mode,
-                width: body?.width,
-                height: body?.height,
-                deviceScaleFactor: body?.deviceScaleFactor,
-                isMobile: body?.isMobile,
-                hasTouch: body?.hasTouch,
-              }
-        );
+        const hasExplicitVp =
+          (typeof body?.viewport === 'string' && body.viewport.trim() !== '') ||
+          (body?.viewport && typeof body.viewport === 'object') ||
+          Boolean(body?.mode || body?.width || body?.height || body?.isMobile !== undefined);
+        const normalized = hasExplicitVp
+          ? normalizeViewportConfig(
+              typeof body?.viewport === 'string' || (body?.viewport && typeof body.viewport === 'object')
+                ? body.viewport
+                : {
+                    mode: body?.mode,
+                    width: body?.width,
+                    height: body?.height,
+                    deviceScaleFactor: body?.deviceScaleFactor,
+                    isMobile: body?.isMobile,
+                    hasTouch: body?.hasTouch,
+                  }
+            )
+          : normalizeViewportConfig(isWindfaceWebDashboardRequest(req, body) ? 'desktop' : 'mobile');
         const appliedLive = await applyChatViewportConfig(chatId, normalized);
         sendJson(res, 200, {
           ok: true,
@@ -1079,6 +1086,16 @@ if (!isTest) {
         if (body?.viewport !== undefined && body?.viewport !== null && body?.viewport !== '') {
           const requestedViewport = normalizeViewportConfig(body.viewport);
           await applyChatViewportConfig(chatId, requestedViewport).catch(() => false);
+        } else {
+          // API endpoint is primarily for the mobile app (mobile view by default);
+          // the built-in Windface web dashboard remains desktop view as-is.
+          const defaultMode: 'desktop' | 'mobile' = isWindfaceWebDashboardRequest(req, body)
+            ? 'desktop'
+            : 'mobile';
+          const currentVp = chatViewportByChat.get(chatId);
+          if (!currentVp || currentVp.mode !== defaultMode) {
+            await applyChatViewportConfig(chatId, normalizeViewportConfig(defaultMode)).catch(() => false);
+          }
         }
 
         if (incomingImage) {
@@ -1214,9 +1231,20 @@ if (!isTest) {
             sendJson(res, 200, { ok: false, error: 'No active sandbox available.' });
             return;
           }
+          const isWebDashShot = isWindfaceWebDashboardRequest(req);
+          const reqViewportParam = reqUrl.searchParams.get('viewport');
+          const desiredShotMode: 'desktop' | 'mobile' = reqViewportParam
+            ? normalizeViewportConfig(reqViewportParam).mode
+            : isWebDashShot
+            ? 'desktop'
+            : 'mobile';
           let browser = activeBrowsers.get(chatId) || activeBrowsers.get(primaryChatId);
           let buf: Buffer | null = null;
           if (browser && browser.isOpen()) {
+            if (browser.getViewportConfig().mode !== desiredShotMode) {
+              await browser.setViewportConfig(normalizeViewportConfig(desiredShotMode), true).catch(() => {});
+              await new Promise((r) => setTimeout(r, 400));
+            }
             buf = await browser.takeScreenshot(false, undefined, false).catch(() => null);
           }
           if (!buf) {
@@ -2088,9 +2116,22 @@ export type ChatSseEventName =
 const chatSseClientsByChat = new Map<number, Set<http.ServerResponse>>();
 let chatSseEventSeq = 0;
 
-export function getChatViewportConfig(chatId: number): ViewportConfig {
+function isWindfaceWebDashboardRequest(req: http.IncomingMessage, body?: any): boolean {
+  const clientHeader = String(req.headers['x-windface-client'] || '').trim().toLowerCase();
+  if (clientHeader === 'web-dashboard' || clientHeader === 'dashboard') return true;
+  const bodyClient = String(body?.client || '').trim().toLowerCase();
+  if (bodyClient === 'web-dashboard' || bodyClient === 'dashboard') return true;
+  const referer = String(req.headers.referer || '').trim().toLowerCase();
+  if (/\/dashboard(?:\b|[/?#])|[?&]view=dashboard\b/.test(referer)) return true;
+  return false;
+}
+
+export function getChatViewportConfig(
+  chatId: number,
+  fallbackMode: 'desktop' | 'mobile' = 'mobile'
+): ViewportConfig {
   const existing = chatViewportByChat.get(chatId);
-  return existing ? { ...existing } : normalizeViewportConfig('desktop');
+  return existing ? { ...existing } : normalizeViewportConfig(fallbackMode);
 }
 
 export async function applyChatViewportConfig(
@@ -4334,7 +4375,7 @@ Respond in strict JSON format:
       await safeSendPhoto(bot, chatId, buf, cleanCaption ? { caption: cleanCaption } : {});
     };
 
-    const chatVp = chatViewportByChat.get(chatId);
+    const chatVp = chatViewportByChat.get(chatId) || getChatViewportConfig(chatId, 'mobile');
     let browserManager = activeBrowsers.get(chatId);
     if (!browserManager) {
       browserManager = new BrowserManager({
@@ -4346,9 +4387,7 @@ Respond in strict JSON format:
     } else {
       browserManager.setDesktop(desktop);
       browserManager.setOnScreenshot(screenshotHandler);
-      if (chatVp) {
-        await browserManager.setViewportConfig(chatVp, true).catch(() => {});
-      }
+      await browserManager.setViewportConfig(chatVp, true).catch(() => {});
     }
 
     // Pre-warm Chrome/CDP in parallel with Step 1 LLM planning for web/shopping/browsing tasks

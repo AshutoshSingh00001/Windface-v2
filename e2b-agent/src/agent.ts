@@ -43,7 +43,7 @@ const BASE_SYSTEM_PROMPT = `You are Windface, a fast autonomous AI agent control
    - Use \`browser_batch_actions\` whenever 2–5 predictable steps can run together (e.g. navigate + click ADD + open cart, or type + submit).
    - Use direct search URLs instead of clicking search bars:
      * Blinkit: \`https://blinkit.com/s/?q=<query>\` (never navigate to \`/cart\`; click the cart button)
-     * Zepto: \`https://www.zeptonow.com/search?query=<query>\`
+     * Zepto: \`https://www.zepto.com/search?query=<query>\` (homepage: \`https://www.zepto.com/\`)
      * Amazon India: \`https://www.amazon.in/s?k=<query>\`
      * Flipkart: \`https://www.flipkart.com/search?q=<query>\`
      * Google: \`https://www.google.com/search?q=<query>\`
@@ -763,9 +763,21 @@ export async function runAgentStep(
   const explicitlyAskedForRawScreenshot = /screenshot|screen\s*shot|screenshoot/i.test(task);
   let screenshotDelivered = false;
 
+  const getScreenshotReviewContext = () => ({
+    task,
+    url: browser.isOpen() ? browser.getCurrentUrl() : undefined,
+  });
   const allowRawScreenshotDelivery = requestsScreenshot && (!isQrOrPaymentLinkTask || explicitlyAskedForRawScreenshot);
-  let computerTools = getComputerTools(desktop, onSendImage, { allowDelivery: allowRawScreenshotDelivery }, onSendFile);
-  const browserTools = getBrowserTools(browser, { allowDelivery: allowRawScreenshotDelivery });
+  let computerTools = getComputerTools(
+    desktop,
+    onSendImage,
+    { allowDelivery: allowRawScreenshotDelivery, getReviewContext: getScreenshotReviewContext },
+    onSendFile
+  );
+  const browserTools = getBrowserTools(browser, {
+    allowDelivery: allowRawScreenshotDelivery,
+    getReviewContext: getScreenshotReviewContext,
+  });
   const askUserTool = getAskUserTool(async (question: string, shareScreenshot: boolean, meta?: AskUserMeta) => {
     if (onAskUser) {
       return await onAskUser(question, shareScreenshot, meta);
@@ -820,7 +832,12 @@ export async function runAgentStep(
       log('Waking up your sandbox session...');
       desktop = await onRecoverSandbox();
       browser.setDesktop(desktop);
-      computerTools = getComputerTools(desktop, onSendImage, { allowDelivery: allowRawScreenshotDelivery }, onSendFile);
+      computerTools = getComputerTools(
+        desktop,
+        onSendImage,
+        { allowDelivery: allowRawScreenshotDelivery, getReviewContext: getScreenshotReviewContext },
+        onSendFile
+      );
       composioTools = getComposioTools(desktop);
       Object.assign(tools, computerTools, composioTools);
       return true;
@@ -1705,6 +1722,16 @@ export async function runAgentStep(
           console.log(`[Agent] Fast-blocked repeated failing selector "${args.selector}" on unchanged page.`);
         } else if (
           (browser.isOpen() || webBrowserTaskActive) &&
+          call.toolName === 'desktop_screenshot' &&
+          !args?.displayFile &&
+          !requestsExplicitDesktopScreenshot
+        ) {
+          // Never capture raw XFCE desktop chrome / Chrome address bars when the user asked for a website screenshot
+          result = browser.isOpen()
+            ? 'Error: Do NOT use "desktop_screenshot" for web pages—it captures the raw Linux desktop and Chrome address bar. Call "browser_screenshot" instead to capture a clean, visually reviewed screenshot of the web page.'
+            : 'Error: This is a web browser task. Do NOT use "desktop_screenshot" before the web page loads. Call "browser_navigate" to open the website first, then call "browser_screenshot" for a clean web page capture.';
+        } else if (
+          (browser.isOpen() || webBrowserTaskActive) &&
           (call.toolName === 'mouse_move' ||
             call.toolName === 'left_click' ||
             call.toolName === 'type_text' ||
@@ -1749,6 +1776,8 @@ export async function runAgentStep(
               const isLongRunningTool =
                 call.toolName === 'run_bash' ||
                 isNavOrBatch ||
+                call.toolName === 'browser_screenshot' ||
+                call.toolName === 'desktop_screenshot' ||
                 call.toolName === 'browser_checkout_and_extract_qr';
               const toolTimeoutMs = isColdBrowserStart ? 90000 : isNavOrBatch ? 60000 : isLongRunningTool ? 45000 : 18000;
               return await Promise.race([
