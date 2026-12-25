@@ -224,7 +224,7 @@ if (!isTest) {
   process.env.SUPABASE_URL = (process.env.SUPABASE_URL || '').trim();
   process.env.SUPABASE_KEY = (process.env.SUPABASE_KEY || '').trim();
   process.env.ANTHROPIC_API_KEY = (process.env.ANTHROPIC_API_KEY || '').trim();
-  process.env.PROXY_ENABLED = (process.env.PROXY_ENABLED || 'true').trim();
+  process.env.PROXY_ENABLED = (process.env.PROXY_ENABLED || 'false').trim();
   process.env.PROXY_HOST = (process.env.PROXY_HOST || 'pr.oxylabs.io:7777').trim();
   process.env.PROXY_USERNAME = (process.env.PROXY_USERNAME || '').trim();
   process.env.PROXY_PASSWORD = (process.env.PROXY_PASSWORD || '').trim();

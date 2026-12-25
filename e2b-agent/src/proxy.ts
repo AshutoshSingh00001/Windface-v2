@@ -38,8 +38,18 @@ export function buildOxylabsUsername(config: OxylabsConfig): string {
 /**
  * Returns the resolved Oxylabs proxy configuration from environment or defaults.
  */
+export function isEnvFlagTrue(value?: string): boolean {
+  const normalized = (value || '').trim().toLowerCase();
+  return normalized === 'true' || normalized === '1' || normalized === 'yes';
+}
+
+export function isEnvFlagFalse(value?: string): boolean {
+  const normalized = (value || '').trim().toLowerCase();
+  return normalized === 'false' || normalized === '0' || normalized === 'no';
+}
+
 export function getOxylabsConfig(): OxylabsConfig {
-  const enabled = process.env.PROXY_ENABLED !== 'false';
+  const enabled = isEnvFlagTrue(process.env.PROXY_ENABLED);
   const rawHost = process.env.PROXY_HOST || 'pr.oxylabs.io:7777';
   const [host, portStr] = rawHost.split(':');
   const port = parseInt(portStr || '7777', 10);
@@ -79,16 +89,14 @@ export interface TailscaleProxyConfig {
 /**
  * Returns Tailscale Exit Node proxy configuration from environment variables.
  * Automatically activates when both TAILSCALE_AUTHKEY and TAILSCALE_EXIT_NODE are set
- * (unless TAILSCALE_ENABLED=false).
+ * (unless TAILSCALE_ENABLED=false/0/no).
  */
 export function getTailscaleProxyConfig(): TailscaleProxyConfig {
   const authKey = (process.env.TAILSCALE_AUTHKEY || '').trim();
   const exitNode = (process.env.TAILSCALE_EXIT_NODE || '').trim();
   const hostname = (process.env.TAILSCALE_HOSTNAME || 'windface-e2b').trim() || 'windface-e2b';
-  const explicitFlag = (process.env.TAILSCALE_ENABLED || '').trim().toLowerCase();
   const enabled =
-    explicitFlag !== 'false' &&
-    explicitFlag !== '0' &&
+    !isEnvFlagFalse(process.env.TAILSCALE_ENABLED) &&
     Boolean(authKey) &&
     Boolean(exitNode);
 

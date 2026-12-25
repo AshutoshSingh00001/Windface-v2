@@ -582,6 +582,12 @@ export class BrowserManager {
     }
 
     const tsConfig = getTailscaleProxyConfig();
+    if (!tsConfig.enabled && !this.proxyConfig.enabled) {
+      this.proxyVerifiedAt = 0;
+      this.proxyVerifiedUser = '';
+      return;
+    }
+
     if (tsConfig.enabled) {
       const expectedTsKey = `tailscale:${tsConfig.exitNode}`;
       if (
@@ -658,12 +664,13 @@ export class BrowserManager {
     const expectedProxyUser = buildOxylabsUsername(this.proxyConfig);
     const netCheck = await desktop.commands
       .run(
-        `ss -tlpn || true; (curl -sf --max-time 2 http://127.0.0.1:9222/json/version >/dev/null 2>&1 && echo "CHROME_CDP_OK" || true); (pgrep -x tailscaled >/dev/null 2>&1 && ( /home/user/.tailscale-bin/tailscale --socket=/home/user/.tailscale/tailscaled.sock status --json 2>/dev/null || tailscale --socket=/home/user/.tailscale/tailscaled.sock status --json 2>/dev/null ) | grep -qE '"BackendState"[[:space:]]*:[[:space:]]*"Running"') && echo "TS_PROXY_OK" || true; (grep -q "DIRECT_FALLBACK_V7" /home/user/e2b_proxy_bridge.py 2>/dev/null && grep -q "EXPECTED_USER=${expectedProxyUser}" /home/user/e2b_proxy_bridge.py 2>/dev/null) && echo "PROXY_V7_OK" || true`,
+        `ss -tlpn || true; (curl -sf --max-time 2 http://127.0.0.1:9222/json/version >/dev/null 2>&1 && echo "CHROME_CDP_OK" || true); CHROME_CMDLINE="$(for p in $(pgrep -x chrome 2>/dev/null || true); do tr '\\0' ' ' < "/proc/$p/cmdline" 2>/dev/null; echo; done | grep -v -- "--type=" | head -n 1)"; case "$CHROME_CMDLINE" in *"--proxy-server="*) echo "CHROME_HAS_PROXY" ;; esac; (pgrep -x tailscaled >/dev/null 2>&1 && ( /home/user/.tailscale-bin/tailscale --socket=/home/user/.tailscale/tailscaled.sock status --json 2>/dev/null || tailscale --socket=/home/user/.tailscale/tailscaled.sock status --json 2>/dev/null ) | grep -qE '"BackendState"[[:space:]]*:[[:space:]]*"Running"') && echo "TS_PROXY_OK" || true; (grep -q "DIRECT_FALLBACK_V7" /home/user/e2b_proxy_bridge.py 2>/dev/null && grep -q "EXPECTED_USER=${expectedProxyUser}" /home/user/e2b_proxy_bridge.py 2>/dev/null) && echo "PROXY_V7_OK" || true`,
         { timeoutMs: 6000 }
       )
       .catch(() => ({ stdout: '' }));
     const hasChromePort = netCheck.stdout.includes('9222');
     const hasHealthyChrome = hasChromePort && netCheck.stdout.includes('CHROME_CDP_OK');
+    const chromeHasProxy = netCheck.stdout.includes('CHROME_HAS_PROXY');
     const hasPort8888 = netCheck.stdout.includes('8888');
     const hasTailscaleProxy = hasPort8888 && netCheck.stdout.includes('TS_PROXY_OK');
     const hasOxylabsProxy = hasPort8888 && netCheck.stdout.includes('PROXY_V7_OK');
@@ -676,11 +683,15 @@ export class BrowserManager {
       } else {
         usingTailscaleProxy = await this.ensureTailscaleProxyReady(desktop, tsConfig);
       }
+      if (!usingTailscaleProxy && !this.proxyConfig.enabled) {
+        console.warn('[BrowserManager] Tailscale unavailable and backup proxy disabled. Running Chrome in DIRECT mode.');
+      }
     }
 
     const anyProxyEnabled = usingTailscaleProxy || this.proxyConfig.enabled;
+    const chromeProxyMismatch = hasHealthyChrome && chromeHasProxy !== anyProxyEnabled;
     const needProxyStart = !usingTailscaleProxy && this.proxyConfig.enabled && !hasOxylabsProxy;
-    const needChromeStart = !hasHealthyChrome;
+    const needChromeStart = !hasHealthyChrome || chromeProxyMismatch;
     const needCdpStart = !hasCdpBridge;
     this.lastConnectWasWarm = hasHealthyChrome && !needChromeStart;
 
@@ -759,9 +770,16 @@ server()
       const launchUa = this.viewportConfig.isMobile ? MOBILE_USER_AGENT : DESKTOP_USER_AGENT;
       const bootstrapParts: string[] = [];
 
-      if (hasChromePort && !hasHealthyChrome) {
-        console.warn('[BrowserManager] Detected zombie/unresponsive Chrome on port 9222. Restarting Chrome cleanly...');
+      if ((hasChromePort && !hasHealthyChrome) || chromeProxyMismatch) {
+        if (chromeProxyMismatch) {
+          console.log(
+            `[BrowserManager] Chrome proxy mode changed (was ${chromeHasProxy ? 'PROXY' : 'DIRECT'}, now ${anyProxyEnabled ? 'PROXY' : 'DIRECT'}). Restarting Chrome cleanly (profile preserved)...`
+          );
+        } else {
+          console.warn('[BrowserManager] Detected zombie/unresponsive Chrome on port 9222. Restarting Chrome cleanly...');
+        }
         bootstrapParts.push('pkill -9 -f google-chrome >/dev/null 2>&1 || fuser -k 9222/tcp >/dev/null 2>&1 || true');
+        bootstrapParts.push('for i in $(seq 1 20); do ss -tlpn 2>/dev/null | grep -q ":9222 " || break; sleep 0.1; done');
       }
 
       if (needProxyStart) {
@@ -774,7 +792,9 @@ server()
       }
 
       if (needChromeStart) {
-        console.log('[BrowserManager] Chrome not running. Bootstrapping Chrome + bridges in one-shot VM startup...');
+        console.log(
+          `[BrowserManager] Launching Chrome (${anyProxyEnabled ? 'PROXY http://127.0.0.1:8888' : 'DIRECT'})...`
+        );
         bootstrapParts.push(`
 rm -f /home/user/.config/chrome-profile/Singleton* 2>/dev/null || true
 DISPLAY_TO_USE=\${DISPLAY:-:99}
@@ -800,7 +820,7 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
   --user-data-dir=/home/user/.config/chrome-profile \\
   --remote-debugging-port=9222 \\
   --remote-allow-origins="*" \\
-  ${proxyFlags} \\
+  ${proxyFlags ? `${proxyFlags} \\` : ''}
   about:blank </dev/null >/tmp/chrome.log 2>&1 &`);
       } else {
         console.log('[BrowserManager] Found existing Chrome process running. Preserving active browser tabs!');
@@ -819,7 +839,9 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
 
       await desktop.commands.run(`bash -c '${bootstrapParts.join('\n')}'`, { timeoutMs: 14000 }).catch(() => {});
     } else {
-      console.log('[BrowserManager] Existing Chrome, proxy, and CDP bridge are all warm. Connecting immediately!');
+      console.log(
+        `[BrowserManager] Existing Chrome (${anyProxyEnabled ? 'PROXY' : 'DIRECT'}) and CDP bridge are warm. Connecting immediately!`
+      );
     }
 
     if (usingTailscaleProxy) {
@@ -828,6 +850,9 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
     } else if (this.proxyConfig.enabled) {
       this.proxyVerifiedAt = Date.now();
       this.proxyVerifiedUser = expectedProxyUser;
+    } else {
+      this.proxyVerifiedAt = 0;
+      this.proxyVerifiedUser = '';
     }
 
     const restartCdpBridge = async () => {
@@ -1442,20 +1467,25 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
         errMsg.includes('ERR_CONNECTION_CLOSED') ||
         errMsg.includes('ERR_CONNECTION_RESET')
       ) {
-        console.warn(`[BrowserManager] Proxy/tunnel error on ${targetUrl} (${errMsg}). Refreshing active proxy...`);
+        console.warn(`[BrowserManager] Proxy/tunnel error on ${targetUrl} (${errMsg}). Recovering connection...`);
         this.proxyVerifiedAt = 0;
         if (this.desktop) {
           const tsConfig = getTailscaleProxyConfig();
           if (tsConfig.enabled) {
             // Re-verify / re-auth Tailscale Exit Node first — never blindly overwrite port 8888 with Oxylabs!
             await this.refreshProxyBridgeIfNeeded(true);
+            if (!this.proxyVerifiedUser.startsWith('tailscale:') && !this.proxyConfig.enabled) {
+              // Tailscale unreachable and backup proxy disabled: reconnect Chrome in DIRECT mode
+              await this.resetConnection().catch(() => {});
+              page = await this.ensurePage();
+            }
             await new Promise((r) => setTimeout(r, 300));
             await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 12000 }).catch((retryErr: any) => {
               if (!String(retryErr?.message || '').toLowerCase().includes('timeout') && retryErr?.name !== 'TimeoutError') {
                 throw retryErr;
               }
             });
-          } else {
+          } else if (this.proxyConfig.enabled) {
             rotateOxylabsSession(this.proxyConfig);
             const proxyBridgeScript = generatePythonProxyScript(this.proxyConfig, 8888);
             await writeSandboxFile(this.desktop, '/home/user/e2b_proxy_bridge.py', proxyBridgeScript);
@@ -1479,6 +1509,15 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
               }
               throw retryErr;
             }
+          } else {
+            // Proxy is disabled: reconnect (reconciles any stale --proxy-server Chrome flag) and retry directly
+            await this.resetConnection().catch(() => {});
+            page = await this.ensurePage();
+            await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 14000 }).catch((retryErr: any) => {
+              if (!String(retryErr?.message || '').toLowerCase().includes('timeout') && retryErr?.name !== 'TimeoutError') {
+                throw retryErr;
+              }
+            });
           }
         } else {
           throw e;
@@ -1515,13 +1554,37 @@ DISPLAY=\$DISPLAY_TO_USE nohup google-chrome \\
     const bodyHead = health.bodyHead || '';
 
     if (lowerUrl.startsWith('chrome-error://') || bodyHead.includes('err_tunnel_connection_failed') || bodyHead.includes('err_proxy_connection_failed')) {
-      if (this.desktop && getTailscaleProxyConfig().enabled) {
+      const tsEnabledNow = getTailscaleProxyConfig().enabled;
+      const isProxyError =
+        bodyHead.includes('err_tunnel_connection_failed') ||
+        bodyHead.includes('err_proxy_connection_failed') ||
+        bodyHead.includes('err_socks_connection_failed');
+      if (this.desktop && tsEnabledNow) {
         console.warn(`[BrowserManager] Landed on ${currentUrl} (tunnel/proxy error). Auto-healing Tailscale proxy bridge and retrying ${targetUrl}...`);
         await this.refreshProxyBridgeIfNeeded(true).catch(() => {});
+        if (!this.proxyVerifiedUser.startsWith('tailscale:') && !this.proxyConfig.enabled) {
+          console.warn('[BrowserManager] Tailscale unavailable and backup proxy disabled. Switching Chrome to DIRECT mode...');
+          await this.resetConnection().catch(() => {});
+          page = await this.ensurePage();
+        }
         await new Promise((r) => setTimeout(r, 400));
         await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch((retryErr: any) => {
           if (!String(retryErr?.message || '').toLowerCase().includes('timeout') && retryErr?.name !== 'TimeoutError') {
-            console.warn(`[BrowserManager] Retry after Tailscale auto-heal threw: ${retryErr?.message || retryErr}`);
+            console.warn(`[BrowserManager] Retry after Tailscale/direct fallback threw: ${retryErr?.message || retryErr}`);
+          }
+        });
+        const retryUrl = page.url();
+        const retryTitle = await page.title().catch(() => '');
+        if (!retryUrl.toLowerCase().startsWith('chrome-error://')) {
+          return `Successfully navigated to: ${retryUrl} (Title: "${retryTitle}")`;
+        }
+      } else if (this.desktop && !tsEnabledNow && !this.proxyConfig.enabled && isProxyError) {
+        console.warn(`[BrowserManager] Landed on ${currentUrl} while proxy is disabled. Reconciling Chrome to DIRECT mode and retrying ${targetUrl}...`);
+        await this.resetConnection().catch(() => {});
+        page = await this.ensurePage();
+        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch((retryErr: any) => {
+          if (!String(retryErr?.message || '').toLowerCase().includes('timeout') && retryErr?.name !== 'TimeoutError') {
+            console.warn(`[BrowserManager] Direct retry threw: ${retryErr?.message || retryErr}`);
           }
         });
         const retryUrl = page.url();
